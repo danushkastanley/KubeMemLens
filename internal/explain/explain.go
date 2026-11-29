@@ -158,7 +158,7 @@ func Analyze(m model.MemoryBreakdown) Result {
 func analyzeComposition(m model.MemoryBreakdown) Result {
 	dirtyHigh := m.TotalBytes > 0 && (m.DirtyWritebackRatio() >= 0.10 || m.DirtyWritebackBytes() >= 256*mib)
 	tmpfsHigh := m.TotalBytes > 0 && m.ShmemRatio() >= 0.30
-	slabHigh := m.TotalBytes > 0 && (m.SlabRatio() >= 0.20 || componentRatio(m.SlabUnreclaimableBytes, m.TotalBytes) >= 0.10 || componentRatio(m.SocketBytes, m.TotalBytes) >= 0.10 || componentRatio(m.PageTableBytes, m.TotalBytes) >= 0.10)
+	slabHigh := m.TotalBytes > 0 && kernelIsMaterial(m) && (m.SlabRatio() >= 0.20 || componentRatio(m.SlabUnreclaimableBytes, m.TotalBytes) >= 0.10 || componentRatio(m.SocketBytes, m.TotalBytes) >= 0.10 || componentRatio(m.PageTableBytes, m.TotalBytes) >= 0.10)
 	rssHigh := m.TotalBytes > 0 && m.AnonRatio() >= 0.65 && anonIsMaterial(m)
 	cacheHigh := m.TotalBytes > 0 && m.FileCacheRatio() >= 0.40 && m.AnonRatio() <= 0.50
 
@@ -326,6 +326,18 @@ func anonIsMaterial(m model.MemoryBreakdown) bool {
 		return componentRatio(m.AnonBytes, m.MaxBytes) >= anonMaterialLimitShare
 	}
 	return m.AnonBytes >= anonMaterialUnboundedBytes
+}
+
+// kernelMaterialBytes decides when kernel memory is large enough to report
+// as slab-heavy.
+const kernelMaterialBytes = 4 * mib
+
+// kernelIsMaterial stops a small cgroup from being reported as slab-heavy
+// only because the few hundred KiB of slab, page tables and socket buffers
+// every process carries make up most of its charge, as they do in an idle
+// container.
+func kernelIsMaterial(m model.MemoryBreakdown) bool {
+	return m.SlabBytes+m.SocketBytes+m.PageTableBytes >= kernelMaterialBytes
 }
 
 func cacheHeavy(m model.MemoryBreakdown) Result {
