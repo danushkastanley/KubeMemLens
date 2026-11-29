@@ -42,8 +42,10 @@ cleanup() {
   local status=$?
   trap - EXIT
   mkdir -p "${artifact_dir}"
+  # The fixture names are fixed and carry no cluster identity, so the triage
+  # output is kept as evidence whether the run passed or failed.
+  cp "${work_dir}"/triage-*.json "${work_dir}"/triage-*.txt "${artifact_dir}/" 2>/dev/null || true
   if [ "${status}" -ne 0 ]; then
-    cp "${work_dir}"/triage-*.json "${work_dir}"/triage-*.txt "${artifact_dir}/" 2>/dev/null || true
     kctl get pods -n "${namespace}" -o wide > "${artifact_dir}/pods.txt" 2>&1 || true
   fi
   if [ "${created}" = true ]; then
