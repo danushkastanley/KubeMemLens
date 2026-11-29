@@ -85,6 +85,7 @@ func newRootCommand(stdout, stderr io.Writer) (*cobra.Command, *collectorFlags) 
 
 	cmd.AddCommand(newSampleCommand())
 	cmd.AddCommand(newTopCommand(flags.options))
+	cmd.AddCommand(newTriageCommand(flags.options))
 	cmd.AddCommand(newExplainCommand(flags.options))
 	cmd.AddCommand(newVolumesCommand(flags.options))
 	cmd.AddCommand(newTUICommand(flags.options))
