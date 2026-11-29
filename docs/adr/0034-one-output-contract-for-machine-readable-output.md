@@ -4,8 +4,8 @@ Date: 29 November 2026
 
 Status: proposed for review; effective only after merge. Nothing here is
 implemented. On 29 November 2026 the owner chose the nested envelope at 2.0.0
-(decision 1) and errors as a document on stdout (decision 2). The other choices
-are listed under
+(decision 1), errors as a document on stdout (decision 2) and the exit-code
+table (decision 3). The other choices are listed under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This ADR covers roadmap items A1 (output envelope, issue 309), A4 (typed errors
@@ -398,7 +398,8 @@ Migration is the E2 guide. Rollback before 2.0.0 is reverting the change; after
    every document for good.
 2. **Decided on 29 November 2026: errors as a document on stdout,** not as
    JSON on stderr.
-3. **The exit-code table above,** including 143 for SIGTERM.
+3. **Decided on 29 November 2026: the exit-code table above,** including 143
+   for SIGTERM.
 4. **`--limit` in place of `--max-findings`,** and no cursor for ranked lists.
 5. **Whether `top -o json` gets a default limit at 2.0.0.** This ADR keeps it
    unlimited.
