@@ -36,7 +36,7 @@ done
 
 kctl() { kubectl --kubeconfig "${kubeconfig}" --context "${context}" "$@"; }
 # shellcheck source=hack/lib/tenant-read-identity.sh
-source hack/lib/tenant-read-identity.sh
+source "$(dirname "$0")/lib/tenant-read-identity.sh"
 
 cleanup() {
   local status=$?
@@ -136,8 +136,10 @@ YAML
     pod "idle-${index}" 32Mi 'exec sleep 3600'
   done
 } > "${work_dir}/scenarios.yaml"
-kctl apply -f "${work_dir}/scenarios.yaml" >/dev/null
+# The namespace was absent a moment ago, so anything there now is ours, even
+# if the apply fails part-way.
 created=true
+kctl apply -f "${work_dir}/scenarios.yaml" >/dev/null
 
 # ranked holds when every scenario is where ADR 0035 says it should be.
 ranked='
