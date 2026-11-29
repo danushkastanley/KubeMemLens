@@ -88,7 +88,7 @@ func TestAnalyzeLimitRisk(t *testing.T) {
 }
 
 func TestAnalyzeKernelFacingSecondaryDetail(t *testing.T) {
-	result := Analyze(model.MemoryBreakdown{TotalBytes: 100, SocketBytes: 12, PageTableBytes: 11, SlabUnreclaimableBytes: 10})
+	result := Analyze(model.MemoryBreakdown{TotalBytes: 100 * mib, SocketBytes: 12 * mib, PageTableBytes: 11 * mib, SlabUnreclaimableBytes: 10 * mib})
 	if result.Diagnosis != DiagnosisSlabHeavy {
 		t.Fatalf("Diagnosis = %s, want %s", result.Diagnosis, DiagnosisSlabHeavy)
 	}
@@ -182,6 +182,20 @@ func TestAnalyzeDoesNotRepeatHistoricalOOMDiagnosis(t *testing.T) {
 	}
 }
 
+// An idle container's charge is mostly the slab and page tables every
+// process brings with it. That is not kernel-heavy behaviour, so a few
+// hundred KiB of kernel memory must not be reported as slab-heavy.
+func TestAnalyzeDoesNotCallAnIdlePodSlabHeavy(t *testing.T) {
+	// Measured from a sleep container under a 32 MiB limit on kind.
+	idle := model.MemoryBreakdown{
+		TotalBytes: 323584, AnonBytes: 118784, SlabBytes: 115544, PageTableBytes: 40960,
+		MaxKnown: true, MaxBytes: 32 * mib,
+	}
+	if result := Analyze(idle); result.Diagnosis != DiagnosisNormal {
+		t.Fatalf("idle Pod with %d bytes of slab in %d: Diagnosis = %s, want %s", idle.SlabBytes, idle.TotalBytes, result.Diagnosis, DiagnosisNormal)
+	}
+}
+
 func TestEveryDiagnosisIncludesSeverityConfidenceEvidenceChecksAndCaveats(t *testing.T) {
 	tests := map[Diagnosis]model.MemoryBreakdown{
 		DiagnosisOOMRisk:             {TotalBytes: 100, OOMEvents: 1},
@@ -191,8 +205,8 @@ func TestEveryDiagnosisIncludesSeverityConfidenceEvidenceChecksAndCaveats(t *tes
 		DiagnosisRSSHeavy:            {TotalBytes: 100, AnonBytes: 80, MaxKnown: true, MaxBytes: 150},
 		DiagnosisTmpfsHeavy:          {TotalBytes: 100, ShmemBytes: 40},
 		DiagnosisDirtyWritebackHeavy: {TotalBytes: 100, DirtyBytes: 20},
-		DiagnosisSlabHeavy:           {TotalBytes: 100, SlabBytes: 30},
-		DiagnosisMixed:               {TotalBytes: 100, AnonBytes: 20, FileBytes: 50, SlabBytes: 30},
+		DiagnosisSlabHeavy:           {TotalBytes: 100 * mib, SlabBytes: 30 * mib},
+		DiagnosisMixed:               {TotalBytes: 100 * mib, AnonBytes: 20 * mib, FileBytes: 50 * mib, SlabBytes: 30 * mib},
 		DiagnosisNormal:              {TotalBytes: 100, AnonBytes: 20},
 	}
 	for want, memory := range tests {
