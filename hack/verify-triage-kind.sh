@@ -123,6 +123,7 @@ subjects: [{kind: ServiceAccount, name: ${viewer}, namespace: ${namespace}}]
 YAML
   # Grows anonymous memory by about 1 MiB a second until the OOM killer ends
   # it, so the restarted container lives long enough to be observed.
+  # shellcheck disable=SC2016 # The command expands inside the Pod, not here.
   pod oom-loop 64Mi 'chunk=$(printf %1048576s x); s=; while :; do s=$s$chunk; sleep 1; done'
   # Holds 58 MiB of anonymous memory in one buffer, under a 64 MiB limit.
   pod anon-tight 64Mi 'exec dd if=/dev/zero of=/dev/null bs=60817408 count=1000000000'
