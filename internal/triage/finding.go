@@ -83,7 +83,7 @@ func newFinding(members []assessed, workloadSize int, by GroupBy) Finding {
 		Target:    Target{Kind: "Pod", Namespace: pod.Namespace, Name: pod.PodName},
 		Diagnosis: worst.result.Diagnosis, Severity: worst.result.Severity, Confidence: worst.result.Confidence,
 		Summary: summaryFor(pod, worst.result), Reasons: append([]string{}, worst.assessment.Reasons...),
-		Numbers: numbersFor(pod, worst.result.Diagnosis), Freshness: api.EvidenceFreshnessFresh,
+		Numbers: numbersFor(pod, worst.result), Freshness: api.EvidenceFreshnessFresh,
 		worst: worst, pods: len(members),
 	}
 	if worst.assessment.Stale {
@@ -172,9 +172,15 @@ func findingCommands(pod api.PodSnapshot, workload *Workload) []string {
 
 // numbersFor picks at most five known values, in an order that leads with
 // what justifies the diagnosis.
-func numbersFor(pod api.PodSnapshot, diagnosis explain.Diagnosis) Numbers {
+func numbersFor(pod api.PodSnapshot, result explain.Result) Numbers {
+	diagnosis := result.Diagnosis
 	memory := pod.Memory
-	_, kills, high, maxEvents := memory.RecentEventCounts()
+	// Without a delta window the counters are lifetime totals, not recent
+	// events, so they are left out. Pod cgroup events carry their own window.
+	var kills, high, maxEvents uint64
+	if result.EvidenceWindow.DeltaKnown {
+		_, kills, high, maxEvents = memory.RecentEventCounts()
+	}
 	kills += explain.RecentPodCgroupEvents(pod.PodCgroup).OOMKill
 	// Each setter reports how many values it added; unknown values add none.
 	values := map[string]func(*Numbers) int{

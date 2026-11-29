@@ -12,6 +12,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
+	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 	"github.com/danushkastanley/kube-memlens/internal/triage"
 )
@@ -33,7 +34,12 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 		Short: "Rank memory findings across a namespace, Node, workload or the cluster",
 		Long: "Rank memory findings from one read of the authorised scope. Each finding is the diagnosis explain gives " +
 			"for that Pod; healthy Pods and memory composition are counted, not listed. Reads deep evidence only.",
-		Args: cobra.NoArgs,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return &output.ExitError{Code: output.ExitUsage, Err: output.InvalidArgument("triage takes no arguments; use -n, -A, --node, --workload or -l")}
+			}
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, _ []string) error { return runTriage(cmd, collectorOptions, flags) },
 	}
 	cmd.Flags().StringVarP(&flags.namespace, "namespace", "n", "default", "namespace to triage when --all-namespaces is not set")
@@ -43,8 +49,8 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 	cmd.Flags().StringVarP(&flags.selector, "selector", "l", "", "only Pods matching this label selector")
 	cmd.Flags().StringVar(&flags.minSeverity, "min-severity", string(explain.SeverityMedium), "lowest severity to list: critical, high, medium or info")
 	cmd.Flags().StringVar(&flags.groupBy, "group-by", string(triage.GroupByWorkload), "workload groups replicas that share a diagnosis; pod lists every Pod")
-	cmd.Flags().IntVar(&flags.limit, "limit", triage.DefaultLimit, "most findings to list (1-1000)")
-	cmd.Flags().StringVar(&flags.detail, "detail", "summary", "summary, or full to add each finding's explanation document")
+	cmd.Flags().IntVar(&flags.limit, "limit", triage.DefaultLimit, "most findings to list (1-1000); without it, JSON and YAML stay under 32 KiB")
+	cmd.Flags().StringVar(&flags.detail, "detail", "summary", "summary, or full to add each finding's explanation document to JSON or YAML")
 	cmd.Flags().StringVarP(&flags.output, "output", "o", "text", "output format: text, json or yaml")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &output.ExitError{Code: output.ExitUsage, Err: err}
@@ -83,7 +89,7 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 	doc := output.New(triage.Kind, now, output.SourceDeep, scope, &result.Report)
 	doc.Coverage = triageCoverage(cmd.Context(), reader, flags.allNamespaces, result.Report.Summary)
 	if doc.Coverage.Completeness != output.CompletenessComplete {
-		result.Report.NextCommands = []string{"kubectl memlens doctor"}
+		result.Report.NextCommands = coverageCommands(flags)
 	}
 	base := []output.Warning{}
 	if flags.selector != "" {
@@ -102,7 +108,9 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 		for index := range result.Report.Findings {
 			result.Report.Findings[index].Explanation = podExplanationDocument(result.Report.Findings[index].Pod())
 		}
-	} else {
+	} else if !cmd.Flags().Changed("limit") {
+		// The budget is for the default limit and detail (ADR 0034, section 6);
+		// a caller who sets --limit has asked for that many.
 		result.FitWithin(func(r triage.Result) bool { return output.Fits(compose(r)) })
 	}
 	return output.Write(cmd.OutOrStdout(), flags.output, compose(result))
@@ -127,6 +135,8 @@ func (f triageFlags) triageOptions() (triage.Options, error) {
 		return opts, output.InvalidArgument("invalid output %q, want text, json or yaml", f.output)
 	case f.detail != "summary" && f.detail != "full":
 		return opts, output.InvalidArgument("invalid --detail %q, want summary or full", f.detail)
+	case f.detail == "full" && f.output == "text":
+		return opts, output.InvalidArgument("--detail full adds explanation documents to JSON or YAML; use -o json or -o yaml")
 	case f.limit < 1 || f.limit > 1000:
 		return opts, output.InvalidArgument("--limit must be between 1 and 1000, got %d", f.limit)
 	case opts.GroupBy != triage.GroupByWorkload && opts.GroupBy != triage.GroupByPod:
@@ -154,6 +164,18 @@ func (f triageFlags) triageOptions() (triage.Options, error) {
 		opts.Selector = selector
 	}
 	return opts, nil
+}
+
+// coverageCommands points to the command that explains coverage and that the
+// caller can run: doctor reads at cluster scope, status reads the namespace.
+func coverageCommands(f triageFlags) []string {
+	if f.allNamespaces {
+		return []string{"kubectl memlens doctor"}
+	}
+	if nextcommand.SafeNames(f.namespace) {
+		return []string{"kubectl memlens status -n " + f.namespace}
+	}
+	return []string{}
 }
 
 // fail writes the Error document in JSON or YAML mode and returns the exit
