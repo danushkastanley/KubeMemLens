@@ -41,8 +41,9 @@ What follows from the table:
 
 - **One integer means several things.** Explanation schema 5 (volumes) and
   incident schema 5 (volumes) are different documents; so are explanation 6
-  (Pod cgroup) and incident 6 (memory trends). Only five documents carry a
-  `kind`. A consumer cannot tell what it holds without knowing which command
+  (Pod cgroup) and incident 6 (memory trends). On stdout only the two volume
+  explanations, `TracePreflight` and `NodeContextHistory` carry a `kind`. A
+  consumer cannot tell what it holds without knowing which command
   produced it.
 - **No shared writer.** Four near-identical helpers
   (`explanation_output.go:289`, `node_commands.go:118`, `recommend.go:156`,
@@ -139,7 +140,8 @@ file path on `capture`, `capture trends` and `session export` is for A2
 | `scope` | yes | What was asked for: `namespace`, `allNamespaces`, `node`, `selector`, `target {kind, name}`, whichever apply. Never the kube context or cluster name. |
 | `coverage` | yes | `completeness` (`complete`, `partial`, `unknown`) and `freshness` (`fresh`, `stale`, `missing`, `unknown`): the values in `internal/api/types.go:359-372`, plus `unknown` for a command that cannot tell. Optional counts when the command knows them: `nodesExpected`, `nodesReporting`, `nodesStale`. Optional `reasons`, a list of codes such as `collector-rebuilding` or `history-partial`. |
 | `warnings` | yes, may be empty | Operational conditions as `{code, message}`: the connection notice, restricted hints, stale agents. Domain caveats about the evidence stay in `data` where they are today. |
-| `truncated` | yes | True when any list in `data` was cut. Then `truncation` says where. See [Output budget](#6-output-budget). |
+| `truncated` | yes | True when any list in `data` was cut. See [Output budget](#6-output-budget). |
+| `truncation` | when `truncated` is true | One item per cut list: `field`, `returned`, `limit`, `nextCommands`, and `available` when known. |
 | `data` | yes | The document. Always an object, always with a `schemaVersion`. |
 
 Rules for change:
@@ -187,10 +189,18 @@ New commands (`triage`, `schema`, A2's new outputs) add their own kinds.
 
 ### 4. Errors
 
-With `-o json` or `-o yaml`, a failing command writes one output document of
-kind `Error` to stdout, and its existing one-line message to stderr. Stdout
-always holds exactly one document, whatever the outcome; stderr stays for
-people.
+With `-o json` or `-o yaml`, a command that fails before it has anything to
+report writes one output document of kind `Error` to stdout, and its existing
+one-line message to stderr. Stdout holds exactly one document whatever the
+outcome, except after an interrupt (exit 130 or 143), when it may be empty or
+cut short. Stderr stays for people.
+
+`status` and `doctor` exist to report problems, so they always write their own
+document (`CollectorStatus`, `DoctorReport`), as they do today
+(`internal/cli/status.go:63-71`, `internal/cli/doctor.go:56-67`), and never an
+`Error`. Their exit status says what went wrong: the class of a failed read,
+such as 3 for `forbidden` or 5 for `collector-unavailable`
+(`status.go:107-120`), otherwise 6 when a `doctor` check fails.
 
 ```json
 {
@@ -221,7 +231,7 @@ interrupt writes no document, as today (`docs/incident-sessions.md:99`).
 
 | `code` | Exit | Comes from today | Retryable |
 | --- | --- | --- | --- |
-| `invalid-argument` | 2 | Cobra and flag errors; option checks such as `top_options.go:84-88` and `internal/cli/context_namespace.go:17-21`; an unreadable input file | no |
+| `invalid-argument` | 2 | Cobra and flag errors; option checks such as `top_options.go:84-88` and `internal/cli/context_namespace.go:17-21`; an input file that cannot be read or has a schema this binary does not know | no |
 | `kubeconfig` | 3 | `KubeConfigError` | no |
 | `unauthenticated` | 3 | HTTP 401; `SelectionError` `authentication-failed` | no |
 | `forbidden` | 3 | HTTP 403; `SelectionError` `access-denied` | no |
@@ -234,8 +244,8 @@ interrupt writes no document, as today (`docs/incident-sessions.md:99`).
 | `selection-changed` | 5 | HTTP 409 Conflict | yes |
 | `cursor-expired` | 5 | HTTP 410 Expired: a page token from an older collector generation (`docs/reliability.md:52`) | yes, from the first page |
 | `evidence-unavailable` | 5 | No data yet (`internal/cli/history.go:45`); `SelectionError` `source-absent`, `not-observed`, `requires-deep-evidence`, `query-not-implemented` | sometimes |
-| `unsupported-schema` | 5 | A schema this binary cannot read, from the server or an incident file | no |
-| `check-failed` | 6 | `doctor` or `status` ran and found a failing check | no |
+| `unsupported-schema` | 5 | A response schema from the server that this binary cannot read; upgrade the CLI | no |
+| `check-failed` | 6 | `doctor` ran and a check failed, or warned under `--strict` (`doctor.go:260-267`). Exit status only: the `DoctorReport` is the output, so no `Error` document carries this code | no |
 | `internal` | 1 | Anything not classified, including HTTP responses outside the rows above | no |
 
 Two client changes are needed for this table to be honest, and they are part of
@@ -253,7 +263,7 @@ from an outage instead of folding both into `unavailable` (`errors.go:88-90`).
 | 3 | Access: kubeconfig, authentication or permission. |
 | 4 | The target does not exist in the authorised scope. |
 | 5 | Evidence unavailable: the API, the collector or the data could not be read. |
-| 6 | Checks failed: `doctor` or `status` ran and reported a failure. |
+| 6 | Checks failed: `doctor` ran and a check failed. |
 | 130 | Interrupted by SIGINT, as today. |
 | 143 | Terminated by SIGTERM (128 + 15), instead of 130 today. |
 
@@ -290,8 +300,9 @@ watch exits 3 and keeps its stderr wording.
   that changes between calls. A truncated ranked list instead reports how much
   was left out and the call that narrows the scope or raises the limit. A cursor
   for an unranked list can be added later as an additive field.
-- **Size target.** With its default limit and detail, a multi-target document
-  stays under 32 KiB of JSON. At a rough three to four bytes per token, that is
+- **Size target.** A document from a command that has a default limit
+  (`triage`, the MCP tools) stays under 32 KiB of JSON at that limit and its
+  default detail. At a rough three to four bytes per token, that is
   about a third of Claude Code's default 25,000-token limit for one tool result.
   The `triage` design (A5, issue 455) sets its default limit to meet this and
   adds a test on a 500-Pod fixture. `top` keeps no default limit in 1.x.

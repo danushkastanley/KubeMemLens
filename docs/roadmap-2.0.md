@@ -161,6 +161,13 @@ Non-goals, unchanged from the [roadmap](roadmap.md#not-planned):
 | A11 | Agent evaluation harness | A set of scripted incidents on a disposable kind cluster (anon leak, cache-heavy, tmpfs fill, OOMKill loop, limit too low, noisy neighbour, throttling once C1 ships) with questions and expected answers. Measures calls, output tokens and correctness for an agent with KubeMemLens against the same agent with `kubectl` alone. Runs on demand, not in CI, and needs the maintainer's own model credentials. |
 | A12 | Remote MCP for in-cluster agents | Optional, design-gated. Streamable HTTP served by a separately installed component for agents that run as Pods (kagent, HolmesGPT). Needs its own threat model and ADR before any code; see [Remote MCP](#remote-mcp-a12). |
 
+[ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md)
+proposes changes to A4 and A6 as written above: errors as a document on stdout,
+`--limit` instead of `--max-findings`, and no cursor for ranked lists. It also
+finds that the envelope changes every existing JSON output, not only the three
+listed under [Breaking changes](#breaking-changes). Until it is accepted, both
+stand as proposals.
+
 ### B. Evidence that survives
 
 | ID | Item | Issue | What it delivers |
