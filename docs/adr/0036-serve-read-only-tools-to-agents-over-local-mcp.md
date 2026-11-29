@@ -107,11 +107,20 @@ claude mcp add memlens -- kubectl memlens mcp --context prod-readonly
   RBAC, or with the Pod's ServiceAccount inside a cluster. It holds no
   credential of its own, adds no permission, and sends no token anywhere but the
   Kubernetes API the kubeconfig names.
-- **Context is pinned.** Calls use the context the server was started with. A
-  tool's `context` parameter may name only a context given with
-  `--allow-context`; any other value is an `invalid-argument` error. An agent
-  steered by injected text cannot move to a production context the user did not
-  list.
+- **Context is pinned.** At start-up the server resolves the context name it
+  will use: `--context`, or the kubeconfig's current context at that moment. It
+  passes that name explicitly on every call. The kubeconfig is reloaded for
+  every reader (`internal/client/kube_config.go:24`), so without this, switching
+  the current context in another terminal would move the server too. A tool's
+  `context` parameter may name only a context given with `--allow-context`; any
+  other value is an `invalid-argument` error. An agent steered by injected text
+  cannot move to a production context the user did not list. Inside a Pod with
+  no kubeconfig flags, the ServiceAccount is the only identity and `context` is
+  refused.
+- **Connection.** The server reads through the Kubernetes aggregated API, or in
+  restricted mode through the core APIs. The CLI's hidden HTTP and kube-proxy
+  modes and the `MEMLENS_COLLECTOR_*` variables (`internal/client/options.go:47-64`)
+  are not available to it.
 - **Namespace is a parameter on every call,** with `allNamespaces` as a separate
   boolean. With neither, the context's namespace is used, as the CLI does
   (`internal/cli/context_namespace.go:28-39`). RBAC decides on every call, as for
@@ -134,7 +143,7 @@ ADR 0034 kinds it can return.
 | `memlens_history` | How did it change, and what happened around then? | target kind, name, namespace, window, markers | `MemoryTrendReport`, `MemoryTrendContext` | `history trends` |
 | `memlens_recommend` | What should the request and limit be? | target kind (`pod`, `workload`), name, namespace | `Recommendation` | `recommend` |
 | `memlens_compare` | How does this Pod differ from its replicas? | target kind, name, namespace | `ReplicaBaselineReport` | `replicas` |
-| `memlens_status` | What can I see, how fresh is it, what is missing? | namespace or allNamespaces | `CollectorStatus` with the `doctor` checks the caller may read | `status`, `doctor` |
+| `memlens_status` | What can I see, how fresh is it, what is missing? | namespace or allNamespaces | `CollectorStatus`, with the `doctor` checks when the caller may read cluster scope | `status`, `doctor` |
 
 - Every result has `structuredContent` (the ADR 0034 document) and one text
   block with the same JSON.
@@ -145,6 +154,9 @@ ADR 0034 kinds it can return.
 - Tool titles and descriptions are static strings. They describe what the tool
   reads and what it cannot prove (for example, that cache is not a leak), and
   never contain cluster data.
+- `doctor` always reads at cluster scope (`internal/cli/doctor.go:51`). For a
+  caller without that access, `memlens_status` returns the namespace status
+  without the checks and adds a warning; it does not fail.
 - `memlens_compare` covers replica comparison only. Before-and-after comparison
   of captures needs file inputs, which section 3 rules out.
 
@@ -157,7 +169,9 @@ ADR 0034 kinds it can return.
 - **Prompts:** `diagnose-namespace` (triage, then explain the top finding, then
   history) and `oomkill-postmortem` (explain, history with markers, recommend).
   Their text is static and matches the agent skill (A9, issue 459). A prompt's
-  argument fills a tool parameter; it is never spliced into instruction text.
+  argument, such as the namespace, appears in the prompt text only after it
+  passes the threat model's shape rule for its kind (a DNS name for a
+  namespace); otherwise the prompt request is refused.
 
 ### 6. Code structure
 

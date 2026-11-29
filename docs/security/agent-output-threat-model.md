@@ -113,9 +113,17 @@ results.
     must be DNS-1123 names (`SafeNames`), and kinds must pass `SafeKind`;
   - termination and state reasons must be a letter followed by letters or
     digits, at most 64 bytes, as `OOMKilled` and `ContainerCannotRun` are;
-  - a value that fails is replaced by `null`, and the document gains the caveat
-    code `value-not-shown` with the field's path. It is never truncated or
-    rewritten, because a partial value can still carry an instruction.
+  - a value that fails is written as the empty string, and the document gains
+    the caveat code `value-not-shown` with the field's path. It is never
+    truncated or rewritten, because a partial value can still carry an
+    instruction. The empty string is what these fields already hold when the
+    agent drops a value (`internal/kube/context_bounds.go:113-117`), and fields
+    such as `kubernetes.workloadName` and `runtimeClassName` are always present
+    (`internal/cli/explanation_output.go:125-133`). So each field keeps its type
+    and no schema version changes;
+  - grouping and ranking, such as `triage` grouping by workload (ADR 0035), use
+    the raw value internally. A Pod whose owner is not shown stands alone and is
+    never merged with another Pod whose owner is not shown.
 
   This also closes the gaps between the deep and restricted readers and the
   collector, because a value with any control, format or separator character
@@ -128,8 +136,8 @@ results.
   command is left out.
 - **R5. Static tool surface.** Tool, resource and prompt definitions, titles and
   descriptions are compiled-in strings with no cluster data, listed in a fixed
-  order. A prompt argument fills a tool parameter and is never spliced into
-  instruction text.
+  order. A prompt argument appears in prompt text only after it passes R2 for
+  its kind; otherwise the prompt is refused.
 - **R6. Scope stays with the operator.** The MCP server is pinned to its start
   context; another context needs `--allow-context`. Every call is authorised by
   the caller's RBAC; nothing is cached between calls, and no handle grants
@@ -169,6 +177,6 @@ results.
   annotations, paths or termination messages.
 - On a disposable kind cluster: a Pod whose name reads as an instruction, a Pod
   with a crafted owner reference containing spaces and escape sequences, and a
-  `RuntimeClass` with an unusual name. The owner name is shown as `null` with
+  `RuntimeClass` with an unusual name. The owner name is written as the empty string with
   `value-not-shown`, and the Pod name appears only in typed fields.
 - The MCP contract tests in ADR 0036.
