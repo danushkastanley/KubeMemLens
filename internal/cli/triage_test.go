@@ -6,11 +6,15 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/collector"
+	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 )
 
@@ -71,5 +75,49 @@ func TestTriageWithNoPodsReportsUnknownCoverage(t *testing.T) {
 	}
 	if doc.Kind != "TriageReport" || doc.Coverage.Completeness != output.Unknown || len(doc.Coverage.Reasons) != 1 || doc.Coverage.Reasons[0] != "no-pods-observed" {
 		t.Fatalf("document = %+v, want TriageReport with unknown coverage and no-pods-observed", doc)
+	}
+}
+
+// A capture is triaged as it stood when it was taken: a container OOM-killed
+// two minutes before a capture from last year is still the top finding, and
+// no live follow-up command is offered for a cluster that may not be this one.
+func TestTriageFromACaptureJudgesItAtTheCaptureClock(t *testing.T) {
+	captured := time.Date(2025, time.June, 3, 14, 0, 0, 0, time.UTC)
+	pod := api.PodSnapshot{Namespace: "payments", PodName: "worker-0", PodUID: "uid-worker-0", NodeName: "node-a", CapturedAt: captured,
+		Freshness: api.EvidenceFreshnessFresh, Memory: model.MemoryBreakdown{TotalBytes: 60 << 20, AnonBytes: 50 << 20},
+		Context: api.PodContext{LastTerminationKnown: true, LastTerminationReason: "OOMKilled", LastTerminationFinishedAt: captured.Add(-2 * time.Minute)}}
+	encoded, err := json.Marshal(api.IncidentBundle{SchemaVersion: 1, CapturedAt: captured, ToolVersion: "fixture", Pods: []api.PodSnapshot{pod}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "incident.json")
+	if err := os.WriteFile(path, encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	command := newTriageCommand(func() client.Options { return client.Options{} })
+	command.SetOut(&stdout)
+	command.SetArgs([]string{"--from", path, "-o", "json"})
+
+	if err := command.Execute(); err != nil {
+		t.Fatalf("triage --from failed: %v", err)
+	}
+	var doc struct {
+		Source string `json:"source"`
+		Data   struct {
+			Findings []struct {
+				Diagnosis    string   `json:"diagnosis"`
+				NextCommands []string `json:"nextCommands"`
+			} `json:"findings"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", err, stdout.String())
+	}
+	if doc.Source != string(output.SourceReplay) || len(doc.Data.Findings) != 1 || doc.Data.Findings[0].Diagnosis != "oom-risk" {
+		t.Fatalf("document = %+v, want one oom-risk finding from a replay source", doc)
+	}
+	if len(doc.Data.Findings[0].NextCommands) != 0 {
+		t.Fatalf("next commands = %v, want none for a capture", doc.Data.Findings[0].NextCommands)
 	}
 }

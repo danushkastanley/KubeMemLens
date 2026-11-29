@@ -23,6 +23,7 @@ const triageStaleAfter = 2 * time.Minute
 type triageFlags struct {
 	namespace, node, workload, selector  string
 	minSeverity, groupBy, detail, output string
+	from                                 string
 	allNamespaces                        bool
 	limit                                int
 }
@@ -33,7 +34,8 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 		Use:   "triage",
 		Short: "Rank memory findings across a namespace, Node, workload or the cluster",
 		Long: "Rank memory findings from one read of the authorised scope. Each finding is the diagnosis explain gives " +
-			"for that Pod; healthy Pods and memory composition are counted, not listed. Reads deep evidence only.",
+			"for that Pod; healthy Pods and memory composition are counted, not listed. Without deep access it uses restricted " +
+			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit.",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return &output.ExitError{Code: output.ExitUsage, Err: output.InvalidArgument("triage takes no arguments; use -n, -A, --node, --workload or -l")}
@@ -52,6 +54,7 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 	cmd.Flags().IntVar(&flags.limit, "limit", triage.DefaultLimit, "most findings to list (1-1000); without it, JSON and YAML stay under 32 KiB")
 	cmd.Flags().StringVar(&flags.detail, "detail", "summary", "summary, or full to add each finding's explanation document to JSON or YAML")
 	cmd.Flags().StringVarP(&flags.output, "output", "o", "text", "output format: text, json or yaml")
+	cmd.Flags().StringVar(&flags.from, "from", "", "triage a deep or restricted incident capture instead of the cluster; every namespace unless -n is given")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &output.ExitError{Code: output.ExitUsage, Err: err}
 	})
@@ -64,6 +67,9 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 	if err != nil {
 		return flags.fail(cmd, scope, err, nil)
 	}
+	if flags.from != "" {
+		return runTriageFromCapture(cmd, flags, opts, scope)
+	}
 	clientOpts, err := withReadScope(collectorOptions(), flags.namespace, flags.allNamespaces)
 	if err != nil {
 		return flags.fail(cmd, scope, output.InvalidArgument("%v", err), nil)
@@ -72,23 +78,43 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 		return flags.fail(cmd, scope, output.InvalidArgument("%v", err), nil)
 	}
 	if clientOpts.EvidenceMode == capability.Restricted {
-		return flags.fail(cmd, scope, output.InvalidArgument("triage reads deep evidence only; restricted mode is not available for triage yet"), nil)
+		return runRestrictedTriage(cmd, flags, opts, scope, clientOpts)
 	}
 	// The full Pod read is the only read: it is also what proves the caller
-	// can read the scope, so no discovery read comes first (ADR 0035).
+	// can read the scope, so no discovery read comes first. In auto mode a
+	// caller without deep access, or a cluster without the API, falls back to
+	// restricted evidence as discovery would (ADR 0035, section 2).
 	reader, description, err := client.NewSnapshotReader(cmd.Context(), clientOpts)
-	if err != nil {
-		return flags.fail(cmd, scope, err, collectorUnavailableError(clientOpts, description, err))
+	var pods []api.PodSnapshot
+	if err == nil {
+		pods, err = reader.Pods(cmd.Context())
 	}
-	pods, err := reader.Pods(cmd.Context())
 	if err != nil {
+		if clientOpts.EvidenceMode == capability.Auto && (client.IsForbidden(err) || client.IsAPINotInstalled(err)) {
+			return runRestrictedTriage(cmd, flags, opts, scope, clientOpts)
+		}
 		return flags.fail(cmd, scope, err, collectorUnavailableError(clientOpts, description, err))
 	}
 	now := time.Now().UTC()
+	opts.Commands = triage.CommandsDeep
 	result := triage.Build(pods, opts, now)
-	doc := output.New(triage.Kind, now, output.SourceDeep, scope, &result.Report)
-	doc.Coverage = triageCoverage(cmd.Context(), reader, flags.allNamespaces, result.Report.Summary)
-	if doc.Coverage.Completeness != output.CompletenessComplete {
+	coverage := triageCoverage(cmd.Context(), reader, flags.allNamespaces, result.Report.Summary)
+	return emitTriage(cmd, flags, result, triageSource{source: output.SourceDeep, scope: scope, coverage: coverage, explanations: true})
+}
+
+// triageSource is what the document says about where its evidence came from.
+type triageSource struct {
+	source       output.Source
+	scope        output.Scope
+	coverage     output.Coverage
+	explanations bool
+	capturedAt   time.Time
+}
+
+func emitTriage(cmd *cobra.Command, flags triageFlags, result triage.Result, from triageSource) error {
+	doc := output.New(triage.Kind, time.Now(), from.source, from.scope, &result.Report)
+	doc.Coverage = from.coverage
+	if doc.Coverage.Completeness != output.CompletenessComplete && from.source != output.SourceReplay {
 		result.Report.NextCommands = coverageCommands(flags)
 	}
 	base := []output.Warning{}
@@ -96,19 +122,24 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 		base = append(base, output.Warning{Code: "label-selector-client-side",
 			Message: "Labels are matched after the read; a Pod with more than 64 labels may not match."})
 	}
+	if flags.detail == "full" && !from.explanations {
+		base = append(base, output.Warning{Code: "detail-not-available",
+			Message: "Restricted evidence has no explanation document; findings are shown in summary."})
+	}
 	compose := func(r triage.Result) output.Document {
 		d := doc
 		d.Data, d.Truncation, d.Warnings = &r.Report, r.Truncation, append(append([]output.Warning{}, base...), r.HiddenValueWarnings()...)
 		return d
 	}
 	if flags.output == "text" {
-		return printTriage(cmd.OutOrStdout(), compose(result), result.Report)
+		return printTriage(cmd.OutOrStdout(), compose(result), result.Report, from.capturedAt)
 	}
-	if flags.detail == "full" {
+	switch {
+	case flags.detail == "full" && from.explanations:
 		for index := range result.Report.Findings {
 			result.Report.Findings[index].Explanation = podExplanationDocument(result.Report.Findings[index].Pod())
 		}
-	} else if !cmd.Flags().Changed("limit") {
+	case !cmd.Flags().Changed("limit"):
 		// The budget is for the default limit and detail (ADR 0034, section 6);
 		// a caller who sets --limit has asked for that many.
 		result.FitWithin(func(r triage.Result) bool { return output.Fits(compose(r)) })
@@ -209,6 +240,14 @@ func triageCoverage(ctx context.Context, reader client.SnapshotReader, allNamesp
 		} else {
 			coverage.Reasons = append(coverage.Reasons, "collector-status-not-read")
 		}
+	}
+	return withPodCoverage(coverage, summary)
+}
+
+// withPodCoverage marks coverage partial or stale from the Pods themselves.
+func withPodCoverage(coverage output.Coverage, summary triage.Summary) output.Coverage {
+	if summary.PodsSeen == 0 {
+		return output.Coverage{Completeness: output.Unknown, Freshness: output.Unknown, Reasons: []string{"no-pods-observed"}}
 	}
 	if summary.PodsStale > 0 {
 		coverage.Freshness, coverage.Completeness = output.FreshnessStale, output.CompletenessPartial
