@@ -36,12 +36,10 @@ func Pod(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) Assessmen
 	}
 	risk = withPodCgroupEvents(risk, explain.RecentPodCgroupEvents(pod.PodCgroup))
 	if pod.Context.NodeMemoryPressure == "True" {
-		risk.Score += 25
-		risk.Reasons = append(risk.Reasons, "node MemoryPressure is true")
+		risk = withScoredReason(risk, 25, "node MemoryPressure is true")
 	}
 	if pod.Context.LastTerminationKnown {
-		risk.Score += 10
-		risk.Reasons = append(risk.Reasons, "a recent container termination is reported")
+		risk = withScoredReason(risk, 10, "a recent container termination is reported")
 	}
 	if PodEvidenceStale(pod, now, staleAfter) {
 		risk.Stale = true
@@ -103,6 +101,17 @@ func Memory(memory model.MemoryBreakdown, severity explain.Severity) Assessment 
 	if len(risk.Reasons) == 0 {
 		risk.Reasons = []string{severityOnlyReason}
 	}
+	return risk
+}
+
+// withScoredReason adds a reason that raises the score. Once one is known the
+// stand-in saying that only severity orders the row is no longer true.
+func withScoredReason(risk Assessment, points int, reason string) Assessment {
+	if len(risk.Reasons) == 1 && risk.Reasons[0] == severityOnlyReason {
+		risk.Reasons = nil
+	}
+	risk.Score += points
+	risk.Reasons = append(risk.Reasons, reason)
 	return risk
 }
 
