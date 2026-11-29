@@ -15,7 +15,7 @@ import (
 
 // runRestrictedTriage reads restricted evidence through the same discovery
 // restricted top and explain use.
-func runRestrictedTriage(cmd *cobra.Command, flags triageFlags, opts triage.Options, scope output.Scope, clientOpts client.Options) error {
+func runRestrictedTriage(cmd *cobra.Command, flags triageFlags, opts triage.Options, scope output.Scope, clientOpts client.Options, warnings ...output.Warning) error {
 	clientOpts.EvidenceMode = capability.Restricted
 	session, err := currentSession(cmd.Context(), clientOpts)
 	if err != nil {
@@ -26,9 +26,10 @@ func runRestrictedTriage(cmd *cobra.Command, flags triageFlags, opts triage.Opti
 		return flags.fail(cmd, scope, err, nil)
 	}
 	opts.Commands = triage.CommandsRestricted
-	result := triage.BuildRestricted(batch, opts, time.Now().UTC())
+	now := time.Now().UTC()
+	result := triage.BuildRestricted(batch, opts, now)
 	return emitTriage(cmd, flags, result, triageSource{source: output.SourceRestricted, scope: scope,
-		coverage: restrictedCoverage(batch, result.Report.Summary)})
+		coverage: restrictedCoverage(batch, result.Report.Summary), clock: now, warnings: warnings})
 }
 
 // runTriageFromCapture ranks an incident capture at the time it was taken. A
@@ -56,12 +57,12 @@ func runTriageFromCapture(cmd *cobra.Command, flags triageFlags, opts triage.Opt
 			coverage.Reasons = append(coverage.Reasons, "capture-partial")
 		}
 		return emitTriage(cmd, flags, result, triageSource{source: output.SourceReplay, scope: scope, coverage: coverage,
-			explanations: true, capturedAt: bundle.CapturedAt})
+			explanations: true, clock: bundle.CapturedAt})
 	case document.Restricted != nil:
 		bundle := document.Restricted
 		result := triage.BuildRestricted(bundle.Observations, opts, bundle.CapturedAt)
 		return emitTriage(cmd, flags, result, triageSource{source: output.SourceReplay, scope: scope,
-			coverage: restrictedCoverage(bundle.Observations, result.Report.Summary), capturedAt: bundle.CapturedAt})
+			coverage: restrictedCoverage(bundle.Observations, result.Report.Summary), clock: bundle.CapturedAt})
 	default:
 		return flags.fail(cmd, scope, output.InvalidArgument("--from reads deep (schema 1 or 2) and restricted (schema 3) incident captures"), nil)
 	}

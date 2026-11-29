@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -90,8 +91,9 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 		pods, err = reader.Pods(cmd.Context())
 	}
 	if err != nil {
-		if clientOpts.EvidenceMode == capability.Auto && (client.IsForbidden(err) || client.IsAPINotInstalled(err)) {
-			return runRestrictedTriage(cmd, flags, opts, scope, clientOpts)
+		if clientOpts.EvidenceMode == capability.Auto && deepFallbackAllowed(err) {
+			return runRestrictedTriage(cmd, flags, opts, scope, clientOpts, output.Warning{Code: "deep-evidence-not-available",
+				Message: "Deep evidence could not be read in this scope, so restricted evidence was used."})
 		}
 		return flags.fail(cmd, scope, err, collectorUnavailableError(clientOpts, description, err))
 	}
@@ -99,7 +101,7 @@ func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, fl
 	opts.Commands = triage.CommandsDeep
 	result := triage.Build(pods, opts, now)
 	coverage := triageCoverage(cmd.Context(), reader, flags.allNamespaces, result.Report.Summary)
-	return emitTriage(cmd, flags, result, triageSource{source: output.SourceDeep, scope: scope, coverage: coverage, explanations: true})
+	return emitTriage(cmd, flags, result, triageSource{source: output.SourceDeep, scope: scope, coverage: coverage, explanations: true, clock: now})
 }
 
 // triageSource is what the document says about where its evidence came from.
@@ -108,16 +110,19 @@ type triageSource struct {
 	scope        output.Scope
 	coverage     output.Coverage
 	explanations bool
-	capturedAt   time.Time
+	// clock is the moment the evidence is judged at: the read, or the
+	// capture's time for --from.
+	clock    time.Time
+	warnings []output.Warning
 }
 
 func emitTriage(cmd *cobra.Command, flags triageFlags, result triage.Result, from triageSource) error {
 	doc := output.New(triage.Kind, time.Now(), from.source, from.scope, &result.Report)
 	doc.Coverage = from.coverage
 	if doc.Coverage.Completeness != output.CompletenessComplete && from.source != output.SourceReplay {
-		result.Report.NextCommands = coverageCommands(flags)
+		result.Report.NextCommands = coverageCommands(flags, from.source)
 	}
-	base := []output.Warning{}
+	base := append([]output.Warning{}, from.warnings...)
 	if flags.selector != "" {
 		base = append(base, output.Warning{Code: "label-selector-client-side",
 			Message: "Labels are matched after the read; a Pod with more than 64 labels may not match."})
@@ -132,12 +137,12 @@ func emitTriage(cmd *cobra.Command, flags triageFlags, result triage.Result, fro
 		return d
 	}
 	if flags.output == "text" {
-		return printTriage(cmd.OutOrStdout(), compose(result), result.Report, from.capturedAt)
+		return printTriage(cmd.OutOrStdout(), compose(result), result.Report, from.clock)
 	}
 	switch {
 	case flags.detail == "full" && from.explanations:
 		for index := range result.Report.Findings {
-			result.Report.Findings[index].Explanation = podExplanationDocument(result.Report.Findings[index].Pod())
+			result.Report.Findings[index].Explanation = podExplanationDocumentAt(result.Report.Findings[index].Pod(), from.clock)
 		}
 	case !cmd.Flags().Changed("limit"):
 		// The budget is for the default limit and detail (ADR 0034, section 6);
@@ -197,9 +202,30 @@ func (f triageFlags) triageOptions() (triage.Options, error) {
 	return opts, nil
 }
 
+// deepFallbackAllowed follows discovery: restricted evidence is used when the
+// caller is refused deep access or the deep source is absent, never when the
+// credentials are rejected or the collector is down (capability.fallbackAllowed).
+func deepFallbackAllowed(err error) bool {
+	var readErr *client.ReadError
+	if !errors.As(err, &readErr) {
+		return false
+	}
+	return readErr.Kind == client.ReadErrorNotFound || readErr.Kind == client.ReadErrorForbidden && readErr.StatusCode != 401
+}
+
 // coverageCommands points to the command that explains coverage and that the
-// caller can run: doctor reads at cluster scope, status reads the namespace.
-func coverageCommands(f triageFlags) []string {
+// caller can run: doctor reads deep evidence at cluster scope, status reads
+// the namespace, and restricted callers need status in restricted mode.
+func coverageCommands(f triageFlags, source output.Source) []string {
+	if source == output.SourceRestricted {
+		if f.allNamespaces {
+			return []string{"kubectl memlens status --mode=restricted"}
+		}
+		if nextcommand.SafeNames(f.namespace) {
+			return []string{"kubectl memlens status --mode=restricted -n " + f.namespace}
+		}
+		return []string{}
+	}
 	if f.allNamespaces {
 		return []string{"kubectl memlens doctor"}
 	}

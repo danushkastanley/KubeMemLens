@@ -97,7 +97,7 @@ func TestTriageFromACaptureJudgesItAtTheCaptureClock(t *testing.T) {
 	var stdout bytes.Buffer
 	command := newTriageCommand(func() client.Options { return client.Options{} })
 	command.SetOut(&stdout)
-	command.SetArgs([]string{"--from", path, "-o", "json"})
+	command.SetArgs([]string{"--from", path, "-o", "json", "--detail", "full"})
 
 	if err := command.Execute(); err != nil {
 		t.Fatalf("triage --from failed: %v", err)
@@ -108,6 +108,11 @@ func TestTriageFromACaptureJudgesItAtTheCaptureClock(t *testing.T) {
 			Findings []struct {
 				Diagnosis    string   `json:"diagnosis"`
 				NextCommands []string `json:"nextCommands"`
+				Explanation  struct {
+					Finding struct {
+						Diagnosis string `json:"diagnosis"`
+					} `json:"finding"`
+				} `json:"explanation"`
 			} `json:"findings"`
 		} `json:"data"`
 	}
@@ -116,6 +121,10 @@ func TestTriageFromACaptureJudgesItAtTheCaptureClock(t *testing.T) {
 	}
 	if doc.Source != string(output.SourceReplay) || len(doc.Data.Findings) != 1 || doc.Data.Findings[0].Diagnosis != "oom-risk" {
 		t.Fatalf("document = %+v, want one oom-risk finding from a replay source", doc)
+	}
+	// The full explanation is judged at the same clock as the finding.
+	if got := doc.Data.Findings[0].Explanation.Finding.Diagnosis; got != "oom-risk" {
+		t.Fatalf("explanation diagnosis = %q, want oom-risk at the capture's clock", got)
 	}
 	if len(doc.Data.Findings[0].NextCommands) != 0 {
 		t.Fatalf("next commands = %v, want none for a capture", doc.Data.Findings[0].NextCommands)
