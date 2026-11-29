@@ -115,6 +115,19 @@ run_tui_smoke() {
     hack/e2e-tui-kind.sh
 }
 
+run_triage_smoke() {
+  if [ "${E2E_RUN_TRIAGE_SMOKE:-false}" != true ]; then
+    return
+  fi
+  TRIAGE_CONTEXT="kind-${cluster_name}" \
+    TRIAGE_KUBECONFIG="${kubeconfig}" \
+    TRIAGE_CLI="${cli}" \
+    TRIAGE_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
+    TRIAGE_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/triage" \
+    TRIAGE_ACKNOWLEDGE=run-and-remove-kube-memlens-triage-scenarios \
+    hack/verify-triage-kind.sh
+}
+
 run_tenant_scoped_read_smoke() {
   local phase=$1
   if [ "${E2E_RUN_TENANT_SCOPED_READ_SMOKE:-false}" != true ] &&
@@ -431,6 +444,7 @@ run_memory_qos_smoke
 run_evidence_discovery_smoke
 run_pod_resource_smoke
 run_tui_smoke
+run_triage_smoke
 run_live_density_smoke
 [ "${E2E_RUN_RELIABILITY_SMOKE:-false}" != true ] || RELIABILITY_KUBECONFIG="${kubeconfig}" RELIABILITY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/reliability" RELIABILITY_ACKNOWLEDGE=disrupt-and-restore-kube-memlens-components hack/verify-reliability-kind.sh
 

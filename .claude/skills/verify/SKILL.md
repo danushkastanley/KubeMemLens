@@ -42,6 +42,7 @@ Add only the smokes the diff needs:
 | Ingestion, collector auth, reliability | `E2E_RUN_AUTHENTICATED_INGESTION_SMOKE=true E2E_RUN_RELIABILITY_SMOKE=true` |
 | Tenant reads, RBAC, NetworkPolicy | `E2E_RUN_TENANT_SCOPED_READ_SMOKE=true E2E_RUN_TENANT_ISOLATION_SMOKE=true` |
 | TUI, views, key handling | `E2E_RUN_TUI_SMOKE=true` (needs `expect`) |
+| Triage ranking and risk score | `E2E_RUN_TRIAGE_SMOKE=true` |
 | Resource metrics source | `E2E_RUN_RESOURCE_METRICS_SMOKE=true` |
 | MemoryQoS view | `E2E_RUN_MEMORY_QOS_SMOKE=true` |
 | Pod resources | `E2E_RUN_POD_RESOURCE_SMOKE=true` |
