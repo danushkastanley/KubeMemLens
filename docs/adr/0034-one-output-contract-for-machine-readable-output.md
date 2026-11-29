@@ -4,8 +4,9 @@ Date: 29 November 2026
 
 Status: proposed for review; effective only after merge. Nothing here is
 implemented. On 29 November 2026 the owner chose the nested envelope at 2.0.0
-(decision 1), errors as a document on stdout (decision 2) and the exit-code
-table (decision 3). The other choices are listed under
+(decision 1), errors as a document on stdout (decision 2), the exit-code table
+(decision 3), and one `--limit` with no cursor for ranked lists (decision 4).
+The remaining choice is listed under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This ADR covers roadmap items A1 (output envelope, issue 309), A4 (typed errors
@@ -353,7 +354,8 @@ way, and the migration guide (E2, issue 464) should show both filters.
   shapes. Rejected: every command would carry two writers for a release, and
   release candidates already let people try the new shapes.
 - **Cursor pagination for every list,** as the plan proposed. Rejected for
-  ranked lists for the reason under [Output budget](#6-output-budget).
+  ranked lists by the owner on 29 November 2026, for the reason under
+  [Output budget](#6-output-budget).
 
 ## Consequences
 
@@ -400,7 +402,8 @@ Migration is the E2 guide. Rollback before 2.0.0 is reverting the change; after
    JSON on stderr.
 3. **Decided on 29 November 2026: the exit-code table above,** including 143
    for SIGTERM.
-4. **`--limit` in place of `--max-findings`,** and no cursor for ranked lists.
+4. **Decided on 29 November 2026: `--limit` in place of `--max-findings`,**
+   and no cursor for ranked lists.
 5. **Whether `top -o json` gets a default limit at 2.0.0.** This ADR keeps it
    unlimited.
 

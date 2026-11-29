@@ -162,11 +162,11 @@ Non-goals, unchanged from the [roadmap](roadmap.md#not-planned):
 | A12 | Remote MCP for in-cluster agents | Optional, design-gated. Streamable HTTP served by a separately installed component for agents that run as Pods (kagent, HolmesGPT). Needs its own threat model and ADR before any code; see [Remote MCP](#remote-mcp-a12). |
 
 [ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md)
-proposes changes to A4 and A6 as written above: errors as a document on stdout,
-`--limit` instead of `--max-findings`, and no cursor for ranked lists. It also
-finds that the envelope changes every existing JSON output, not only the three
-listed under [Breaking changes](#breaking-changes). Until it is accepted, both
-stand as proposals.
+changes A4 and A6 as written above: errors as a document on stdout, `--limit`
+instead of `--max-findings`, and no cursor for ranked lists. The owner chose
+these on 29 November 2026, with the nested envelope at 2.0.0. The ADR also finds
+that the envelope changes every existing JSON output, not only the three listed
+under [Breaking changes](#breaking-changes).
 
 ### B. Evidence that survives
 
