@@ -297,9 +297,11 @@ negotiation. They are not broken by 2.0.0.
 
 ## Phases
 
-Each phase ends merged on `main`, verified on a real path and documented. A
-phase that only adds behaviour can ship as a `1.x` minor if the maintainer
-wants it out sooner; breaking items wait for `2.0.0`.
+Each phase ends merged on `main`, verified on a real path and documented.
+Releases are tagged from `main`, so `main` stays releasable as `1.x` until the
+end: additive work, such as `triage` and the MCP server, ships in `1.x` minor
+releases, and breaking items merge last, together, as `2.0.0`. The owner
+decided this on 29 November 2026.
 
 | Phase | Contents | Depends on | Done when |
 | --- | --- | --- | --- |
@@ -314,6 +316,12 @@ wants it out sooner; breaking items wait for `2.0.0`.
 
 Phases 4, 5 and 6 can run in parallel once their dependency is merged. A12 is
 outside the critical path.
+
+Phase 1's breaking parts wait for phase 7: the envelope, `Error` documents and
+the new exit codes on existing commands
+([ADR 0034, section 7](adr/0034-one-output-contract-for-machine-readable-output.md#7-when-each-part-ships)).
+Until then the envelope is built inside the new commands that use it, starting
+with `triage`.
 
 ## Tracking on GitHub
 
@@ -373,9 +381,9 @@ Outside 2.0.0:
 
 ## Decisions needed
 
-1. Is `v2.0.0` one release at the end, or do additive phases ship early as
-   `1.x` minors? This page assumes phases merge to `main` in order and the
-   maintainer chooses per phase.
+1. One release at the end, or early `1.x` minors. Decided on 29 November 2026:
+   additive phases ship as `1.x` minors and breaking items land last as
+   `2.0.0`; see [Phases](#phases).
 2. Which [breaking changes](#breaking-changes) to accept.
 3. The command's name. Decided on 29 November 2026: `triage`, in
    [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md).
