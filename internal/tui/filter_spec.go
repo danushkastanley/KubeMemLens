@@ -7,6 +7,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/model"
+	"github.com/danushkastanley/kube-memlens/internal/risk"
 )
 
 type filterSpec struct {
@@ -79,7 +80,7 @@ func (spec filterSpec) matchesPod(pod api.PodSnapshot, now time.Time, staleAfter
 	if spec.owner != "" && !containsAny([]string{pod.Context.OwnerKind, pod.Context.OwnerName, pod.Context.WorkloadKind, pod.Context.WorkloadName}, spec.owner) {
 		return false
 	}
-	stale := podEvidenceStale(pod, now, staleAfter)
+	stale := risk.PodEvidenceStale(pod, now, staleAfter)
 	switch spec.state {
 	case "stale":
 		return stale

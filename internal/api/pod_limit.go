@@ -47,6 +47,18 @@ func (p PodSnapshot) EffectiveLimit() PodLimit {
 	return PodLimit{Source: PodLimitPodCgroup, Known: true, LimitBytes: cgroup.MaxBytes, UsedBytes: used}
 }
 
+// LimitView is the Pod's memory with its effective limit, and the usage
+// measured against that limit. Limit labels, headroom and risk read it so that
+// a Pod and a container are formatted by the same code. TotalBytes may be the
+// Pod cgroup's memory.current, which includes the sandbox, so composition must
+// keep reading p.Memory.
+func (p PodSnapshot) LimitView() model.MemoryBreakdown {
+	view := p.Memory
+	limit := p.EffectiveLimit()
+	view.TotalBytes, view.MaxKnown, view.MaxUnlimited, view.MaxBytes = limit.UsedBytes, limit.Known, limit.Unlimited, limit.LimitBytes
+	return view
+}
+
 // UsageRatio is UsedBytes over LimitBytes, and zero when the limit is unknown,
 // unlimited or zero, as MemoryBreakdown.LimitUsageRatio is.
 func (l PodLimit) UsageRatio() float64 {
