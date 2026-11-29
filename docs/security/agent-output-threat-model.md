@@ -1,7 +1,8 @@
 # Agent output threat model
 
-Status: proposed for review with [ADR 0036](../adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md);
-the rules below are not yet implemented. This is roadmap item A10 (issue 457).
+Status: rules R1 to R9 accepted by the owner on 29 November 2026, with
+[ADR 0036](../adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md);
+effective after merge, and not yet implemented. This is roadmap item A10 (issue 457).
 It must be merged before the MCP server (A7, issue 458) is released. Line
 references are to `main` at `df3d42c`.
 

@@ -4,8 +4,8 @@ Date: 29 November 2026
 
 Status: accepted by the owner on 29 November 2026; effective after merge.
 Nothing here is implemented. The owner's four choices are recorded under
-[Decisions for the owner](#decisions-for-the-owner). The threat model's rules
-are reviewed in the same pull request.
+[Decisions for the owner](#decisions-for-the-owner). The owner accepted the
+threat model's rules the same day.
 
 This is the design document and dependency review for roadmap item A7
 (issue 458) in the [2.0.0 plan](../roadmap-2.0.md). Its security rules are in
