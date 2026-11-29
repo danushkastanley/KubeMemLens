@@ -163,7 +163,13 @@ type replicaEvidence struct {
 }
 
 func podExplanationDocument(pod api.PodSnapshot) explanationDocument {
-	result := explain.AnalyzePod(pod)
+	return podExplanationDocumentAt(pod, time.Now().UTC())
+}
+
+// podExplanationDocumentAt judges the Pod at a given clock, such as the time a
+// capture was taken, so that a recent OOM kill stays recent when read later.
+func podExplanationDocumentAt(pod api.PodSnapshot, at time.Time) explanationDocument {
+	result := explain.AnalyzePodAt(pod, at)
 	document := explanationDocument{
 		SchemaVersion: api.CurrentExplanationSchemaVersion,
 		GeneratedAt:   time.Now().UTC(),

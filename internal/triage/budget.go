@@ -127,7 +127,7 @@ func (r Result) narrowerCommands() []string {
 
 func (r Result) namespaceCommands() []string {
 	commands := []string{}
-	if r.options.SelectorText != "" {
+	if r.options.SelectorText != "" || r.options.Commands == CommandsNone {
 		return commands
 	}
 	for _, count := range r.Report.Namespaces {
@@ -144,7 +144,7 @@ func (r Result) namespaceCommands() []string {
 // baseCommand rebuilds the caller's scope from plain names only.
 func (r Result) baseCommand() (string, bool) {
 	opts := r.options
-	if opts.SelectorText != "" {
+	if opts.SelectorText != "" || opts.Commands == CommandsNone {
 		return "", false
 	}
 	parts := []string{"kubectl memlens triage"}

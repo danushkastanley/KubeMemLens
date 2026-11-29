@@ -27,6 +27,16 @@ const (
 	MaxNamespaces = 20
 )
 
+// Commands chooses the follow-up commands a finding offers. A capture read
+// offline offers none, since its cluster may not be the current one.
+type Commands string
+
+const (
+	CommandsDeep       Commands = "deep"
+	CommandsRestricted Commands = "restricted"
+	CommandsNone       Commands = "none"
+)
+
 // GroupBy chooses whether replicas sharing a diagnosis become one finding.
 type GroupBy string
 
@@ -52,6 +62,7 @@ type Options struct {
 	SelectorText  string
 	MinSeverity   explain.Severity
 	GroupBy       GroupBy
+	Commands      Commands
 	Limit         int
 	StaleAfter    time.Duration
 }
@@ -93,27 +104,49 @@ type Result struct {
 	all        []Finding
 }
 
+// assessed is one Pod with everything a finding shows, worked out before
+// grouping so that deep and restricted evidence share the same ranking.
 type assessed struct {
 	pod        api.PodSnapshot
 	result     explain.Result
 	assessment risk.Assessment
+	numbers    Numbers
+	closest    *explain.ContainerLimitUsage
+	caveats    []string
 }
 
 // Build diagnoses every Pod in scope at now, groups and orders the findings,
 // and applies the limit.
 func Build(pods []api.PodSnapshot, opts Options, now time.Time) Result {
+	items := []assessed{}
+	for _, pod := range pods {
+		if inScope(pod, opts) {
+			items = append(items, deepAssess(pod, now, opts.StaleAfter))
+		}
+	}
+	return rank(items, opts, SchemaVersion)
+}
+
+func deepAssess(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) assessed {
+	result := explain.AnalyzePodAt(pod, now)
+	result.Summary = summaryFor(pod, result)
+	item := assessed{pod: pod, result: result, assessment: risk.Pod(pod, now, staleAfter), numbers: numbersFor(pod, result)}
+	if usage, ok := explain.ClosestContainerToLimit(pod); ok {
+		item.closest = &usage
+	}
+	return item
+}
+
+func rank(items []assessed, opts Options, schemaVersion int) Result {
 	if opts.Limit <= 0 {
 		opts.Limit = DefaultLimit
 	}
-	report := Report{SchemaVersion: SchemaVersion, Findings: []Finding{},
+	report := Report{SchemaVersion: schemaVersion, Findings: []Finding{},
 		Summary: Summary{FindingsBySeverity: map[string]int{}, NotListedByDiagnosis: map[string]int{}}}
 	listed := []assessed{}
 	workloadSizes := map[string]int{}
-	for _, pod := range pods {
-		if !inScope(pod, opts) {
-			continue
-		}
-		item := assessed{pod: pod, result: explain.AnalyzePodAt(pod, now), assessment: risk.Pod(pod, now, opts.StaleAfter)}
+	for _, item := range items {
+		pod := item.pod
 		report.Summary.PodsSeen++
 		if item.assessment.Stale {
 			report.Summary.PodsStale++
@@ -128,7 +161,7 @@ func Build(pods []api.PodSnapshot, opts Options, now time.Time) Result {
 		}
 		listed = append(listed, item)
 	}
-	findings := group(listed, opts.GroupBy, workloadSizes)
+	findings := group(listed, opts, workloadSizes)
 	sort.SliceStable(findings, func(i, j int) bool { return findingBefore(findings[i], findings[j]) })
 	for index := range findings {
 		findings[index].Rank = index + 1
@@ -159,9 +192,10 @@ func inScope(pod api.PodSnapshot, opts Options) bool {
 }
 
 // listable keeps composition diagnoses out of the list unless asked for, and
-// never lists a normal Pod.
+// never lists a normal Pod or one restricted evidence found nothing in.
 func listable(result explain.Result, minimum explain.Severity) bool {
-	return result.Diagnosis != explain.DiagnosisNormal && severityRank(result.Severity) >= severityRank(minimum)
+	return result.Diagnosis != explain.DiagnosisNormal && result.Diagnosis != DiagnosisNone &&
+		severityRank(result.Severity) >= severityRank(minimum)
 }
 
 func severityRank(severity explain.Severity) int {
@@ -188,7 +222,8 @@ func workloadKey(pod api.PodSnapshot) string {
 	return "workload/" + pod.Namespace + "/" + strings.ToLower(pod.Context.WorkloadKind) + "/" + pod.Context.WorkloadName
 }
 
-func group(items []assessed, by GroupBy, workloadSizes map[string]int) []Finding {
+func group(items []assessed, opts Options, workloadSizes map[string]int) []Finding {
+	by := opts.GroupBy
 	groups := map[string][]assessed{}
 	order := []string{}
 	for _, item := range items {
@@ -205,7 +240,7 @@ func group(items []assessed, by GroupBy, workloadSizes map[string]int) []Finding
 	for _, key := range order {
 		members := groups[key]
 		sort.SliceStable(members, func(i, j int) bool { return assessedBefore(members[i], members[j]) })
-		findings = append(findings, newFinding(members, workloadSizes[workloadKey(members[0].pod)], by))
+		findings = append(findings, newFinding(members, workloadSizes[workloadKey(members[0].pod)], opts))
 	}
 	return findings
 }
