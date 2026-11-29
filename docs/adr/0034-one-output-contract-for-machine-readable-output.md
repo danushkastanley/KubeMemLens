@@ -3,7 +3,8 @@
 Date: 29 November 2026
 
 Status: proposed for review; effective only after merge. Nothing here is
-implemented. The choices the owner must make are listed under
+implemented. On 29 November 2026 the owner chose the nested envelope at 2.0.0
+(decision 1). The other choices are listed under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This ADR covers roadmap items A1 (output envelope, issue 309), A4 (typed errors
@@ -335,8 +336,8 @@ way, and the migration guide (E2, issue 464) should show both filters.
   except for the bare `top` list. Rejected because the names collide:
   explanation already has `generatedAt` and `schemaVersion`, restricted reports
   have `mode`, `sources` and `unavailable`, volume documents have `kind`. The
-  metadata and the payload would be mixed for good. This is the main choice for
-  the owner; see below.
+  metadata and the payload would be mixed for good. The owner chose the nested
+  envelope on 29 November 2026; see below.
 - **Error object on stderr,** as the plan first proposed. Rejected because
   stderr also carries the connection notice, restricted hints and trace
   progress (`internal/cli/trace_result.go:96-104`), so a consumer would have to
@@ -389,9 +390,10 @@ Migration is the E2 guide. Rollback before 2.0.0 is reverting the change; after
 
 ## Decisions for the owner
 
-1. **Nested envelope at 2.0.0 (recommended), or flat fields in 1.x.** Nested is
-   one clean shape and breaks every existing JSON consumer once, at 2.0.0. Flat
-   avoids most of the break but mixes metadata into every document for good.
+1. **Decided on 29 November 2026: the nested envelope, at 2.0.0.** It is one
+   clean shape and breaks every existing JSON consumer once, at 2.0.0. Flat
+   fields in 1.x would have avoided most of the break but mixed metadata into
+   every document for good.
 2. **Errors as a document on stdout (recommended), or as JSON on stderr.**
 3. **The exit-code table above,** including 143 for SIGTERM.
 4. **`--limit` in place of `--max-findings`,** and no cursor for ranked lists.
