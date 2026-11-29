@@ -26,7 +26,7 @@ type Assessment struct {
 // Pod scores a Pod at now. The diagnosis is taken at now too, so a recent
 // OOMKilled termination is judged against the same clock as staleness.
 func Pod(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) Assessment {
-	result := explain.AnalyzePod(pod)
+	result := explain.AnalyzePodAt(pod, now)
 	risk := Memory(pod.LimitView(), result.Severity)
 	if result.Diagnosis == explain.DiagnosisLimitRisk && !pod.EffectiveLimit().AtRisk() {
 		// No Pod-level signal produced this diagnosis, so the only reason so
