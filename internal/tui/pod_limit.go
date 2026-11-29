@@ -9,18 +9,6 @@ import (
 	memmodel "github.com/danushkastanley/kube-memlens/internal/model"
 )
 
-// podLimitView is the Pod's memory with its limit, and the usage measured
-// against that limit, taken from api.PodSnapshot.EffectiveLimit. Limit labels,
-// headroom and risk read it so that a Pod and a container are formatted by the
-// same code. TotalBytes may be the Pod cgroup's memory.current, which includes
-// the sandbox, so composition must keep reading pod.Memory.
-func podLimitView(pod api.PodSnapshot) memmodel.MemoryBreakdown {
-	view := pod.Memory
-	limit := pod.EffectiveLimit()
-	view.TotalBytes, view.MaxKnown, view.MaxUnlimited, view.MaxBytes = limit.UsedBytes, limit.Known, limit.Unlimited, limit.LimitBytes
-	return view
-}
-
 // podLimitSource names the limit's source for detail panes, only when the Pod
 // cgroup's memory.max was read; otherwise the pane reads as it did before.
 func podLimitSource(pod api.PodSnapshot) string {
@@ -36,7 +24,7 @@ func podLimitSource(pod api.PodSnapshot) string {
 // signal that include the Pod cgroup's own evidence.
 func presentPod(pod api.PodSnapshot, barWidth int, ascii bool) memoryPresentation {
 	presentation := presentMemory(pod.Memory, barWidth, ascii)
-	presentation.limit = limitLabel(podLimitView(pod), 8, ascii)
+	presentation.limit = limitLabel(pod.LimitView(), 8, ascii)
 	presentation.signal = podIncidentLabel(pod)
 	presentation.severity = severityLabel(explain.AnalyzePodMemory(pod).Severity)
 	return presentation

@@ -72,7 +72,7 @@ func (m appModel) podSummary(pod api.PodSnapshot) string {
 	finding := explain.AnalyzePod(pod)
 	values := []string{
 		memmodel.FormatBytes(pod.Memory.TotalBytes) + "\nObserved cgroup charge",
-		podLimit(pod) + "\n" + limitLabel(podLimitView(pod), 12, false),
+		podLimit(pod) + "\n" + limitLabel(pod.LimitView(), 12, false),
 		podHeadroom(pod) + "\nUntil configured limit",
 		podIncidentLabel(pod) + "\n" + m.podEvidenceLabel(pod),
 		string(finding.Diagnosis) + " · " + string(finding.Severity) + "\nConfidence: " + string(finding.Confidence),
@@ -95,7 +95,7 @@ func (m appModel) podSummary(pod api.PodSnapshot) string {
 }
 
 func podLimit(pod api.PodSnapshot) string {
-	memory := podLimitView(pod)
+	memory := pod.LimitView()
 	if !memory.MaxKnown {
 		return "unknown"
 	}
@@ -106,7 +106,7 @@ func podLimit(pod api.PodSnapshot) string {
 }
 
 func podHeadroom(pod api.PodSnapshot) string {
-	memory := podLimitView(pod)
+	memory := pod.LimitView()
 	if !memory.MaxKnown || memory.MaxUnlimited || memory.MaxBytes == 0 {
 		return "not available"
 	}

@@ -109,7 +109,7 @@ func (m appModel) podDetailLines(pod api.PodSnapshot, width int, historyTitle st
 		"Other kernel:         "+memmodel.FormatKernelOther(pod.Memory),
 		"Dirty/writeback:      "+memmodel.FormatDirtyWriteback(pod.Memory),
 	)
-	lines = append(lines, memorySignalLines(podLimitView(pod))...)
+	lines = append(lines, memorySignalLines(pod.LimitView())...)
 	lines = append(lines,
 		fmt.Sprintf("OOM events:           %d", pod.Memory.OOMEvents),
 		fmt.Sprintf("OOM kill events:      %d", pod.Memory.OOMKillEvents),
