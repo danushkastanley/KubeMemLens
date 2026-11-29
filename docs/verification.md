@@ -24,6 +24,7 @@ Paths are prefixes. Run a row only when the diff touches its trigger.
 | `internal/collector/` pagination, snapshots, ingestion | `go test -race ./internal/collector/...` and the ingestion smoke | Read gate, rate limit and record copying have regressed here |
 | `internal/recommend/`, `internal/explain/` | `make check-recommendation-evaluation`, then `make run-sample-explain` | Diagnosis quality is scored against fixtures, not asserted line by line |
 | `internal/tui/`, `internal/*view/` | `E2E_RUN_TUI_SMOKE=true` kind run, or `make run-sample-top` for layout-only changes | Key handling and quit paths only fail in a real terminal |
+| `internal/triage/`, `internal/risk/`, `internal/cli/triage*.go` | `E2E_RUN_TRIAGE_SMOKE=true` kind run | Seeded OOM, near-limit, cache and idle Pods prove the ranking; restricted triage is in `E2E_RUN_AGENTLESS_SMOKE=true` |
 | `internal/kubeauth/`, `internal/kubeprincipal/`, `internal/extension/` | Ingestion, tenant-scoped read and tenant isolation smokes | Authorisation is only proven against a real API server |
 | `internal/resourcemetrics/` | `E2E_RUN_RESOURCE_METRICS_SMOKE=true` | Depends on the metrics API being served |
 | `internal/qosview/` | `E2E_RUN_MEMORY_QOS_SMOKE=true` | Depends on the kubelet feature gate |
