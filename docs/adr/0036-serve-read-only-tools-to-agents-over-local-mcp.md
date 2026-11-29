@@ -2,9 +2,10 @@
 
 Date: 29 November 2026
 
-Status: proposed for review; effective only after merge. Nothing here is
-implemented. The choices the owner must make are listed under
-[Decisions for the owner](#decisions-for-the-owner).
+Status: accepted by the owner on 29 November 2026; effective after merge.
+Nothing here is implemented. The owner's four choices are recorded under
+[Decisions for the owner](#decisions-for-the-owner). The threat model's rules
+are reviewed in the same pull request.
 
 This is the design document and dependency review for roadmap item A7
 (issue 458) in the [2.0.0 plan](../roadmap-2.0.md). Its security rules are in
@@ -244,6 +245,8 @@ When the server is built:
 - `go mod why -m` for every new module, the binary size change, and `make vuln`.
 
 ## Decisions for the owner
+
+All four were decided on 29 November 2026, as recommended.
 
 1. **Adopt the official Go SDK at v1.8.0,** after the dual-era check, rather
    than writing the protocol by hand.
