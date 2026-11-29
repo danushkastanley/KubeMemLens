@@ -358,6 +358,15 @@ for sensitive_field in containerID cgroupPath labels podUID; do
 done
 "${cli}" "${cli_args[@]}" explain workload deployment/kube-memlens-collector -n "${namespace}" > "${work_dir}/explain-workload.txt"
 grep -q '^Workload: Deployment/' "${work_dir}/explain-workload.txt"
+"${cli}" "${cli_args[@]}" triage --all-namespaces --output json > "${work_dir}/triage.json"
+jq -e '.apiVersion == "output.kubememlens.io/v1" and .kind == "TriageReport" and .data.schemaVersion == 1 and
+  .data.summary.podsSeen > 0 and .coverage.completeness == "complete" and (.coverage.nodesExpected // 0) > 0' \
+  "${work_dir}/triage.json" >/dev/null || {
+  echo "triage --all-namespaces did not return a complete TriageReport" >&2
+  exit 1
+}
+"${cli}" "${cli_args[@]}" triage -n "${namespace}" > "${work_dir}/triage.txt"
+grep -q '^Pods seen: ' "${work_dir}/triage.txt"
 "${cli}" "${cli_args[@]}" recommend pod "${collector_pod}" -n "${namespace}" --output json > "${work_dir}/recommend.json"
 grep -q '"automaticMutation": false' "${work_dir}/recommend.json"
 "${cli}" "${cli_args[@]}" history pod "${collector_pod}" -n "${namespace}" > "${work_dir}/history.txt"
