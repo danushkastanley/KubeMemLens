@@ -98,8 +98,13 @@ which it does not. The owner has not chosen yet (issue 450).
 ### 2. How it reads
 
 Deep mode makes one paged full Pod read for the namespace, or for the cluster
-with `-A`, and no call per Pod. It skips the discovery summary read that `top`
-makes, so it reads each Pod once. With `-A`, it also reads the collector status
+with `-A`, and no call per Pod. In `--mode auto` that read is also the deep
+probe: discovery today reads a summary list first, because only a scoped read
+proves the caller can read the namespace (`internal/client/evidence.go:65-83`).
+Triage uses the full read for that instead. If it succeeds, its result is the
+evidence; if it is forbidden or the API is not installed, triage falls back to
+restricted mode as discovery does. So it reads each Pod once, where `top` reads
+twice. With `-A`, it also reads the collector status
 for coverage when the caller is allowed to; a 403 falls back to Pod-derived
 coverage without failing.
 
@@ -118,7 +123,8 @@ A Pod is a **finding** when its severity is at least `--min-severity`. With the
 default `medium` that is `oom-risk`, `memory-pressure` and `limit-risk`.
 Composition diagnoses are info: they describe memory, they do not say anything
 is wrong. They are **counted** by diagnosis and listed only with
-`--min-severity info`. This keeps `cache-heavy` from ever sitting in a list of
+`--min-severity info`. A `normal` Pod is never listed, at any setting. This
+keeps `cache-heavy` from ever sitting in a list of
 problems, which is the mistake the plan's success measure rules out.
 
 ### 4. Grouping and order
@@ -131,8 +137,11 @@ problems, which is the mistake the plan's success measure rules out.
 - **Order by severity, then risk.** The dashboard's risk score moves to a
   shared package, takes the clock as an argument instead of reading it, and is
   used by both the dashboard and triage. Ties go to total memory, then
-  namespace, then name, as in the dashboard. The dashboard keeps its order; the
-  move is behaviour-preserving and lands as its own change before triage.
+  namespace, then name, as in the dashboard. This lands as its own change
+  before triage. It is a move plus one fix: the dashboard diagnoses with the
+  wall clock but judges staleness with the clock it is given
+  (`internal/tui/risk.go:23-24`), so passing the clock can change the order of
+  a replayed capture. A test pins that.
 - The score is not printed. Output carries `rank` and the score's `reasons`,
   so the order can change later without breaking anyone.
 
@@ -170,10 +179,16 @@ mode, inside the ADR 0034 envelope.
 
 - **`numbers`** holds at most five values from a fixed list, chosen by
   diagnosis, and only those that are known: `limitUsedPercent`,
-  `closestContainer` with its percent, `anonBytes`, `fileCacheBytes`,
+  `anonBytes`, `fileCacheBytes`,
   `shmemBytes`, `totalBytes`, `oomKills`, `memoryHighEvents`,
   `memoryMaxEvents`, `psiSomeAvg10`, `psiFullAvg10`, `restarts`,
-  `nodeMemoryPressure`. Unknown is absent, never zero.
+  `nodeMemoryPressure`. Unknown is absent, never zero. Every value is a number
+  or a boolean.
+- **`closestContainer`** `{name, limitUsedPercent}` is a separate field,
+  present when a container is nearer its own limit than the Pod is to its limit
+  (`internal/explain/pod_limit.go:41-84`).
+- **`summary.findingsBySeverity`** counts findings after grouping;
+  `podsWithFindings` counts Pods.
 - **`summary`** and **`reasons`** are the existing fixed strings from
   `internal/explain` and the risk score. They carry counts, never a
   tenant-controlled string.
@@ -213,7 +228,7 @@ only, each saying where it comes from:
 | --- | --- | --- | --- |
 | `oom-killed` | critical | high | Kubernetes reports a last termination `OOMKilled` within 15 minutes, the window `explain` uses |
 | `node-memory-pressure` | high | medium | The Pod's Node reports `MemoryPressure=True`, when Node reads are allowed |
-| `working-set-near-limit` | medium | low | Working set is at least 90 % of the configured limit |
+| `working-set-near-limit` | medium | low | A container's working set is at least 90 % of that container's configured limit; a container without a limit never matches |
 
 The last rule carries a caveat: working set includes active file cache that the
 kernel may reclaim, so it is not proof of OOM risk. These names differ from the
@@ -223,12 +238,16 @@ it rather than reading a weaker claim as a deep one.
 ### 7. Output size
 
 Defaults are `--limit 20`, `--detail summary` and `--group-by workload`. A
-summary finding is under 1 KiB: fixed strings, at most five numbers, names
-bounded at 253 characters. Twenty findings, the summary and the envelope stay
-under ADR 0034's 32 KiB. A test builds a 500-Pod fixture with findings in every
-severity and long names, and fails if the default JSON is 32 KiB or more. When
-findings are cut, the truncation entry names how many were left out and gives
-the call that raises `--limit` or narrows the scope.
+typical summary finding is under 1 KiB. With every name at its 253-character
+bound (target, workload, three examples, two commands) one can reach about
+2.5 KiB, so 20 would not fit ADR 0034's 32 KiB. The writer therefore enforces
+the budget itself: it drops `examples` first, then stops adding findings before
+the document reaches 32 KiB, and reports the cut in `truncation` with
+`reason: size`. A cut by `--limit` has `reason: limit`. Either way the entry
+says how many were left out and gives the call that raises `--limit` or
+narrows the scope. A test builds a 500-Pod fixture with findings in every
+severity and names at their bound, and fails if the default JSON is 32 KiB or
+more.
 
 ### 8. Text output and the terminal dashboard
 
@@ -246,7 +265,10 @@ view is left to a later change.
   only. Until then, `rss-heavy` is counted and `nextCommands` offers
   `history trends`.
 - **A failing exit status for findings.** Findings are a result, not a failure:
-  triage exits 0. A `--fail-on` flag for CI is not part of this design.
+  triage exits 0. A `--fail-on` flag for CI is not part of this design. With no
+  Pods observed it also exits 0, with coverage `unknown`: an empty namespace is
+  a valid answer, unlike `history pod` with no history, which ADR 0034 maps to
+  `evidence-unavailable`.
 - **Server-side selectors.** Filtering stays client-side, as in `top`.
 
 ## Alternatives considered
