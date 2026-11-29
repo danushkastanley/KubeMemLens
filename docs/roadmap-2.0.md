@@ -161,6 +161,13 @@ Non-goals, unchanged from the [roadmap](roadmap.md#not-planned):
 | A11 | Agent evaluation harness | A set of scripted incidents on a disposable kind cluster (anon leak, cache-heavy, tmpfs fill, OOMKill loop, limit too low, noisy neighbour, throttling once C1 ships) with questions and expected answers. Measures calls, output tokens and correctness for an agent with KubeMemLens against the same agent with `kubectl` alone. Runs on demand, not in CI, and needs the maintainer's own model credentials. |
 | A12 | Remote MCP for in-cluster agents | Optional, design-gated. Streamable HTTP served by a separately installed component for agents that run as Pods (kagent, HolmesGPT). Needs its own threat model and ADR before any code; see [Remote MCP](#remote-mcp-a12). |
 
+[ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md)
+changes A4 and A6 as written above: errors as a document on stdout, `--limit`
+instead of `--max-findings`, and no cursor for ranked lists. The owner chose
+these on 29 November 2026, with the nested envelope at 2.0.0. The ADR also finds
+that the envelope changes every existing JSON output, not only the three listed
+under [Breaking changes](#breaking-changes).
+
 ### B. Evidence that survives
 
 | ID | Item | Issue | What it delivers |
@@ -296,7 +303,7 @@ wants it out sooner; breaking items wait for `2.0.0`.
 
 | Phase | Contents | Depends on | Done when |
 | --- | --- | --- | --- |
-| 0. Designs | Output contract ADR (A1, A4), `triage` design (A5), MCP design (A7, A10) | — | The three documents are reviewed and merged |
+| 0. Designs | Output contract ADR (A1, A4, A6; [ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md)), `triage` design (A5; [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md)), MCP design (A7, A10; [ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md) and the [agent output threat model](security/agent-output-threat-model.md)) | — | The three documents are reviewed and merged |
 | 1. Contract | A1, A2, A3, A4, A6 | 0 | Every command's JSON validates against a published schema in CI; error codes documented |
 | 2. Triage | A5, A8 | 1 | `triage -n` on the kind harness ranks the seeded incidents correctly with coverage reported |
 | 3. Agents | A7, A9, A10, A11 baseline | 2 | An agent using only the MCP server answers the A11 questions; baseline numbers recorded |
@@ -370,7 +377,8 @@ Outside 2.0.0:
    `1.x` minors? This page assumes phases merge to `main` in order and the
    maintainer chooses per phase.
 2. Which [breaking changes](#breaking-changes) to accept.
-3. Whether `triage` is the right name (`diagnose` is the alternative).
+3. The command's name. Decided on 29 November 2026: `triage`, in
+   [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md).
 4. Whether A12 (remote MCP) is in scope for 2.0.0 or a later release.
 
 These are also listed on [#450](https://github.com/danushkastanley/KubeMemLens/issues/450).
