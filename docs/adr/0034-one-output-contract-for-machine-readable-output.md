@@ -2,11 +2,8 @@
 
 Date: 29 November 2026
 
-Status: proposed for review; effective only after merge. Nothing here is
-implemented. On 29 November 2026 the owner chose the nested envelope at 2.0.0
-(decision 1), errors as a document on stdout (decision 2), the exit-code table
-(decision 3), and one `--limit` with no cursor for ranked lists (decision 4).
-The remaining choice is listed under
+Status: accepted by the owner on 29 November 2026; effective after merge.
+Nothing here is implemented. The owner's five choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This ADR covers roadmap items A1 (output envelope, issue 309), A4 (typed errors
@@ -308,7 +305,8 @@ watch exits 3 and keeps its stderr wording.
   default detail. At a rough three to four bytes per token, that is
   about a third of Claude Code's default 25,000-token limit for one tool result.
   The `triage` design (A5, issue 455) sets its default limit to meet this and
-  adds a test on a 500-Pod fixture. `top` keeps no default limit in 1.x.
+  adds a test on a 500-Pod fixture. `top` keeps no default limit, in 1.x or
+  2.0.0 (decision 5).
 
 ### 7. When each part ships
 
@@ -404,8 +402,9 @@ Migration is the E2 guide. Rollback before 2.0.0 is reverting the change; after
    for SIGTERM.
 4. **Decided on 29 November 2026: `--limit` in place of `--max-findings`,**
    and no cursor for ranked lists.
-5. **Whether `top -o json` gets a default limit at 2.0.0.** This ADR keeps it
-   unlimited.
+5. **Decided on 29 November 2026: `top -o json` stays unlimited at 2.0.0.**
+   Scripts that expect every row keep getting it; agents use `triage`, which
+   has a default limit.
 
 ## Not yet decided
 
