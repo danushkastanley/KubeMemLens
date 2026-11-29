@@ -2,8 +2,8 @@
 
 Date: 29 November 2026
 
-Status: proposed for review; effective only after merge. Nothing here is
-implemented. The choices the owner must make are listed under
+Status: accepted by the owner on 29 November 2026; effective after merge.
+Nothing here is implemented. The owner's five choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This is the design document for roadmap item A5 (issue 455) in the
@@ -93,7 +93,7 @@ client, as `top` does. `--workload` needs a namespace. Flags from ADR 0034:
 
 The name is `triage` because it sorts by urgency and hands each item to the
 command that examines it (`explain`). `diagnose` would suggest it explains,
-which it does not. The owner has not chosen yet (issue 450).
+which it does not. The owner chose `triage` on 29 November 2026.
 
 ### 2. How it reads
 
@@ -320,7 +320,10 @@ When triage is built:
 
 ## Decisions for the owner
 
-1. **The name `triage`** (recommended) or `diagnose`. Also open on issue 450.
+All five were decided on 29 November 2026, as recommended.
+
+1. **The name `triage`,** not `diagnose`. This also settles the question on
+   issue 450.
 2. **Default `--min-severity medium`:** composition diagnoses are counted, not
    listed.
 3. **Group by workload by default,** with `--group-by pod`.

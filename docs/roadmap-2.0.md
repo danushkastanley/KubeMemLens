@@ -303,7 +303,7 @@ wants it out sooner; breaking items wait for `2.0.0`.
 
 | Phase | Contents | Depends on | Done when |
 | --- | --- | --- | --- |
-| 0. Designs | Output contract ADR (A1, A4, A6; [ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md)), `triage` design (A5; proposed as [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md)), MCP design (A7, A10) | — | The three documents are reviewed and merged |
+| 0. Designs | Output contract ADR (A1, A4, A6; [ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md)), `triage` design (A5; [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md)), MCP design (A7, A10) | — | The three documents are reviewed and merged |
 | 1. Contract | A1, A2, A3, A4, A6 | 0 | Every command's JSON validates against a published schema in CI; error codes documented |
 | 2. Triage | A5, A8 | 1 | `triage -n` on the kind harness ranks the seeded incidents correctly with coverage reported |
 | 3. Agents | A7, A9, A10, A11 baseline | 2 | An agent using only the MCP server answers the A11 questions; baseline numbers recorded |
@@ -377,7 +377,8 @@ Outside 2.0.0:
    `1.x` minors? This page assumes phases merge to `main` in order and the
    maintainer chooses per phase.
 2. Which [breaking changes](#breaking-changes) to accept.
-3. Whether `triage` is the right name (`diagnose` is the alternative).
+3. The command's name. Decided on 29 November 2026: `triage`, in
+   [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md).
 4. Whether A12 (remote MCP) is in scope for 2.0.0 or a later release.
 
 These are also listed on [#450](https://github.com/danushkastanley/KubeMemLens/issues/450).
