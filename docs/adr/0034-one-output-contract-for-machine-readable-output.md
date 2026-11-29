@@ -4,7 +4,8 @@ Date: 29 November 2026
 
 Status: proposed for review; effective only after merge. Nothing here is
 implemented. On 29 November 2026 the owner chose the nested envelope at 2.0.0
-(decision 1). The other choices are listed under
+(decision 1) and errors as a document on stdout (decision 2). The other choices
+are listed under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This ADR covers roadmap items A1 (output envelope, issue 309), A4 (typed errors
@@ -338,10 +339,11 @@ way, and the migration guide (E2, issue 464) should show both filters.
   have `mode`, `sources` and `unavailable`, volume documents have `kind`. The
   metadata and the payload would be mixed for good. The owner chose the nested
   envelope on 29 November 2026; see below.
-- **Error object on stderr,** as the plan first proposed. Rejected because
-  stderr also carries the connection notice, restricted hints and trace
-  progress (`internal/cli/trace_result.go:96-104`), so a consumer would have to
-  separate them. Its cost: `cmd -o json > out.json` writes an `Error` document
+- **Error object on stderr,** as the plan first proposed. Rejected by the owner
+  on 29 November 2026, because stderr also carries the connection notice,
+  restricted hints and trace progress (`internal/cli/trace_result.go:96-104`),
+  so a consumer would have to separate them. The cost of the chosen stdout
+  document: `cmd -o json > out.json` writes an `Error` document
   into the file on failure, so a consumer must check the exit status or
   `kind`. `status` and `doctor` already behave this way.
 - **Fine-grained exit codes,** as in the qualification tool's bridge
@@ -394,7 +396,8 @@ Migration is the E2 guide. Rollback before 2.0.0 is reverting the change; after
    clean shape and breaks every existing JSON consumer once, at 2.0.0. Flat
    fields in 1.x would have avoided most of the break but mixed metadata into
    every document for good.
-2. **Errors as a document on stdout (recommended), or as JSON on stderr.**
+2. **Decided on 29 November 2026: errors as a document on stdout,** not as
+   JSON on stderr.
 3. **The exit-code table above,** including 143 for SIGTERM.
 4. **`--limit` in place of `--max-findings`,** and no cursor for ranked lists.
 5. **Whether `top -o json` gets a default limit at 2.0.0.** This ADR keeps it
