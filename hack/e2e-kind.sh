@@ -358,10 +358,18 @@ for sensitive_field in containerID cgroupPath labels podUID; do
 done
 "${cli}" "${cli_args[@]}" explain workload deployment/kube-memlens-collector -n "${namespace}" > "${work_dir}/explain-workload.txt"
 grep -q '^Workload: Deployment/' "${work_dir}/explain-workload.txt"
-"${cli}" "${cli_args[@]}" triage --all-namespaces --output json > "${work_dir}/triage.json"
-jq -e '.apiVersion == "output.kubememlens.io/v1" and .kind == "TriageReport" and .data.schemaVersion == 1 and
-  .data.summary.podsSeen > 0 and .coverage.completeness == "complete" and (.coverage.nodesExpected // 0) > 0' \
-  "${work_dir}/triage.json" >/dev/null || {
+triage_ok=false
+for _ in $(seq 1 12); do
+  "${cli}" "${cli_args[@]}" triage --all-namespaces --output json > "${work_dir}/triage.json"
+  if jq -e '.apiVersion == "output.kubememlens.io/v1" and .kind == "TriageReport" and .data.schemaVersion == 1 and
+    .data.summary.podsSeen > 0 and .coverage.completeness == "complete" and (.coverage.nodesExpected // 0) > 0' \
+    "${work_dir}/triage.json" >/dev/null; then
+    triage_ok=true
+    break
+  fi
+  sleep 2
+done
+[ "${triage_ok}" = true ] || {
   echo "triage --all-namespaces did not return a complete TriageReport" >&2
   exit 1
 }
