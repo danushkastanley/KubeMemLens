@@ -24,6 +24,7 @@ Paths are prefixes. Run a row only when the diff touches its trigger.
 | `internal/collector/` pagination, snapshots, ingestion | `go test -race ./internal/collector/...` and the ingestion smoke | Read gate, rate limit and record copying have regressed here |
 | `internal/recommend/`, `internal/explain/` | `make check-recommendation-evaluation`, then `make run-sample-explain` | Diagnosis quality is scored against fixtures, not asserted line by line |
 | `internal/tui/`, `internal/*view/` | `E2E_RUN_TUI_SMOKE=true` kind run, or `make run-sample-top` for layout-only changes | Key handling and quit paths only fail in a real terminal |
+| `internal/triage/`, `internal/risk/`, `internal/cli/triage*.go` | `E2E_RUN_TRIAGE_SMOKE=true` kind run | Seeded OOM, near-limit, cache and idle Pods prove the ranking; restricted triage is in `E2E_RUN_AGENTLESS_SMOKE=true` |
 | `internal/kubeauth/`, `internal/kubeprincipal/`, `internal/extension/` | Ingestion, tenant-scoped read and tenant isolation smokes | Authorisation is only proven against a real API server |
 | `internal/resourcemetrics/` | `E2E_RUN_RESOURCE_METRICS_SMOKE=true` | Depends on the metrics API being served |
 | `internal/qosview/` | `E2E_RUN_MEMORY_QOS_SMOKE=true` | Depends on the kubelet feature gate |
@@ -40,7 +41,7 @@ Paths are prefixes. Run a row only when the diff touches its trigger.
 | RBAC, NetworkPolicy, Service ports, security context | Tenant isolation smoke, and re-read [security-model.md](security-model.md) | A privilege change needs a stated reason |
 | Metric names or labels | Scrape `metrics/current` on a kind run; update [metrics.md](metrics.md) | Dashboards and alerts depend on the names |
 | Go files with an OS build tag (`_linux.go`, `//go:build`) | `go build ./...` and `GOOS=linux go build ./...` | A `main` package declared for one OS breaks the build on the others |
-| `hack/*.sh`, `hack/lib/` | `bash -n` on the file, its `hack/test-*.sh` partner if one exists | Shell errors surface late in CI |
+| `hack/*.sh`, `hack/lib/` | `bash -n` on the file, its `hack/test-*.sh` partner if one exists, and the `Check shell scripts` step from `.github/workflows/ci.yml`, which runs the pinned shellcheck image in Docker | Shell errors surface late in CI, and shellcheck need not be installed locally |
 | `hack/ci_scope.py` | `python3 hack/test_ci_scope.py` | Decides whether kind lanes run at all |
 | `.github/workflows/` | `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7` | |
 | `go.mod`, `go.sum`, `Dockerfile` | `go mod verify`, `make vuln`, `make build`, base kind run | Supply chain and image contents |

@@ -45,6 +45,7 @@ type Numbers struct {
 	PSISomeAvg10       *float64 `json:"psiSomeAvg10,omitempty"`
 	PSIFullAvg10       *float64 `json:"psiFullAvg10,omitempty"`
 	Restarts           *int32   `json:"restarts,omitempty"`
+	WorkingSetBytes    *uint64  `json:"workingSetBytes,omitempty"`
 	NodeMemoryPressure *bool    `json:"nodeMemoryPressure,omitempty"`
 }
 
@@ -60,6 +61,7 @@ type Finding struct {
 	Confidence       explain.Confidence    `json:"confidence"`
 	Summary          string                `json:"summary"`
 	Reasons          []string              `json:"reasons"`
+	Caveats          []string              `json:"caveats,omitempty"`
 	Numbers          Numbers               `json:"numbers"`
 	ClosestContainer *ClosestContainer     `json:"closestContainer,omitempty"`
 	Freshness        api.EvidenceFreshness `json:"freshness"`
@@ -76,14 +78,14 @@ type Finding struct {
 // detail such as the full explanation.
 func (f Finding) Pod() api.PodSnapshot { return f.worst.pod }
 
-func newFinding(members []assessed, workloadSize int, by GroupBy) Finding {
+func newFinding(members []assessed, workloadSize int, opts Options) Finding {
 	worst := members[0]
 	pod := worst.pod
 	finding := Finding{
 		Target:    Target{Kind: "Pod", Namespace: pod.Namespace, Name: pod.PodName},
 		Diagnosis: worst.result.Diagnosis, Severity: worst.result.Severity, Confidence: worst.result.Confidence,
-		Summary: summaryFor(pod, worst.result), Reasons: append([]string{}, worst.assessment.Reasons...),
-		Numbers: numbersFor(pod, worst.result), Freshness: api.EvidenceFreshnessFresh,
+		Summary: worst.result.Summary, Reasons: append([]string{}, worst.assessment.Reasons...),
+		Caveats: worst.caveats, Numbers: worst.numbers, Freshness: api.EvidenceFreshnessFresh,
 		worst: worst, pods: len(members),
 	}
 	if worst.assessment.Stale {
@@ -91,11 +93,11 @@ func newFinding(members []assessed, workloadSize int, by GroupBy) Finding {
 	}
 	finding.setWorkload(pod)
 	finding.setNode(pod)
-	finding.setClosestContainer(pod)
-	if by != GroupByPod && finding.Workload != nil {
+	finding.setClosestContainer(worst.closest)
+	if opts.GroupBy != GroupByPod && finding.Workload != nil {
 		finding.Affected = &Affected{Pods: len(members), Of: workloadSize, Examples: examples(members)}
 	}
-	finding.NextCommands = findingCommands(pod, finding.Workload)
+	finding.NextCommands = findingCommands(pod, finding.Workload, opts.Commands)
 	return finding
 }
 
@@ -124,9 +126,8 @@ func (f *Finding) setNode(pod api.PodSnapshot) {
 	f.Node = pod.NodeName
 }
 
-func (f *Finding) setClosestContainer(pod api.PodSnapshot) {
-	usage, ok := explain.ClosestContainerToLimit(pod)
-	if !ok {
+func (f *Finding) setClosestContainer(usage *explain.ContainerLimitUsage) {
+	if usage == nil {
 		return
 	}
 	if !nextcommand.SafeNames(usage.ContainerName) {
@@ -156,10 +157,13 @@ func examples(members []assessed) []string {
 	return names
 }
 
-func findingCommands(pod api.PodSnapshot, workload *Workload) []string {
+func findingCommands(pod api.PodSnapshot, workload *Workload, set Commands) []string {
 	commands := []string{}
-	if !nextcommand.SafeNames(pod.Namespace, pod.PodName) {
+	if set == CommandsNone || !nextcommand.SafeNames(pod.Namespace, pod.PodName) {
 		return commands
+	}
+	if set == CommandsRestricted {
+		return append(commands, fmt.Sprintf("kubectl memlens explain pod %s -n %s --mode=restricted", pod.PodName, pod.Namespace))
 	}
 	commands = append(commands,
 		fmt.Sprintf("kubectl memlens explain pod %s -n %s", pod.PodName, pod.Namespace),

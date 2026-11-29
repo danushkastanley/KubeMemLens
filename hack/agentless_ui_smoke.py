@@ -49,6 +49,10 @@ def check_cli(args):
     report = cli_json(args, ["explain", "workload", "Pod/fixture-pod"])
     if len(report["children"]) != 1:
         raise RuntimeError("workload drill did not retain its Pod")
+    triage = cli_json(args, ["triage"])
+    if (triage["kind"] != "TriageReport" or triage["source"] != "restricted"
+            or triage["data"]["schemaVersion"] != 2 or triage["data"]["summary"]["podsSeen"] < 1):
+        raise RuntimeError("restricted triage did not return a schema-2 report from restricted evidence")
 
 
 def check_capture(args, path):
@@ -70,6 +74,11 @@ def check_capture(args, path):
                                 capture_output=True, check=True, timeout=10).stdout
     if b"continuity is unconfirmed" not in comparison or b"delta: +0" not in comparison:
         raise RuntimeError("offline comparison lost redacted-identity caveat")
+    triage = [args.cli, "--kubeconfig=/missing/offline-config", "triage", "--from", str(path), "-o", "json"]
+    reads = [json.loads(subprocess.run(triage, capture_output=True, check=True, timeout=10).stdout) for _ in range(2)]
+    if (reads[0]["data"] != reads[1]["data"] or reads[0]["source"] != "replay"
+            or reads[0]["data"]["schemaVersion"] != 2 or reads[0]["data"]["summary"]["podsSeen"] < 1):
+        raise RuntimeError("triage of a restricted capture was not a deterministic schema-2 replay")
 
 
 def check_incident_cli(args):

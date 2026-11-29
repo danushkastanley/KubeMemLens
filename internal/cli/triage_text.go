@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/output"
@@ -15,7 +16,13 @@ import (
 
 // printTriage renders the findings table, then what was not listed and what
 // the read could see.
-func printTriage(w io.Writer, doc output.Document, report triage.Report) error {
+func printTriage(w io.Writer, doc output.Document, report triage.Report, capturedAt time.Time) error {
+	switch doc.Source {
+	case output.SourceRestricted:
+		fmt.Fprintln(w, "Restricted evidence: working set, configured limits and Kubernetes status; no cgroup composition.")
+	case output.SourceReplay:
+		fmt.Fprintf(w, "From a capture taken at %s.\n", capturedAt.UTC().Format(time.RFC3339))
+	}
 	if len(report.Findings) == 0 {
 		fmt.Fprintln(w, "No findings at the requested severity or above.")
 	} else {
@@ -79,6 +86,9 @@ func triageNumbersCell(finding triage.Finding) string {
 	}
 	if n.MemoryMaxEvents != nil {
 		add("max", strconv.FormatUint(*n.MemoryMaxEvents, 10))
+	}
+	if n.WorkingSetBytes != nil {
+		add("workingSet", model.FormatCompactBytes(*n.WorkingSetBytes))
 	}
 	if n.Restarts != nil {
 		add("restarts", strconv.Itoa(int(*n.Restarts)))

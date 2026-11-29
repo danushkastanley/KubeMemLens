@@ -21,6 +21,8 @@ const (
 	CodeNotFound             = "not-found"
 	CodeAPINotInstalled      = "api-not-installed"
 	CodeCollectorUnavailable = "collector-unavailable"
+	CodeTimeout              = "timeout"
+	CodeEvidenceUnavailable  = "evidence-unavailable"
 	CodeInternal             = "internal"
 )
 
@@ -69,6 +71,11 @@ var classes = map[string]classification{
 	CodeCollectorUnavailable: {code: CodeCollectorUnavailable, exit: ExitUnavailable, retryable: true,
 		message: "The KubeMemLens collector could not be read.", remedy: "Wait and retry; check the collector with kubectl memlens status.",
 		nextCommands: []string{"kubectl memlens status"}},
+	CodeTimeout: {code: CodeTimeout, exit: ExitUnavailable, retryable: true,
+		message: "A read did not finish in time.", remedy: "Retry, narrow the scope, or raise --request-timeout."},
+	CodeEvidenceUnavailable: {code: CodeEvidenceUnavailable, exit: ExitUnavailable,
+		message: "The evidence this command needs is not available in this scope.", remedy: "Check which sources the cluster offers with kubectl memlens status.",
+		nextCommands: []string{"kubectl memlens status"}},
 	CodeInternal: {code: CodeInternal, exit: ExitInternal,
 		message: "KubeMemLens could not complete the command.", remedy: "Run the command again; if it keeps failing, report it with the stderr output."},
 }
@@ -114,6 +121,19 @@ func ExitCode(data ErrorData) int {
 	return classes[data.Code].exit
 }
 
+// selectionCode maps the reasons discovery and the restricted reader give.
+func selectionCode(reason capability.Reason) string {
+	switch reason {
+	case capability.DiscoveryTimedOut, "request-timed-out":
+		return CodeTimeout
+	case capability.SourceAbsent, capability.NotObserved, capability.RequiresDeep, capability.QueryNotImplemented,
+		capability.UnsupportedAPI, "limit-reached":
+		return CodeEvidenceUnavailable
+	default:
+		return CodeInternal
+	}
+}
+
 func codeFor(err error) string {
 	var argErr *ArgumentError
 	var kubeErr *client.KubeConfigError
@@ -135,6 +155,8 @@ func codeFor(err error) string {
 		return CodeNotFound
 	case client.IsUnavailable(err):
 		return CodeCollectorUnavailable
+	case errors.As(err, &selectionErr):
+		return selectionCode(selectionErr.Reason)
 	default:
 		return CodeInternal
 	}
