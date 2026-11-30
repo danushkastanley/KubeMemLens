@@ -56,8 +56,8 @@ func FuzzTenantTextStaysOutOfFreeTextAndCommands(f *testing.F) {
 		}
 		recentOOM := scenario%2 == 1
 		for _, document := range agentDocuments {
-			plain := decodeDocument(t, document.name, document.build(plainTenantText, recentOOM))
-			fuzzed := decodeDocument(t, document.name, document.build(chosen, recentOOM))
+			plain := decodeDocument(t, document.name, document.build(fuzzPod(plainTenantText, recentOOM)))
+			fuzzed := decodeDocument(t, document.name, document.build(fuzzPod(chosen, recentOOM)))
 
 			if got, want := freeText(fuzzed, nil), freeText(plain, nil); !reflect.DeepEqual(got, want) {
 				t.Fatalf("%s: free text changed with tenant-chosen values %+q\nwith plain names: %q\nwith these names: %q",
@@ -76,36 +76,38 @@ func FuzzTenantTextStaysOutOfFreeTextAndCommands(f *testing.F) {
 	})
 }
 
+// agentDocument builds one document an agent reads from a Pod. Its names and
+// kinds are the Pod's own, so one Pod exercises them all.
 type agentDocument struct {
 	name  string
-	build func(text tenantText, recentOOM bool) any
+	build func(pod api.PodSnapshot) any
 }
 
 var fuzzClock = time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
 
 var agentDocuments = []agentDocument{
-	{"explain pod", func(text tenantText, recentOOM bool) any {
-		return podExplanationDocumentAt(fuzzPod(text, recentOOM), fuzzClock)
+	{"explain pod", func(pod api.PodSnapshot) any { return podExplanationDocumentAt(pod, fuzzClock) }},
+	{"explain workload", func(pod api.PodSnapshot) any {
+		return workloadExplanationDocument(api.WorkloadSnapshot{Namespace: pod.Namespace, Kind: pod.Context.WorkloadKind, Name: pod.Context.WorkloadName,
+			LargestPodName: pod.PodName, Memory: pod.Memory, Pods: []api.PodSnapshot{pod}})
 	}},
-	{"explain workload", func(text tenantText, recentOOM bool) any {
-		pod := fuzzPod(text, recentOOM)
-		return workloadExplanationDocument(api.WorkloadSnapshot{Namespace: text.name, Kind: text.kind, Name: text.name,
-			LargestPodName: text.name, Memory: pod.Memory, Pods: []api.PodSnapshot{pod}})
-	}},
-	{"recommend pod", func(text tenantText, recentOOM bool) any {
-		pod := fuzzPod(text, recentOOM)
+	{"recommend pod", func(pod api.PodSnapshot) any {
 		return recommendationOutput(explanationTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.PodName}, explain.AnalyzePodAt(pod, fuzzClock))
 	}},
-	{"triage", func(text tenantText, recentOOM bool) any {
-		result := triage.Build([]api.PodSnapshot{fuzzPod(text, recentOOM)},
-			triage.Options{Namespace: text.name, MinSeverity: explain.SeverityInfo, GroupBy: triage.GroupByWorkload, Commands: triage.CommandsDeep, Limit: 20}, fuzzClock)
-		return map[string]any{"data": result.Report, "truncation": result.Truncation, "warnings": result.HiddenValueWarnings()}
+	{"triage", func(pod api.PodSnapshot) any {
+		return triageDocumentParts(triage.Build([]api.PodSnapshot{pod}, fuzzTriageOptions(pod, triage.CommandsDeep), fuzzClock))
 	}},
-	{"triage, restricted", func(text tenantText, recentOOM bool) any {
-		result := triage.BuildRestricted(fuzzBatch(text, recentOOM),
-			triage.Options{Namespace: text.name, MinSeverity: explain.SeverityInfo, GroupBy: triage.GroupByWorkload, Commands: triage.CommandsRestricted, Limit: 20}, fuzzClock)
-		return map[string]any{"data": result.Report, "truncation": result.Truncation, "warnings": result.HiddenValueWarnings()}
+	{"triage, restricted", func(pod api.PodSnapshot) any {
+		return triageDocumentParts(triage.BuildRestricted(fuzzBatch(pod), fuzzTriageOptions(pod, triage.CommandsRestricted), fuzzClock))
 	}},
+}
+
+func fuzzTriageOptions(pod api.PodSnapshot, commands triage.Commands) triage.Options {
+	return triage.Options{Namespace: pod.Namespace, MinSeverity: explain.SeverityInfo, GroupBy: triage.GroupByWorkload, Commands: commands, Limit: 20}
+}
+
+func triageDocumentParts(result triage.Result) any {
+	return map[string]any{"data": result.Report, "truncation": result.Truncation, "warnings": result.HiddenValueWarnings()}
 }
 
 // fuzzPod has what the wording depends on: an owner, a runtime class, a last
@@ -121,7 +123,9 @@ func fuzzPod(text tenantText, recentOOM bool) api.PodSnapshot {
 	idle := model.MemoryBreakdown{TotalBytes: 10 << 20, AnonBytes: 8 << 20, MaxKnown: true, MaxBytes: 900 << 20}
 	container := func(suffix string, memory model.MemoryBreakdown) api.ContainerSnapshot {
 		return api.ContainerSnapshot{Namespace: text.name, PodName: text.name, ContainerName: text.name + suffix, NodeName: text.name,
-			CapturedAt: fuzzClock, Memory: memory}
+			CapturedAt: fuzzClock, Memory: memory, Context: api.ContainerContext{OwnerKind: text.kind, OwnerName: text.name,
+				WorkloadKind: text.kind, WorkloadName: text.name, RuntimeClassName: text.runtimeClass,
+				LastTerminationKnown: true, LastTerminationReason: context.LastTerminationReason, LastTerminationExitCode: 137}}
 	}
 	return api.PodSnapshot{Namespace: text.name, PodName: text.name, PodUID: "uid", NodeName: text.name, CapturedAt: fuzzClock,
 		Freshness: api.EvidenceFreshnessFresh, Completeness: api.EvidenceComplete, Context: context,
@@ -129,13 +133,12 @@ func fuzzPod(text tenantText, recentOOM bool) api.PodSnapshot {
 		Containers: []api.ContainerSnapshot{container("", near), container("-sidecar", idle)}}
 }
 
-func fuzzBatch(text tenantText, recentOOM bool) observation.Batch {
-	pod := fuzzPod(text, recentOOM)
+func fuzzBatch(pod api.PodSnapshot) observation.Batch {
 	workingSet, limit := uint64(95<<20), uint64(100<<20)
 	return observation.Batch{ReceivedAt: fuzzClock, Pods: []observation.Pod{{Namespace: pod.Namespace, Name: pod.PodName, NodeName: pod.NodeName,
 		Context: pod.Context, WorkingSet: observation.WorkingSet{Bytes: &workingSet},
-		Containers: []observation.Container{{Name: text.name, StateReason: text.reason, WorkingSet: observation.WorkingSet{Bytes: &workingSet},
-			Context: api.ContainerContext{MemoryLimitKnown: true, MemoryLimitBytes: limit}}}}}}
+		Containers: []observation.Container{{Name: pod.Containers[0].ContainerName, StateReason: pod.Context.LastTerminationReason,
+			WorkingSet: observation.WorkingSet{Bytes: &workingSet}, Context: api.ContainerContext{MemoryLimitKnown: true, MemoryLimitBytes: limit}}}}}}
 }
 
 func decodeDocument(t *testing.T, name string, document any) any {
@@ -254,27 +257,16 @@ func TestAgentDocumentsCarryNoLabelsPathsOrIdentifiers(t *testing.T) {
 		"label value": "marker-label-value", "label key": "marker-label-key", "cgroup path": "marker-cgroup-path",
 		"container ID": "marker-container-id", "Pod UID": "marker-pod-uid",
 	}
+	pod := fuzzPod(plainTenantText, false)
+	pod.PodUID = withheld["Pod UID"]
+	pod.Context.Labels = map[string]string{withheld["label key"]: withheld["label value"]}
+	for index := range pod.Containers {
+		pod.Containers[index].CgroupPath, pod.Containers[index].ContainerID = withheld["cgroup path"], withheld["container ID"]
+		pod.Containers[index].PodUID = withheld["Pod UID"]
+		pod.Containers[index].Context.Labels = pod.Context.Labels
+	}
 	for _, document := range agentDocuments {
-		pod := fuzzPod(plainTenantText, false)
-		pod.PodUID = withheld["Pod UID"]
-		pod.Context.Labels = map[string]string{withheld["label key"]: withheld["label value"]}
-		for index := range pod.Containers {
-			pod.Containers[index].CgroupPath, pod.Containers[index].ContainerID = withheld["cgroup path"], withheld["container ID"]
-			pod.Containers[index].PodUID = withheld["Pod UID"]
-		}
-		var built any
-		switch document.name {
-		case "explain pod":
-			built = podExplanationDocumentAt(pod, fuzzClock)
-		case "explain workload":
-			built = workloadExplanationDocument(api.WorkloadSnapshot{Namespace: pod.Namespace, Kind: "Deployment", Name: "api", Memory: pod.Memory, Pods: []api.PodSnapshot{pod}})
-		case "triage":
-			built = triage.Build([]api.PodSnapshot{pod}, triage.Options{Namespace: pod.Namespace, MinSeverity: explain.SeverityInfo,
-				GroupBy: triage.GroupByPod, Commands: triage.CommandsDeep, Limit: 20}, fuzzClock).Report
-		default:
-			continue
-		}
-		encoded, err := json.Marshal(built)
+		encoded, err := json.Marshal(document.build(pod))
 		if err != nil {
 			t.Fatal(err)
 		}
