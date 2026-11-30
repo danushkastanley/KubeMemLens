@@ -2,8 +2,10 @@
 
 Date: 29 November 2026
 
-Status: accepted by the owner on 29 November 2026; effective after merge.
-Nothing here is implemented. The owner's four choices are recorded under
+Status: accepted by the owner on 29 November 2026. The command, the protocol
+choices, context pinning and the first tool, `memlens_triage`, are implemented;
+see [What is built](#what-is-built). The other five tools, the output schemas,
+resources and prompts are not. The owner's four choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner). The owner accepted the
 threat model's rules the same day.
 
@@ -243,6 +245,25 @@ When the server is built:
   client, both eras, answering the A11 questions (issue 460).
 - The threat model's fuzz test and hostile-name kind run.
 - `go mod why -m` for every new module, the binary size change, and `make vuln`.
+
+## What is built
+
+Recorded on 30 November 2026, with the first tool.
+
+- **Dual-era check (section 2).** One server built on SDK v1.8.0 answered, on
+  stdio, a client using the `initialize` handshake at `2025-06-18` and
+  `2025-11-25` and a client using `server/discover` at `2026-07-28`, with no
+  handshake. The contract tests run the tool list on both revisions.
+- **Modules linked (section 7).** `go mod why -m` and the built binary agree:
+  besides the SDK, `google/jsonschema-go`, `segmentio/encoding`,
+  `segmentio/asm` and `yosida95/uritemplate/v3` are linked. `golang-jwt/jwt/v5`
+  and `golang.org/x/tools` are needed only by the SDK's own tests and are not
+  linked; `x/oauth2` was already a dependency.
+- **Binary size.** `kubectl-memlens` for darwin/arm64 grew from 45,423,202 to
+  47,864,562 bytes (5.4%).
+- **Not yet as designed.** The tool has no `outputSchema` until the JSON
+  Schemas of A3 (issue 452) exist. `memlens_triage` refuses `namespace`
+  together with `allNamespaces`, where the CLI lets `-A` win.
 
 ## Decisions for the owner
 
