@@ -40,9 +40,9 @@ For a client that takes a JSON configuration:
 
 The server writes only protocol messages to standard output. It prints one
 line to standard error when it starts, and stops when the client closes its
-input. It has been run against the official Go SDK's client on protocol
-revisions `2025-11-25` and `2026-07-28`; it has not yet been tested with
-Claude Code or another agent client.
+input. It has been run with Claude Code 2.1.322 and with the official Go SDK's
+client on protocol revisions `2025-11-25` and `2026-07-28`. It has not yet been
+tested with another agent client.
 
 ## What it can reach
 
