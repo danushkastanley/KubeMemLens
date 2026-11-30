@@ -31,17 +31,14 @@ func (c *shapeCheck) name(path string, value *string) {
 	}
 }
 
-// owner checks a kind and name pair. A name without its kind, or a kind
-// without its name, would mislead, so both go when either fails.
+// owner checks a kind and name pair. Half of a pair would mislead, so both go
+// when either fails. A half that was never reported is not a failure.
 func (c *shapeCheck) owner(path string, kind, name *string) {
-	if *kind == "" && *name == "" {
-		return
-	}
-	if !nextcommand.SafeKind(*kind) {
+	if *kind != "" && !nextcommand.SafeKind(*kind) {
 		c.leaveOut(path, "Kubernetes kind", kind, name)
 		return
 	}
-	if !nextcommand.SafeNames(*name) {
+	if *name != "" && !nextcommand.SafeNames(*name) {
 		c.leaveOut(path, "Kubernetes name", kind, name)
 	}
 }

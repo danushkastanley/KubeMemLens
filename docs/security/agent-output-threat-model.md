@@ -126,7 +126,9 @@ results.
   decoding", which this rule first said: people still see the real value in
   text output and the dashboard, and a workload can still be listed, grouped,
   filtered and looked up by its name. The cost is that each document has to
-  apply the rule; the fuzz test below fails for one that does not.
+  apply the rule; the fuzz test below fails for one that does not. One text
+  view is the exception: `triage`'s table prints its document's own fields, so
+  it shows a dash or an empty cell for a value left out, with a note.
   - names of Pods, containers, namespaces, Nodes, owners and runtime classes
     must be DNS-1123 names (`SafeNames`), and kinds must pass `SafeKind`;
   - termination and state reasons must be a letter followed by letters or
