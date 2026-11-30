@@ -3,6 +3,7 @@ package client
 import (
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 )
@@ -41,6 +42,9 @@ func notFoundDiscovery(err error) (discoveryErr error, checked bool) {
 }
 
 func (e *ReadError) Error() string {
+	if e.StatusCode == http.StatusInsufficientStorage {
+		return "the response exceeds the KubeMemLens collector's configured maximum"
+	}
 	switch e.Kind {
 	case ReadErrorForbidden:
 		return "KubeMemLens access is forbidden for the requested scope"
@@ -78,6 +82,15 @@ func IsAPINotInstalled(err error) bool {
 
 func IsUnavailable(err error) bool {
 	return hasReadErrorKind(err, ReadErrorUnavailable)
+}
+
+// IsResponseTooLarge reports that the collector refused a read because the
+// response would exceed its configured size. It answers 507 for nothing else
+// on a read. The error stays "unavailable" for callers that only ask whether
+// to keep the last successful read on screen.
+func IsResponseTooLarge(err error) bool {
+	var readErr *ReadError
+	return errors.As(err, &readErr) && readErr.StatusCode == http.StatusInsufficientStorage
 }
 
 func hasReadErrorKind(err error, kind ReadErrorKind) bool {

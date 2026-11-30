@@ -16,7 +16,10 @@ import (
 )
 
 const (
-	aggregatedPageSize        = 500
+	aggregatedPageSize = 500
+	// The smallest page a list falls back to when the collector cannot fit a
+	// larger one in a response (ADR 0035, section 2).
+	aggregatedMinPageSize     = 25
 	aggregatedMaxItems        = 100_000
 	aggregatedMaxResponseSize = 16 << 20
 )
@@ -297,6 +300,7 @@ func loadAggregatedPagesWithQuery[Item any, List any](
 	items := make([]Item, 0, aggregatedPageSize)
 	continuation := ""
 	seen := map[string]struct{}{}
+	pageSize := aggregatedPageSize
 	for {
 		query := url.Values{}
 		for key, values := range baseQuery {
@@ -304,14 +308,22 @@ func loadAggregatedPagesWithQuery[Item any, List any](
 				query.Add(key, value)
 			}
 		}
-		query.Set("limit", fmt.Sprint(aggregatedPageSize))
+		query.Set("limit", fmt.Sprint(pageSize))
 		if continuation != "" {
 			query.Set("continue", continuation)
 		}
 		path := basePath + "?" + query.Encode()
 		list := newList()
 		if err := client.get(ctx, operation, path, list); err != nil {
-			return nil, err
+			if !IsResponseTooLarge(err) || pageSize == aggregatedMinPageSize {
+				return nil, err
+			}
+			// The continuation token is a position in the list, not a page,
+			// so the same position can be read again in a smaller page. The
+			// smaller size is kept: the Pods that follow are as likely to be
+			// large.
+			pageSize = max(pageSize/2, aggregatedMinPageSize)
+			continue
 		}
 		pageItems, next := page(list)
 		if len(items)+len(pageItems) > aggregatedMaxItems {
