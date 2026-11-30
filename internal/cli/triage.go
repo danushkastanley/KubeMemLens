@@ -13,6 +13,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
+	"github.com/danushkastanley/kube-memlens/internal/glossary"
 	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 	"github.com/danushkastanley/kube-memlens/internal/triage"
@@ -146,10 +147,30 @@ func emitTriage(cmd *cobra.Command, flags triageFlags, result triage.Result, fro
 		}
 	case !cmd.Flags().Changed("limit"):
 		// The budget is for the default limit and detail (ADR 0034, section 6);
-		// a caller who sets --limit has asked for that many.
-		result.FitWithin(func(r triage.Result) bool { return output.Fits(compose(r)) })
+		// a caller who sets --limit has asked for that many. The glossary
+		// counts towards it. A glossary error stops the trimming and is
+		// reported by the call below.
+		result.FitWithin(func(r triage.Result) bool {
+			fitted, err := withGlossary(compose(r), flags.detail)
+			return err != nil || output.Fits(fitted)
+		})
 	}
-	return output.Write(cmd.OutOrStdout(), flags.output, compose(result))
+	final, err := withGlossary(compose(result), flags.detail)
+	if err != nil {
+		return flags.fail(cmd, from.scope, err, nil)
+	}
+	return output.Write(cmd.OutOrStdout(), flags.output, final)
+}
+
+// withGlossary adds, for full detail, the meaning of each number the document
+// carries (issue 456).
+func withGlossary(doc output.Document, detail string) (output.Document, error) {
+	if detail != "full" {
+		return doc, nil
+	}
+	definitions, err := glossary.For(doc.Data)
+	doc.Glossary = definitions
+	return doc, err
 }
 
 func (f triageFlags) scope() output.Scope {

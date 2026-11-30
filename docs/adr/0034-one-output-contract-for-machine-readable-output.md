@@ -143,6 +143,7 @@ file path on `capture`, `capture trends` and `session export` is for A2
 | `truncated` | yes | True when any list in `data` was cut. See [Output budget](#6-output-budget). |
 | `truncation` | when `truncated` is true | One item per cut list: `field`, `returned`, `limit`, `nextCommands`, and `available` when known. |
 | `data` | yes | The document. Always an object, always with a `schemaVersion`. |
+| `glossary` | with `--detail full` | What each number in `data` means and what it does not prove, for the fields present only. Each entry has `definition`, `source`, and where they apply `doesNotProve` and `otel` (the OpenTelemetry metrics with the same definition). A key is a field name, or a dotted path ending in one where the name alone is ambiguous, such as `memory.limit.bytes`. The text is static and never carries cluster data. |
 
 Rules for change:
 
@@ -405,12 +406,15 @@ Migration is the E2 guide. Rollback before 2.0.0 is reverting the change; after
 5. **Decided on 29 November 2026: `top -o json` stays unlimited at 2.0.0.**
    Scripts that expect every row keep getting it; agents use `triage`, which
    has a default limit.
+6. **Decided on 30 November 2026: the glossary of A8 (issue 456) is an
+   envelope field,** `glossary`, present with `--detail full` and covering only
+   the fields in the document. The default document carries none, so it stays
+   within the output budget. The MCP resource follows with the MCP server (A7,
+   issue 458) and serves the same entries.
 
 ## Not yet decided
 
 - The exact `coverage.reasons` and `warnings[].code` vocabularies. A3 fixes
   them in the schemas.
-- The glossary of A8 (issue 456): an envelope field, an MCP resource, or both.
-  Either fits as an additive field.
 - Whether `history pod`, `compare`, `sample` and `session show` (A2) need new
   kinds or reuse existing ones.

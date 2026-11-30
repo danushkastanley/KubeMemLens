@@ -4,6 +4,17 @@ Kubernetes memory incidents often start with a single number from `kubectl top`.
 
 KubeMemLens starts from cgroup v2 memory files and presents one primary, non-overlapping composition plus explicitly overlapping secondary detail.
 
+## Definitions delivered with the data
+
+`kubectl memlens triage -o json --detail full` (and `-o yaml`) adds a
+`glossary` to the document: for each number it carries, what the number means,
+where it comes from and what it does not prove. A script or an AI agent can
+then read `fileCacheBytes` beside "the kernel can reclaim clean cache under
+pressure" without looking this page up. The entries follow this page and name
+the OpenTelemetry metric where the definition is the same. The default document
+carries no glossary. See
+[ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md).
+
 ## Primary Composition
 
 The compact CLI and TUI tables show:

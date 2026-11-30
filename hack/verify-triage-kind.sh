@@ -55,6 +55,7 @@ cleanup() {
     '{schemaVersion: 1, outcome: $outcome,
       checks: ["oom loop ranked first", "anonymous memory near limit listed", "tmpfs near limit listed with shmem",
                "page cache counted, not listed", "large anonymous memory counted, not listed", "idle Pods not listed",
+               "full detail defines the fields it carries",
                "namespace viewer sees the same findings with Pod-derived coverage"]}' > "${artifact_dir}/summary.json"
   rm -rf -- "${work_dir}"
   exit "${status}"
@@ -169,6 +170,19 @@ wait_for_ranking operator "${cli}" --kubeconfig "${kubeconfig}" --context "${con
   fail "triage did not rank the seeded scenarios as ADR 0035 expects; see triage-operator.json"
 "${cli}" --kubeconfig "${kubeconfig}" --context "${context}" triage -n "${namespace}" > "${work_dir}/triage-operator.txt"
 grep -q '^Pods seen: ' "${work_dir}/triage-operator.txt" || fail "triage text output has no summary line"
+
+# Full detail carries a glossary for the fields it holds and no others: the
+# tmpfs Pod's shmem is defined, and a deep document defines no working set.
+"${cli}" --kubeconfig "${kubeconfig}" --context "${context}" triage -n "${namespace}" --group-by pod -o json --detail full \
+  > "${work_dir}/triage-full.json" || fail "triage --detail full failed"
+jq -e '(.data.findings | length) > 0' "${work_dir}/triage-full.json" >/dev/null ||
+  fail "triage --detail full listed no findings a moment after the ranking held; see triage-full.json"
+jq -e '(.glossary.shmemBytes.definition | length) > 0 and (.glossary.fileCacheBytes.doesNotProve | length) > 0 and
+  (.glossary["memory.limit.bytes"].source | length) > 0 and (.glossary | has("workingSetBytes") | not)' \
+  "${work_dir}/triage-full.json" >/dev/null ||
+  fail "triage --detail full did not define the fields it carries; see the glossary in triage-full.json"
+jq -e '.glossary == null' "${work_dir}/triage-operator.json" >/dev/null ||
+  fail "triage summary detail carries a glossary; the default document must stay small"
 
 tenant_read_make_service_account_kubeconfig "${work_dir}/viewer.json" "${namespace}" "${viewer}"
 wait_for_ranking viewer "${cli}" --kubeconfig "${work_dir}/viewer.json" ||
