@@ -1,6 +1,8 @@
 package output
 
 import (
+	"context"
+	"fmt"
 	"testing"
 
 	"github.com/danushkastanley/kube-memlens/internal/capability"
@@ -23,5 +25,14 @@ func TestRestrictedFailuresAreClassifiedAsUnavailableEvidence(t *testing.T) {
 		if got.Code != tc.code || got.Retryable != tc.retryable || ExitCode(got) != ExitUnavailable {
 			t.Errorf("%s: code %s retryable %t exit %d, want %s %t %d", tc.reason, got.Code, got.Retryable, ExitCode(got), tc.code, tc.retryable, ExitUnavailable)
 		}
+	}
+}
+
+// A call that runs out of its own time is worth trying again, so it is a
+// timeout and not an internal fault that an agent would report and stop on.
+func TestACallPastItsDeadlineIsARetryableTimeout(t *testing.T) {
+	got := Classify(fmt.Errorf("wait for a free slot: %w", context.DeadlineExceeded))
+	if got.Code != CodeTimeout || !got.Retryable || ExitCode(got) != ExitUnavailable {
+		t.Fatalf("code %s retryable %t exit %d, want %s true %d", got.Code, got.Retryable, ExitCode(got), CodeTimeout, ExitUnavailable)
 	}
 }

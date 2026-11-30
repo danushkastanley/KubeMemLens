@@ -1,6 +1,7 @@
 package output
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -142,6 +143,10 @@ func codeFor(err error) string {
 	switch {
 	case errors.As(err, &argErr):
 		return CodeInvalidArgument
+	case errors.Is(err, context.DeadlineExceeded):
+		// A call that ran out of its own time, for example an MCP tool call
+		// waiting for a free slot, as distinct from a read the server timed out.
+		return CodeTimeout
 	case errors.As(err, &kubeErr):
 		return CodeKubeconfig
 	case errors.As(err, &readErr) && readErr.StatusCode == 401,
