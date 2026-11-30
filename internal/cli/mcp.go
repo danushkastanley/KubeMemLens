@@ -163,6 +163,9 @@ func (s *mcpSession) triageFlags(input mcpserver.TriageInput) (triageFlags, stri
 	if err != nil {
 		return flags, "", err
 	}
+	if flags.detail == "full" && flags.limit > mcpserver.MaxFullDetailLimit {
+		return flags, "", output.InvalidArgument("with detail full the limit is at most %d", mcpserver.MaxFullDetailLimit)
+	}
 	if flags.allNamespaces && flags.namespace != "" {
 		return flags, "", output.InvalidArgument("give a namespace or allNamespaces, not both")
 	}

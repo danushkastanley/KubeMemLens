@@ -21,6 +21,14 @@ const ServerName = "kube-memlens"
 // TriageTool is the name of the tool that ranks memory findings.
 const TriageTool = "memlens_triage"
 
+// A tool result goes into an agent's context, so a call cannot ask for as
+// much as the CLI can (threat model, rule R9): MaxLimit findings in summary,
+// MaxFullDetailLimit with each finding's whole explanation.
+const (
+	MaxLimit           = 100
+	MaxFullDetailLimit = 20
+)
+
 // Config is what the server is built from. Each tool is backed by a function
 // the CLI supplies, so the server adds no logic of its own.
 type Config struct {
@@ -43,12 +51,12 @@ type TriageInput struct {
 	Workload      string `json:"workload,omitempty" jsonschema:"only Pods of this workload, written as kind/name, for example deployment/api. Needs a namespace."`
 	LabelSelector string `json:"labelSelector,omitempty" jsonschema:"only Pods matching this Kubernetes label selector, for example app=api"`
 	MinSeverity   string `json:"minSeverity,omitempty" jsonschema:"lowest severity to list. The default, medium, lists problems only; info also lists memory composition such as cache-heavy, which is not a problem by itself."`
-	Limit         int    `json:"limit,omitempty" jsonschema:"most findings to list. Leave it out for 20 findings in a document kept under 32 KiB."`
-	Detail        string `json:"detail,omitempty" jsonschema:"summary, the default, or full to add each finding's whole explanation and a glossary that defines every number. Full is many times larger."`
+	Limit         int    `json:"limit,omitempty" jsonschema:"most findings to list, at most 100, or at most 20 with detail full. Leave it out for 20 findings in a document kept under 32 KiB. For more, narrow the scope instead."`
+	Detail        string `json:"detail,omitempty" jsonschema:"summary, the default, or full to add each finding's whole explanation and a glossary that defines every number. Full is many times larger and allows a limit of at most 20."`
 }
 
 const triageDescription = "Rank what is wrong with memory in a Kubernetes namespace, on a Node, in a workload or across every namespace the caller can read, from one read. " +
-	"Each finding carries a diagnosis, severity, confidence, the few numbers that justify it and the next call to make. " +
+	"Each finding carries a diagnosis, severity, confidence and the few numbers that justify it. Its nextCommands are kubectl memlens command lines for a person or a shell, not tools of this server. " +
 	"Healthy Pods and memory composition are counted, not listed: page cache is not a leak, and working set is not RSS. " +
 	"Read coverage before trusting an empty list, because an empty namespace and an agent that stopped reporting look the same. " +
 	"Read-only: it changes nothing in the cluster. " +
@@ -89,7 +97,7 @@ func triageInputSchema() (*jsonschema.Schema, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcpserver: triage input schema: %w", err)
 	}
-	minimum, maximum := 1.0, 1000.0
+	minimum, maximum := 1.0, float64(MaxLimit)
 	schema.Properties["minSeverity"].Enum = []any{"critical", "high", "medium", "info"}
 	schema.Properties["detail"].Enum = []any{"summary", "full"}
 	schema.Properties["limit"].Minimum, schema.Properties["limit"].Maximum = &minimum, &maximum

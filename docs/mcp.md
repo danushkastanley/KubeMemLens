@@ -86,7 +86,7 @@ namespace you can read. It returns the same document as
 | `workload` | Only Pods of this workload, as `kind/name`. Needs a namespace |
 | `labelSelector` | Only Pods matching this label selector |
 | `minSeverity` | `critical`, `high`, `medium` (the default) or `info` |
-| `limit` | Most findings to list, 1 to 1000. Left out: 20, in a document kept under 32 KiB |
+| `limit` | Most findings to list: 1 to 100, or 1 to 20 with `detail` `full`. Left out: 20, in a document kept under 32 KiB. The CLI allows more; a tool result goes into the agent's context |
 | `detail` | `summary` (the default) or `full`, which adds each finding's explanation and a glossary of every number |
 | `context` | A context allowed at start-up. Left out: the server's own |
 

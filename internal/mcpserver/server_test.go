@@ -148,7 +148,7 @@ func TestInputOutsideTheSchemaIsRefusedBeforeAnyRead(t *testing.T) {
 	session := connect(t, Config{Version: "test", Triage: func(context.Context, TriageInput) (any, bool) { reads++; return map[string]any{}, false }}, "")
 	for name, arguments := range map[string]map[string]any{
 		"an unknown severity":  {"minSeverity": "catastrophic"},
-		"a limit over 1000":    {"limit": 5000},
+		"a limit over 100":     {"limit": 101},
 		"a limit of zero":      {"limit": 0},
 		"an unknown detail":    {"detail": "everything"},
 		"an input not offered": {"kubeconfig": "/etc/kubernetes/admin.conf"},

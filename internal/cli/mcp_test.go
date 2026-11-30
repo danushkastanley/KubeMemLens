@@ -179,3 +179,22 @@ func TestMCPRefusesANamespaceTogetherWithAllNamespaces(t *testing.T) {
 		t.Fatalf("document = %+v, failed = %t, reads = %d; want an invalid-argument Error and no read", document, failed, reads)
 	}
 }
+
+// A result goes into the agent's context. Twenty findings with their whole
+// explanations is already large, so a call cannot ask for more of them than
+// that (threat model, rule R9).
+func TestMCPBoundsHowMuchFullDetailACallCanAskFor(t *testing.T) {
+	reads := 0
+	kubeconfig := twoContextKubeconfig(t, filepath.Join(t.TempDir(), "config"), podListServer(t, &reads).URL, "dev")
+	session, err := newMCPSession(&collectorFlags{kubeconfig: kubeconfig, evidenceMode: "deep", requestTimeout: 5 * time.Second}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, failed := session.triage(context.Background(), mcpserver.TriageInput{Namespace: "payments", Detail: "full", Limit: mcpserver.MaxFullDetailLimit + 1})
+	if refusal, ok := document.(output.Document); !failed || !ok || refusal.Data.(output.ErrorData).Code != output.CodeInvalidArgument || reads != 0 {
+		t.Fatalf("document = %+v, failed = %t, reads = %d; want an invalid-argument Error and no read", document, failed, reads)
+	}
+	if _, failed := session.triage(context.Background(), mcpserver.TriageInput{Namespace: "payments", Detail: "full", Limit: mcpserver.MaxFullDetailLimit}); failed || reads != 1 {
+		t.Fatalf("full detail at the bound was refused (failed = %t, reads = %d)", failed, reads)
+	}
+}

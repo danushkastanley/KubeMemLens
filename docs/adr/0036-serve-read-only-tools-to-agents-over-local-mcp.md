@@ -263,7 +263,9 @@ Recorded on 30 November 2026, with the first tool.
   47,864,562 bytes (5.4%).
 - **Not yet as designed.** The tool has no `outputSchema` until the JSON
   Schemas of A3 (issue 452) exist. `memlens_triage` refuses `namespace`
-  together with `allNamespaces`, where the CLI lets `-A` win.
+  together with `allNamespaces`, where the CLI lets `-A` win. Its `limit` is
+  at most 100, and at most 20 with full detail, where the CLI allows 1000,
+  because a tool result goes into the agent's context (threat model, rule R9).
 
 ## Decisions for the owner
 
