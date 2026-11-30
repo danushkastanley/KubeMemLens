@@ -110,13 +110,19 @@ func restrictedExplanation(ctx context.Context, session client.EvidenceSession, 
 	return doc, nil
 }
 
-// selectionCoverage is what discovery says about the evidence it chose. It
-// knows whether sources were complete, not how fresh each Pod is.
+// selectionCoverage is what discovery says about the evidence it chose:
+// whether its sources were complete, and how fresh what it sampled was.
 func selectionCoverage(plan capability.Selection) output.Coverage {
 	coverage := output.Coverage{Completeness: output.CompletenessComplete, Freshness: output.Unknown}
 	if plan.Completeness != capability.Complete {
 		coverage.Completeness = output.CompletenessPartial
 		coverage.Reasons = []string{"sources-partial"}
+	}
+	switch plan.Freshness {
+	case capability.Fresh:
+		coverage.Freshness = output.FreshnessFresh
+	case capability.Stale:
+		coverage.Freshness = output.FreshnessStale
 	}
 	return coverage
 }

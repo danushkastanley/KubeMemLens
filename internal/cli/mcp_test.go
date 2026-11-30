@@ -323,6 +323,12 @@ func TestMCPStatusReturnsWhatTheCommandReports(t *testing.T) {
 	if command := commandJSON(t, kubeconfig, "status", "-n", "payments"); !reflect.DeepEqual(data, command) {
 		t.Fatalf("the tool and the command disagree\ntool:    %v\ncommand: %v", data, command)
 	}
+	// The envelope must not say less than the report inside it: when the
+	// evidence was sampled fresh, coverage says fresh, not unknown.
+	evidence, _ := data["evidence"].(map[string]any)
+	if coverage := document.(output.Document).Coverage; evidence["freshness"] != "fresh" || coverage.Freshness != output.FreshnessFresh {
+		t.Fatalf("evidence freshness %v, coverage %+v; want both fresh for a Pod sampled just now", evidence["freshness"], coverage)
+	}
 }
 
 // A tool result goes into the agent's context, so a workload with hundreds of
