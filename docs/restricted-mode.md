@@ -12,6 +12,7 @@ kubectl memlens --mode=restricted top containers -n my-namespace -o json
 kubectl memlens --mode=restricted top workloads -n my-namespace
 kubectl memlens --mode=restricted top ns -n my-namespace
 kubectl memlens --mode=restricted explain pod my-pod -n my-namespace
+kubectl memlens --mode=restricted triage -n my-namespace
 kubectl memlens --mode=restricted recommend pod my-pod -n my-namespace -o yaml
 kubectl memlens --mode=restricted tui -n my-namespace
 ```
@@ -22,6 +23,9 @@ probe that Pod, so deep callers with `get` permission do not acquire a namespace
 `list` requirement. A missing deep Pod is an object error, not proof that the
 deep API is absent. Explicit deep mode and collector URL/proxy commands retain
 their original readers. See [source selection](evidence-sources.md).
+
+`triage` ranks Pods from restricted evidence with three rules of its own; see
+[triage without deep access](triage.md#without-deep-access).
 
 ## Evidence and permissions
 
