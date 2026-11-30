@@ -92,8 +92,7 @@ start-up, or left out for the server's own.
 
 "What is wrong with memory here?" for a namespace, a workload, a Node or every
 namespace you can read. It returns the same document as
-`kubectl memlens triage -o json`, described in
-[ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md).
+[`kubectl memlens triage -o json`](triage.md).
 
 | Input | Meaning |
 | --- | --- |

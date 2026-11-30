@@ -23,6 +23,7 @@ const (
 	CodeAPINotInstalled      = "api-not-installed"
 	CodeCollectorUnavailable = "collector-unavailable"
 	CodeTimeout              = "timeout"
+	CodeResponseTooLarge     = "response-too-large"
 	CodeEvidenceUnavailable  = "evidence-unavailable"
 	CodeInternal             = "internal"
 )
@@ -74,6 +75,8 @@ var classes = map[string]classification{
 		nextCommands: []string{"kubectl memlens status"}},
 	CodeTimeout: {code: CodeTimeout, exit: ExitUnavailable, retryable: true,
 		message: "A read did not finish in time.", remedy: "Retry, narrow the scope, or raise --request-timeout."},
+	CodeResponseTooLarge: {code: CodeResponseTooLarge, exit: ExitUnavailable,
+		message: "The response is larger than the KubeMemLens collector allows.", remedy: "If you read all namespaces, read one with -n. Otherwise raise collector.maxResponseBytes in the chart values."},
 	CodeEvidenceUnavailable: {code: CodeEvidenceUnavailable, exit: ExitUnavailable,
 		message: "The evidence this command needs is not available in this scope.", remedy: "Check which sources the cluster offers with kubectl memlens status.",
 		nextCommands: []string{"kubectl memlens status"}},
@@ -158,6 +161,8 @@ func codeFor(err error) string {
 		return CodeAPINotInstalled
 	case client.IsNotFound(err):
 		return CodeNotFound
+	case client.IsResponseTooLarge(err):
+		return CodeResponseTooLarge
 	case client.IsUnavailable(err):
 		return CodeCollectorUnavailable
 	case errors.As(err, &selectionErr):

@@ -129,7 +129,6 @@ func Build(pods []api.PodSnapshot, opts Options, now time.Time) Result {
 
 func deepAssess(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) assessed {
 	result := explain.AnalyzePodAt(pod, now)
-	result.Summary = summaryFor(pod, result)
 	item := assessed{pod: pod, result: result, assessment: risk.Pod(pod, now, staleAfter), numbers: numbersFor(pod, result)}
 	if usage, ok := explain.ClosestContainerToLimit(pod); ok {
 		item.closest = &usage
