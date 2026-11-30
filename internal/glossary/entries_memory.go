@@ -19,9 +19,9 @@ const (
 var memoryEntries = map[string]Entry{
 	// Composition: these four partition totalBytes.
 	"totalBytes": {
-		Definition:   "Memory charged to the cgroup now: anonymous memory, page cache, shmem and kernel memory together.",
+		Definition:   "Memory charged now: anonymous memory, page cache, shmem and kernel memory together. For a container, its cgroup; for a Pod, the sum over its containers (podCgroup.current is the Pod cgroup itself).",
 		DoesNotProve: "That the application needs this much. Page cache the kernel can reclaim is included.",
-		Source:       sourceCurrent, OTel: "k8s.pod.memory.usage, container.memory.usage",
+		Source:       sourceCurrent, OTel: "container.memory.usage",
 	},
 	"anonBytes": {
 		Definition:   "Memory not backed by a file (anon): usually heap, stacks and native allocations.",
@@ -72,7 +72,7 @@ var memoryEntries = map[string]Entry{
 		DoesNotProve: "What Kubernetes was asked for: configured limits are reported under kubernetes.",
 		Source:       "memory.max",
 	},
-	"podCgroup.current.bytes": {Definition: "Charged memory of the Pod cgroup: all containers and the sandbox together, so it can exceed the sum of the containers." + whenKnown, Source: sourceCurrent},
+	"podCgroup.current.bytes": {Definition: "Charged memory of the Pod cgroup: all containers and the sandbox together, so it can exceed the sum of the containers." + whenKnown, Source: sourceCurrent, OTel: "k8s.pod.memory.usage"},
 	"podCgroup.limit.bytes":   {Definition: "The hard limit on the Pod cgroup, over all of the Pod's containers together. Valid only when known is true and unlimited is false.", Source: "memory.max"},
 
 	// Pressure.
@@ -86,11 +86,11 @@ var memoryEntries = map[string]Entry{
 		Source:     sourcePressure,
 	},
 	"psiSomeAvg10": {
-		Definition:   "Percentage of the last 10 seconds in which at least one task in the cgroup stalled on memory (some avg10).",
-		DoesNotProve: "Which workload or allocation caused the stall.",
+		Definition:   "Percentage of the last 10 seconds in which at least one task in the cgroup stalled on memory (some avg10). Inside memoryQoS, valid only when psiKnown is true.",
+		DoesNotProve: "Which workload or allocation caused the stall. Unknown pressure is not zero pressure.",
 		Source:       sourcePressure,
 	},
-	"psiFullAvg10": {Definition: "Percentage of the last 10 seconds in which all non-idle tasks in the cgroup stalled on memory at once (full avg10).", Source: sourcePressure},
+	"psiFullAvg10": {Definition: "Percentage of the last 10 seconds in which all non-idle tasks in the cgroup stalled on memory at once (full avg10). Inside memoryQoS, valid only when psiKnown is true.", Source: sourcePressure},
 
 	// Events.
 	"recentEvents.oom": {Definition: "Times the cgroup was at its limit with nothing left to reclaim (oom)." + deltaWindow, Source: sourceEvents},
