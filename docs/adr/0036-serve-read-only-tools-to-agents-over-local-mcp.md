@@ -3,9 +3,10 @@
 Date: 29 November 2026
 
 Status: accepted by the owner on 29 November 2026. The command, the protocol
-choices, context pinning and the first tool, `memlens_triage`, are implemented;
-see [What is built](#what-is-built). The other five tools, the output schemas,
-resources and prompts are not. The owner's four choices are recorded under
+choices, context pinning and three tools (`memlens_triage`, `memlens_explain`
+for Pods and workloads, and `memlens_status` without the `doctor` checks) are
+implemented; see [What is built](#what-is-built). The other three tools, the
+output schemas, resources and prompts are not. The owner's four choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner). The owner accepted the
 threat model's rules the same day.
 
@@ -266,6 +267,14 @@ Recorded on 30 November 2026, with the first tool.
   together with `allNamespaces`, where the CLI lets `-A` win. Its `limit` is
   at most 100, and at most 20 with full detail, where the CLI allows 1000,
   because a tool result goes into the agent's context (threat model, rule R9).
+
+- **Tool order.** The SDK lists tools by name, so clients see
+  `memlens_explain`, `memlens_status`, `memlens_triage`. The order is fixed, as
+  section 2 requires, but it is not the order of the table in section 4.
+- **Envelope for existing documents.** `memlens_explain` and `memlens_status`
+  return the documents their commands write as the `data` of an ADR 0034
+  envelope (`Explanation`, `CollectorStatus`), ahead of the commands themselves,
+  which keep their 1.x output until 2.0.0 (ADR 0034, section 7).
 
 ## Decisions for the owner
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -44,7 +45,7 @@ func newMCPCommand(flags *collectorFlags) *cobra.Command {
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "KubeMemLens MCP server on stdio, read-only, %s. Waiting for a client; close its input to stop.\n", session.identity())
 			version := buildinfo.Current(runtime.Version(), runtime.GOOS, runtime.GOARCH).Version
-			return mcpserver.ServeStdio(cmd.Context(), mcpserver.Config{Version: version, Triage: session.triage})
+			return mcpserver.ServeStdio(cmd.Context(), mcpserver.Config{Version: version, Triage: session.triage, Explain: session.explain, Status: session.status})
 		},
 	}
 	cmd.Flags().StringArrayVar(&allowContexts, "allow-context", nil, "another kubeconfig context a tool call may name; repeat for more")
@@ -119,6 +120,40 @@ func (s *mcpSession) contextFor(requested string) (string, error) {
 	return requested, nil
 }
 
+// acquire waits for one of the slots within the call's deadline.
+func (s *mcpSession) acquire(ctx context.Context) (release func(), err error) {
+	select {
+	case s.slots <- struct{}{}:
+		return func() { <-s.slots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// optionsFor is the client configuration of one call: the server's own, on
+// the call's context.
+func (s *mcpSession) optionsFor(contextName string) client.Options {
+	options := s.base
+	options.Context = contextName
+	return options
+}
+
+// namespaceFor resolves the scope of a call as the CLI does: the namespace
+// given, or the namespace of the context, or "default" when the kubeconfig
+// cannot say. The read reports a broken kubeconfig.
+func (s *mcpSession) namespaceFor(contextName, namespace string, allNamespaces bool) (string, error) {
+	if allNamespaces && namespace != "" {
+		return "", &toolRefusal{message: "namespace and allNamespaces were both given.", remedy: "Give one of them."}
+	}
+	if allNamespaces || namespace != "" {
+		return namespace, nil
+	}
+	if fromContext, err := kube.ContextNamespace(s.base.Kubeconfig, contextName); err == nil {
+		return fromContext, nil
+	}
+	return "default", nil
+}
+
 // triage answers one memlens_triage call with the document the CLI would
 // write for the same request, or an Error document.
 func (s *mcpSession) triage(ctx context.Context, input mcpserver.TriageInput) (any, bool) {
@@ -128,18 +163,12 @@ func (s *mcpSession) triage(ctx context.Context, input mcpserver.TriageInput) (a
 	if err != nil {
 		return errorDocument(flags.scope(), err), true
 	}
-	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
-	case <-ctx.Done():
-		return errorDocument(flags.scope(), ctx.Err()), true
+	release, err := s.acquire(ctx)
+	if err != nil {
+		return errorDocument(flags.scope(), err), true
 	}
-	options := func() client.Options {
-		options := s.base
-		options.Context = contextName
-		return options
-	}
-	outcome, failure := buildTriage(ctx, options, flags)
+	defer release()
+	outcome, failure := buildTriage(ctx, func() client.Options { return s.optionsFor(contextName) }, flags)
 	if failure != nil {
 		return errorDocument(failure.scope, failure.cause), true
 	}
@@ -169,18 +198,85 @@ func (s *mcpSession) triageFlags(input mcpserver.TriageInput) (triageFlags, stri
 		return flags, "", &toolRefusal{message: fmt.Sprintf("With detail full the limit is at most %d.", mcpserver.MaxFullDetailLimit),
 			remedy: "Lower the limit, narrow the scope, or use detail summary."}
 	}
-	if flags.allNamespaces && flags.namespace != "" {
-		return flags, "", &toolRefusal{message: "namespace and allNamespaces were both given.", remedy: "Give one of them."}
-	}
-	if !flags.allNamespaces && flags.namespace == "" {
-		// As the CLI does: the namespace of the context, or "default" when
-		// the kubeconfig cannot say. The read reports a broken kubeconfig.
-		flags.namespace = "default"
-		if namespace, err := kube.ContextNamespace(s.base.Kubeconfig, contextName); err == nil {
-			flags.namespace = namespace
-		}
+	if flags.namespace, err = s.namespaceFor(contextName, flags.namespace, flags.allNamespaces); err != nil {
+		return flags, "", err
 	}
 	return flags, contextName, nil
+}
+
+// explain answers one memlens_explain call with the document `explain -o json`
+// writes for the same target, in the ADR 0034 envelope.
+func (s *mcpSession) explain(ctx context.Context, input mcpserver.ExplainInput) (any, bool) {
+	ctx, cancel := context.WithTimeout(ctx, mcpCallTimeout)
+	defer cancel()
+	target, contextName, err := s.explainTarget(input)
+	scope := output.Scope{Namespace: target.Namespace}
+	if err != nil {
+		return errorDocument(scope, err), true
+	}
+	scope.Target = &output.Target{Kind: target.Kind, Name: target.Name}
+	opts, err := withReadScope(s.optionsFor(contextName), target.Namespace, false)
+	if err != nil {
+		return errorDocument(scope, output.InvalidArgument("%v", err)), true
+	}
+	release, err := s.acquire(ctx)
+	if err != nil {
+		return errorDocument(scope, err), true
+	}
+	defer release()
+	document, err := explanationFor(ctx, opts, target)
+	if err != nil {
+		return errorDocument(scope, err), true
+	}
+	return document, false
+}
+
+func (s *mcpSession) explainTarget(input mcpserver.ExplainInput) (explanationTarget, string, error) {
+	target := explanationTarget{Kind: "Pod", Namespace: input.Namespace, Name: input.Name}
+	contextName, err := s.contextFor(input.Context)
+	if err != nil {
+		return target, "", err
+	}
+	if target.Namespace, err = s.namespaceFor(contextName, input.Namespace, false); err != nil {
+		return target, "", err
+	}
+	if input.Kind == "workload" {
+		kind, name, found := strings.Cut(input.Name, "/")
+		if !found || kind == "" || name == "" || strings.Contains(name, "/") {
+			return target, "", &toolRefusal{message: "For a workload, name is its kind and name with a slash between them.", remedy: "Write it as kind/name, for example deployment/api."}
+		}
+		target.Kind, target.Name = kind, name
+	}
+	return target, contextName, nil
+}
+
+// status answers one memlens_status call with what `status -o json` reports
+// for the same scope, in the ADR 0034 envelope.
+func (s *mcpSession) status(ctx context.Context, input mcpserver.StatusInput) (any, bool) {
+	ctx, cancel := context.WithTimeout(ctx, mcpCallTimeout)
+	defer cancel()
+	scope := output.Scope{Namespace: input.Namespace, AllNamespaces: input.AllNamespaces}
+	contextName, err := s.contextFor(input.Context)
+	if err != nil {
+		return errorDocument(scope, err), true
+	}
+	if scope.Namespace, err = s.namespaceFor(contextName, input.Namespace, input.AllNamespaces); err != nil {
+		return errorDocument(scope, err), true
+	}
+	opts, err := withReadScope(s.optionsFor(contextName), scope.Namespace, scope.AllNamespaces)
+	if err != nil {
+		return errorDocument(scope, output.InvalidArgument("%v", err)), true
+	}
+	release, err := s.acquire(ctx)
+	if err != nil {
+		return errorDocument(scope, err), true
+	}
+	defer release()
+	document, err := statusFor(ctx, opts, scope)
+	if err != nil {
+		return errorDocument(scope, err), true
+	}
+	return document, false
 }
 
 // toolRefusal is an input the schema allows and this server refuses. Its
