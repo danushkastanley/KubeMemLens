@@ -1,8 +1,11 @@
 # Agent output threat model
 
 Status: rules R1 to R9 accepted by the owner on 29 November 2026, with
-[ADR 0036](../adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md);
-effective after merge, and not yet implemented. This is roadmap item A10 (issue 457).
+[ADR 0036](../adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md).
+R1 and R4 hold for the `explain`, `recommend` and `triage` documents, and
+`triage` applies R2 to the names it shows; R2 for the other documents, and the
+rules that belong to the MCP server, are not yet implemented. This is roadmap
+item A10 (issue 457).
 It must be merged before the MCP server (A7, issue 458) is released. Line
 references are to `main` at `df3d42c`.
 
@@ -36,7 +39,8 @@ does **not** validate owner reference kinds or names
 (`internal/nextcommand/safe.go:4-6`), which can be up to 253 bytes of printable
 text, spaces included. The termination reason comes from the container runtime.
 
-Most such values sit in typed fields, but six are written into free text:
+Most such values sit in typed fields. Six were written into free text when
+this page was written, and became fixed wording on 30 November 2026:
 
 | Text | Where |
 | --- | --- |
@@ -46,6 +50,12 @@ Most such values sit in typed fields, but six are written into free text:
 | `runtimeClass=%s` | `explain.go:108` (evidence) |
 | `container %s is at …% of its memory.max` | `internal/explain/pod_limit.go:90` (evidence) |
 | `Container %s is close to its memory limit.` | `pod_limit.go:101` (**summary**) |
+
+`FuzzTenantTextStaysOutOfFreeTextAndCommands` in `internal/cli` holds the rule:
+it renders each of those documents with names, owner references, reasons and
+runtime classes from the fuzzer and fails if the free text differs from the
+same document rendered with plain names, or if a suggested command is anything
+but its fixed template with values that pass their shape.
 
 Not collected or not emitted, and to stay that way: labels (used to filter,
 never printed; `internal/observationview/rows.go:34` tags them `json:"-"`),
