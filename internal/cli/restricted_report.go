@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -44,9 +46,48 @@ func runRestrictedReport(cmd *cobra.Command, session client.EvidenceSession, tar
 			return err
 		}
 	}
-	batch, err := session.Observations.Current(cmd.Context())
+	document, row, err := buildRestrictedReport(cmd.Context(), session, target, scope, kind)
+	if errors.Is(err, errRestrictedTargetNotFound) {
+		// The command keeps the wording it has always printed.
+		return errors.New("the requested object was not found in the authorised current observations")
+	}
 	if err != nil {
 		return err
+	}
+	if output == "text" {
+		fmt.Fprintln(cmd.OutOrStdout(), "Mode: restricted / Kubernetes APIs")
+		lines := document.Details
+		if kind == restrictedRecommend {
+			lines = append(observationview.Summary(row, document.GeneratedAt), append([]string{"", "Read-only recommendations:"}, document.Recommendations...)...)
+		}
+		_, err := fmt.Fprintln(cmd.OutOrStdout(), strings.Join(lines, "\n"))
+		return err
+	}
+	data, err := json.MarshalIndent(document, "", "  ")
+	if err != nil {
+		return err
+	}
+	if output == "yaml" {
+		data, err = yaml.JSONToYAML(data)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = cmd.OutOrStdout().Write(append(data, '\n'))
+	return err
+}
+
+// errRestrictedTargetNotFound is a not-found read, so that a caller on the
+// output contract reports it as not-found.
+var errRestrictedTargetNotFound = &client.ReadError{Kind: client.ReadErrorNotFound, Operation: "find the object in restricted observations"}
+
+// buildRestrictedReport reads the restricted observations and builds the
+// report for one target without writing it, so the command and the MCP server
+// share one path. It also returns the target's own row for the text view.
+func buildRestrictedReport(ctx context.Context, session client.EvidenceSession, target explanationTarget, scope capability.Scope, kind restrictedReportKind) (restrictedReport, observationview.Row, error) {
+	batch, err := session.Observations.Current(ctx)
+	if err != nil {
+		return restrictedReport{}, observationview.Row{}, err
 	}
 	rows := observationview.Rows(batch)
 	for _, row := range rows {
@@ -72,27 +113,7 @@ func runRestrictedReport(cmd *cobra.Command, session client.EvidenceSession, tar
 				document.Children = append(document.Children, child)
 			}
 		}
-		if output == "text" {
-			fmt.Fprintln(cmd.OutOrStdout(), "Mode: restricted / Kubernetes APIs")
-			lines := document.Details
-			if kind == restrictedRecommend {
-				lines = append(observationview.Summary(row, now), append([]string{"", "Read-only recommendations:"}, document.Recommendations...)...)
-			}
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), strings.Join(lines, "\n"))
-			return err
-		}
-		data, err := json.MarshalIndent(document, "", "  ")
-		if err != nil {
-			return err
-		}
-		if output == "yaml" {
-			data, err = yaml.JSONToYAML(data)
-			if err != nil {
-				return err
-			}
-		}
-		_, err = cmd.OutOrStdout().Write(append(data, '\n'))
-		return err
+		return document, row, nil
 	}
-	return fmt.Errorf("the requested object was not found in the authorised current observations")
+	return restrictedReport{}, observationview.Row{}, errRestrictedTargetNotFound
 }
