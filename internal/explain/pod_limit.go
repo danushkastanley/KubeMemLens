@@ -87,7 +87,7 @@ func containerLimitRisk(container api.ContainerSnapshot, pod api.PodSnapshot) Re
 	memory := container.Memory
 	headroom := memory.MaxBytes - minUint64(memory.TotalBytes, memory.MaxBytes)
 	signals := []string{
-		fmt.Sprintf("container %s is at %.0f%% of its memory.max", container.ContainerName, memory.LimitUsageRatio()*100),
+		fmt.Sprintf("a container is at %.0f%% of its own memory.max", memory.LimitUsageRatio()*100),
 		fmt.Sprintf("remaining container headroom is %s", model.FormatCompactBytes(headroom)),
 	}
 	if signal, ok := podLimitSignal(pod); ok {
@@ -98,7 +98,9 @@ func containerLimitRisk(container api.ContainerSnapshot, pod api.PodSnapshot) Re
 	}
 	return Result{
 		Diagnosis: DiagnosisLimitRisk,
-		Summary:   fmt.Sprintf("Container %s is close to its memory limit.", container.ContainerName),
+		// The container is named in typed fields only: its own entry in the
+		// document, and closestContainer in triage (threat model, rule R1).
+		Summary: "A container in this Pod is close to its own memory limit.",
 		LikelyExplanation: "The Pod as a whole has headroom, but the kernel enforces each container's memory.max separately. " +
 			"A transient allocation or cache burst in this container could cross its limit before the next sample.",
 		SuggestedChecks: []string{

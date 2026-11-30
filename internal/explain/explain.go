@@ -63,7 +63,10 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 				"Check whether the restart followed a deploy, traffic burst, or node pressure event.",
 			},
 			Signals: []string{
-				fmt.Sprintf("last termination reason=%s exit=%d", pod.Context.LastTerminationReason, pod.Context.LastTerminationExitCode),
+				// Names and reasons are chosen by workload owners, so they stay
+				// in typed fields and never in a sentence (agent output threat
+				// model, rule R1). This branch runs only for OOMKilled.
+				fmt.Sprintf("last termination was OOMKilled with exit code %d", pod.Context.LastTerminationExitCode),
 				fmt.Sprintf("termination occurred %s ago", window),
 			},
 			Confidence:       ConfidenceHigh,
@@ -97,15 +100,6 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 	}
 	if pod.Context.RestartCount > 0 {
 		result.Signals = append(result.Signals, fmt.Sprintf("Pod containers report %d restarts", pod.Context.RestartCount))
-	}
-	if pod.Context.OwnerKind != "" && pod.Context.OwnerName != "" {
-		result.Signals = append(result.Signals, fmt.Sprintf("direct owner %s/%s", pod.Context.OwnerKind, pod.Context.OwnerName))
-	}
-	if pod.Context.WorkloadKind != "" && pod.Context.WorkloadName != "" {
-		result.Signals = append(result.Signals, fmt.Sprintf("workload %s/%s", pod.Context.WorkloadKind, pod.Context.WorkloadName))
-	}
-	if pod.Context.RuntimeClassName != "" {
-		result.Signals = append(result.Signals, fmt.Sprintf("runtimeClass=%s", pod.Context.RuntimeClassName))
 	}
 	if pod.Context.MemoryEmptyDirCount > 0 {
 		unbounded := pod.Context.MemoryEmptyDirCount - pod.Context.MemoryEmptyDirLimited

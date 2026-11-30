@@ -159,7 +159,7 @@ func TestAnalyzePodIncludesRuntimeEmptyDirAndAllocatableContext(t *testing.T) {
 	}
 	result := AnalyzePod(pod)
 	joined := strings.Join(append(result.Signals, result.SuggestedChecks...), "\n")
-	for _, want := range []string{"runtimeClass=gvisor", "memory-backed emptyDir volumes=2", "unbounded=1", "node allocatable memory=8.00Gi"} {
+	for _, want := range []string{"memory-backed emptyDir volumes=2", "unbounded=1", "node allocatable memory=8.00Gi"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("context output missing %q: %#v", want, result)
 		}

@@ -37,17 +37,20 @@ func TestPodDiagnosisPromotesTheContainerNearestItsOwnLimit(t *testing.T) {
 	if result.Diagnosis != DiagnosisLimitRisk || result.Severity != SeverityMedium {
 		t.Fatalf("diagnosis = %s severity = %s, want limit-risk medium", result.Diagnosis, result.Severity)
 	}
-	if !strings.Contains(result.Summary, "app") {
-		t.Fatalf("summary does not name the container: %q", result.Summary)
+	// The container is named in typed fields, never in a sentence: its name
+	// is chosen by the workload's owner (agent output threat model, rule R1).
+	// The 99% says which container was picked.
+	if result.Summary != "A container in this Pod is close to its own memory limit." {
+		t.Fatalf("summary = %q", result.Summary)
 	}
 	signals := strings.Join(result.Signals, "\n")
-	for _, want := range []string{"container app is at 99% of its memory.max", "remaining container headroom is 1Mi", "Pod usage is 24% of the summed container limits"} {
+	for _, want := range []string{"a container is at 99% of its own memory.max", "remaining container headroom is 1Mi", "Pod usage is 24% of the summed container limits"} {
 		if !strings.Contains(signals, want) {
 			t.Fatalf("signals missing %q:\n%s", want, signals)
 		}
 	}
-	if strings.Contains(signals, "metrics") {
-		t.Fatalf("signals name a container that is not the nearest to its limit:\n%s", signals)
+	if strings.Contains(signals, "95%") {
+		t.Fatalf("signals describe a container that is not the nearest to its limit:\n%s", signals)
 	}
 }
 
