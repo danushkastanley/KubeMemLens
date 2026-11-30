@@ -15,6 +15,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/kube"
 	"github.com/danushkastanley/kube-memlens/internal/mcpserver"
+	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 	"github.com/danushkastanley/kube-memlens/internal/triage"
 )
@@ -239,6 +240,9 @@ func (s *mcpSession) explainTarget(input mcpserver.ExplainInput) (explanationTar
 	}
 	if target.Namespace, err = s.namespaceFor(contextName, input.Namespace, false); err != nil {
 		return target, "", err
+	}
+	if input.Kind != "workload" && !nextcommand.SafeNames(input.Name) {
+		return target, "", &toolRefusal{message: "The name is not a Pod name.", remedy: "Give the Pod's name as Kubernetes shows it, with no kind or namespace in front."}
 	}
 	if input.Kind == "workload" {
 		kind, name, found := strings.Cut(input.Name, "/")

@@ -121,7 +121,12 @@ Without deep access the data is the restricted report, and `source` says so.
 | `name` | The Pod's name, or for a workload its kind and name, such as `deployment/api` |
 | `namespace` | Namespace of the target. Left out, the namespace of the context is used |
 
-A target that does not exist is an error result with code `not-found`.
+A target that does not exist is an error result with code `not-found`. Two
+things differ from the command, because a tool result goes into the agent's
+context: a workload is explained through its 20 largest replicas, with the cut
+recorded in `truncation`; and a restricted result leaves out `details`, the
+text view written for people, whose facts are in the typed `observation` and
+`children`.
 
 ### `memlens_status`
 

@@ -51,7 +51,7 @@ func explanationFor(ctx context.Context, opts client.Options, target explanation
 	}
 	for _, workload := range workloads {
 		if workload.Namespace == target.Namespace && strings.EqualFold(workload.Kind, target.Kind) && workload.Name == target.Name {
-			return deepExplanation(scope, workloadExplanationDocument(workload), workload.Pods), nil
+			return workloadExplanation(scope, workload), nil
 		}
 	}
 	return output.Document{}, &client.ReadError{Kind: client.ReadErrorNotFound, Operation: "find workload"}
@@ -72,13 +72,41 @@ func deepExplanation(scope output.Scope, document explanationDocument, pods []ap
 	return doc
 }
 
+// maxExplainedReplicas bounds a workload's explanation: a tool result goes
+// into an agent's context, and every replica adds several kilobytes (threat
+// model, rule R9). The command lists them all.
+const maxExplainedReplicas = 20
+
+// workloadExplanation keeps the first replicas, which are the largest, and
+// records the cut. Coverage still counts every Pod.
+func workloadExplanation(scope output.Scope, workload api.WorkloadSnapshot) output.Document {
+	document := workloadExplanationDocument(workload)
+	available := len(document.Replicas)
+	if available > maxExplainedReplicas {
+		document.Replicas = document.Replicas[:maxExplainedReplicas]
+	}
+	doc := deepExplanation(scope, document, workload.Pods)
+	if available > maxExplainedReplicas {
+		doc.Truncation = []output.Truncation{{Field: "data.replicas", Reason: output.TruncatedByLimit, Returned: maxExplainedReplicas,
+			Available: &available, Limit: maxExplainedReplicas, NextCommands: []string{}}}
+	}
+	return doc
+}
+
 func restrictedExplanation(ctx context.Context, session client.EvidenceSession, target explanationTarget, targetScope capability.Scope, scope output.Scope) (output.Document, error) {
 	report, _, err := buildRestrictedReport(ctx, session, target, targetScope, restrictedExplain)
 	if err != nil {
 		return output.Document{}, err
 	}
+	// details is the text view written for people: lines that name the owner,
+	// the containers and their termination reasons. An agent reads the same
+	// facts from the typed observation and children, where a name cannot pass
+	// for a sentence of ours (threat model, rule R1).
+	report.Details = []string{}
 	doc := output.New(kindExplanation, report.GeneratedAt, output.SourceRestricted, scope, report)
 	doc.Coverage = selectionCoverage(session.Plan)
+	doc.Warnings = []output.Warning{{Code: "text-view-not-included",
+		Message: "The text view of restricted evidence is left out; the same facts are in data.observation and data.children."}}
 	return doc, nil
 }
 
