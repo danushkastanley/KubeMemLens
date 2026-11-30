@@ -21,6 +21,7 @@ type sizedPodPages struct {
 	weights []int
 	budget  int
 	limits  []int
+	refused []bool
 }
 
 func (s *sizedPodPages) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -38,7 +39,9 @@ func (s *sizedPodPages) RoundTrip(request *http.Request) (*http.Response, error)
 		}
 	}
 	end := min(start+limit, len(s.weights))
-	if weight(s.weights[start:end]) > s.budget {
+	tooLarge := weight(s.weights[start:end]) > s.budget
+	s.refused = append(s.refused, tooLarge)
+	if tooLarge {
 		recorder.WriteHeader(http.StatusInsufficientStorage)
 		return recorder.Result(), nil
 	}
@@ -75,7 +78,8 @@ func heaviestMinimumPage(weights []int) int {
 // pages (ADR 0035, section 2). Whatever the Pods weigh, a list read must
 // return every Pod once and in order, must not fail while a smaller page
 // could still fit, and must fail as "too large" when even the smallest
-// page does not.
+// page does not. One oversized page must not slow the rest of the list: the
+// page size grows back as pages succeed.
 func FuzzAggregatedPagesRetrySmallerOnTooLarge(f *testing.F) {
 	uniform := func(count int, value byte) []byte {
 		data := make([]byte, count)
@@ -112,12 +116,20 @@ func FuzzAggregatedPagesRetrySmallerOnTooLarge(f *testing.F) {
 
 		pods, err := client.Pods(context.Background())
 
-		previous := aggregatedPageSize
-		for _, limit := range server.limits {
-			if limit < aggregatedMinPageSize || limit > previous {
-				t.Fatalf("page sizes %v: %d is below the minimum or larger than the size before it", server.limits, limit)
+		for index, limit := range server.limits {
+			if limit < aggregatedMinPageSize || limit > aggregatedPageSize {
+				t.Fatalf("page sizes %v: %d is outside %d to %d", server.limits, limit, aggregatedMinPageSize, aggregatedPageSize)
 			}
-			previous = limit
+			if index == 0 {
+				continue
+			}
+			previous := server.limits[index-1]
+			if server.refused[index-1] && limit >= previous {
+				t.Fatalf("page sizes %v: %d follows a refused page of %d and is not smaller", server.limits, limit, previous)
+			}
+			if !server.refused[index-1] && limit <= previous && previous != aggregatedPageSize {
+				t.Fatalf("page sizes %v: %d follows a page of %d that fitted and did not grow back", server.limits, limit, previous)
+			}
 		}
 		if err != nil {
 			var readErr *ReadError

@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,20 @@ func TestConnectionErrorPreservesReadFailureKinds(t *testing.T) {
 				t.Fatalf("error exposed wrapped cause: %v", err)
 			}
 		})
+	}
+}
+
+// top --watch keeps the last successful read on screen only while a failed
+// refresh is still "unavailable", so the too-large message must not lose the
+// read error's type.
+func TestConnectionErrorKeepsATooLargeReadUnavailableForWatch(t *testing.T) {
+	err := ConnectionError(Options{Mode: ConnectionModeKubernetesAPI}, "",
+		&ReadError{Kind: ReadErrorUnavailable, Operation: "list pods", StatusCode: http.StatusInsufficientStorage})
+	if !IsUnavailable(err) || !IsResponseTooLarge(err) {
+		t.Fatalf("unavailable = %t, too large = %t; a watch would stop on this refresh: %v", IsUnavailable(err), IsResponseTooLarge(err), err)
+	}
+	if !strings.Contains(err.Error(), "collector.maxResponseBytes") {
+		t.Fatalf("error does not name the setting to raise: %v", err)
 	}
 }
 

@@ -319,12 +319,13 @@ func loadAggregatedPagesWithQuery[Item any, List any](
 				return nil, err
 			}
 			// The continuation token is a position in the list, not a page,
-			// so the same position can be read again in a smaller page. The
-			// smaller size is kept: the Pods that follow are as likely to be
-			// large.
+			// so the same position can be read again in a smaller page.
 			pageSize = max(pageSize/2, aggregatedMinPageSize)
 			continue
 		}
+		// One oversized page must not hold the rest of a long list at the
+		// smallest size, so the size grows back as pages succeed.
+		pageSize = min(pageSize*2, aggregatedPageSize)
 		pageItems, next := page(list)
 		if len(items)+len(pageItems) > aggregatedMaxItems {
 			return nil, readDecodeError(operation, fmt.Errorf("response exceeds %d items", aggregatedMaxItems))
