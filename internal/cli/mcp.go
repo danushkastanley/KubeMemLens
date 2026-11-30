@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"time"
@@ -112,7 +113,8 @@ func (s *mcpSession) contextFor(requested string) (string, error) {
 		return s.pinned, nil
 	}
 	if !s.allowed[requested] {
-		return "", output.InvalidArgument("the context is not one this server was started for; restart it with --allow-context to permit it")
+		return "", &toolRefusal{message: "The context is not one this server was started for.",
+			remedy: "Leave context out to use the server's own context, or ask the user to restart the server with --allow-context for this one."}
 	}
 	return requested, nil
 }
@@ -164,10 +166,11 @@ func (s *mcpSession) triageFlags(input mcpserver.TriageInput) (triageFlags, stri
 		return flags, "", err
 	}
 	if flags.detail == "full" && flags.limit > mcpserver.MaxFullDetailLimit {
-		return flags, "", output.InvalidArgument("with detail full the limit is at most %d", mcpserver.MaxFullDetailLimit)
+		return flags, "", &toolRefusal{message: fmt.Sprintf("With detail full the limit is at most %d.", mcpserver.MaxFullDetailLimit),
+			remedy: "Lower the limit, narrow the scope, or use detail summary."}
 	}
 	if flags.allNamespaces && flags.namespace != "" {
-		return flags, "", output.InvalidArgument("give a namespace or allNamespaces, not both")
+		return flags, "", &toolRefusal{message: "namespace and allNamespaces were both given.", remedy: "Give one of them."}
 	}
 	if !flags.allNamespaces && flags.namespace == "" {
 		// As the CLI does: the namespace of the context, or "default" when
@@ -180,6 +183,19 @@ func (s *mcpSession) triageFlags(input mcpserver.TriageInput) (triageFlags, stri
 	return flags, contextName, nil
 }
 
+// toolRefusal is an input the schema allows and this server refuses. Its
+// wording is fixed text that never repeats what the agent sent, so the Error
+// document can say exactly what to change.
+type toolRefusal struct{ message, remedy string }
+
+func (r *toolRefusal) Error() string { return r.message }
+
 func errorDocument(scope output.Scope, cause error) output.Document {
-	return output.New(output.KindError, time.Now(), output.SourceDeep, scope, output.Classify(cause))
+	data := output.Classify(cause)
+	var refusal *toolRefusal
+	if errors.As(cause, &refusal) {
+		data = output.Classify(output.InvalidArgument("%s", refusal.message))
+		data.Message, data.Remedy = refusal.message, refusal.remedy
+	}
+	return output.New(output.KindError, time.Now(), output.SourceDeep, scope, data)
 }

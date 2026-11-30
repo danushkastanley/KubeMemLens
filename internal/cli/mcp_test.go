@@ -152,6 +152,11 @@ func TestMCPStaysOnItsContextUnlessTheUserAllowedAnother(t *testing.T) {
 	if reads != 0 {
 		t.Fatalf("the refused call still read the cluster %d time(s)", reads)
 	}
+	// An agent can only act on a refusal that says what to change, and the
+	// wording must not repeat the name it sent.
+	if data := refusal.Data.(output.ErrorData); !strings.Contains(data.Remedy, "--allow-context") || strings.Contains(data.Message+data.Remedy, "prod") {
+		t.Fatalf("refusal says %q, remedy %q; want fixed wording that names --allow-context", data.Message, data.Remedy)
+	}
 
 	allowing, err := newMCPSession(flags, []string{"prod"})
 	if err != nil {
