@@ -174,6 +174,11 @@ func ConnectionError(opts Options, description string, err error) error {
 	if IsNotFound(err) {
 		return fmt.Errorf("The requested KubeMemLens object was not found in the authorised scope")
 	}
+	if IsResponseTooLarge(err) {
+		// %w keeps the read error's type: top --watch treats it as a refresh
+		// that failed and keeps the last successful read on screen.
+		return fmt.Errorf("The response is larger than the KubeMemLens collector allows.\n\nIf you read all namespaces, read one with -n. Otherwise raise collector.maxResponseBytes in the chart values.\n\nUnderlying error: %w", err)
+	}
 	if description == "" {
 		description = Describe(opts)
 	}

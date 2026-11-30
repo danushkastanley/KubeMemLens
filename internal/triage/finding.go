@@ -137,15 +137,6 @@ func (f *Finding) setClosestContainer(usage *explain.ContainerLimitUsage) {
 	f.ClosestContainer = &ClosestContainer{Name: usage.ContainerName, LimitUsedPercent: usage.Percent}
 }
 
-// summaryFor is the explanation's own summary, except where that summary
-// names a container: tenant text stays in typed fields (threat model R1).
-func summaryFor(pod api.PodSnapshot, result explain.Result) string {
-	if result.Diagnosis == explain.DiagnosisLimitRisk && !pod.EffectiveLimit().AtRisk() {
-		return "A container in this Pod is close to its own memory limit."
-	}
-	return result.Summary
-}
-
 func examples(members []assessed) []string {
 	names := []string{}
 	for _, member := range members {

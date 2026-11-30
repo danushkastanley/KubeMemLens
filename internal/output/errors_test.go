@@ -3,9 +3,11 @@ package output
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/danushkastanley/kube-memlens/internal/capability"
+	"github.com/danushkastanley/kube-memlens/internal/client"
 )
 
 // A cluster without the Metrics API, or a read that runs out of time, is
@@ -34,5 +36,15 @@ func TestACallPastItsDeadlineIsARetryableTimeout(t *testing.T) {
 	got := Classify(fmt.Errorf("wait for a free slot: %w", context.DeadlineExceeded))
 	if got.Code != CodeTimeout || !got.Retryable || ExitCode(got) != ExitUnavailable {
 		t.Fatalf("code %s retryable %t exit %d, want %s true %d", got.Code, got.Retryable, ExitCode(got), CodeTimeout, ExitUnavailable)
+	}
+}
+
+// A read the collector cannot fit in a response is a 5xx, but it is not an
+// outage: the same call fails the same way, so a script or agent must be told
+// to narrow the scope and not to retry (ADR 0034, section 4).
+func TestResponseTooLargeIsNotReportedAsARetryableOutage(t *testing.T) {
+	got := Classify(&client.ReadError{Kind: client.ReadErrorUnavailable, Operation: "list pods", StatusCode: http.StatusInsufficientStorage})
+	if got.Code != CodeResponseTooLarge || got.Retryable || ExitCode(got) != ExitUnavailable {
+		t.Fatalf("code %s retryable %t exit %d, want %s false %d", got.Code, got.Retryable, ExitCode(got), CodeResponseTooLarge, ExitUnavailable)
 	}
 }
