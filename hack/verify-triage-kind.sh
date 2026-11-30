@@ -175,6 +175,8 @@ grep -q '^Pods seen: ' "${work_dir}/triage-operator.txt" || fail "triage text ou
 # tmpfs Pod's shmem is defined, and a deep document defines no working set.
 "${cli}" --kubeconfig "${kubeconfig}" --context "${context}" triage -n "${namespace}" --group-by pod -o json --detail full \
   > "${work_dir}/triage-full.json" || fail "triage --detail full failed"
+jq -e '(.data.findings | length) > 0' "${work_dir}/triage-full.json" >/dev/null ||
+  fail "triage --detail full listed no findings a moment after the ranking held; see triage-full.json"
 jq -e '(.glossary.shmemBytes.definition | length) > 0 and (.glossary.fileCacheBytes.doesNotProve | length) > 0 and
   (.glossary["memory.limit.bytes"].source | length) > 0 and (.glossary | has("workingSetBytes") | not)' \
   "${work_dir}/triage-full.json" >/dev/null ||
