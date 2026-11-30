@@ -2,9 +2,11 @@
 
 Status: rules R1 to R9 accepted by the owner on 29 November 2026, with
 [ADR 0036](../adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md).
-R1 and R4 hold for the `explain`, `recommend` and `triage` documents, and
-`triage` applies R2 to the names it shows; R2 for the other documents, and the
-rules that belong to the MCP server, are not yet implemented. This is roadmap
+R1 and R4 hold, and are tested, for the `explain pod`, `explain workload`,
+`recommend pod` and `triage` documents, and `triage` applies R2 to the names it
+shows. Other documents are not yet tested against R1, and R2 for documents
+other than `triage` and the rules that belong to the MCP server are not yet
+implemented. This is roadmap
 item A10 (issue 457).
 It must be merged before the MCP server (A7, issue 458) is released. Line
 references are to `main` at `df3d42c`.
