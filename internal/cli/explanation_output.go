@@ -205,6 +205,7 @@ func podExplanationDocumentAt(pod api.PodSnapshot, at time.Time) explanationDocu
 		effective := resourceview.Effective(pod)
 		document.Kubernetes.EffectiveResources = &effective
 	}
+	checkExplanationShapes(&document, true)
 	document.SchemaVersion = explanationSchemaVersion(document)
 	return document
 }
@@ -232,6 +233,7 @@ func workloadExplanationDocument(workload api.WorkloadSnapshot) explanationDocum
 			document.Replicas[index].MemoryQoS = append(document.Replicas[index].MemoryQoS, namedMemoryQoS{ContainerName: container.ContainerName, Observation: explain.InterpretMemoryQoS(container)})
 		}
 	}
+	checkExplanationShapes(&document, false)
 	document.SchemaVersion = explanationSchemaVersion(document)
 	return document
 }

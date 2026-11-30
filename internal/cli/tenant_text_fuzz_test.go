@@ -35,7 +35,8 @@ var freeTextFields = map[string]bool{
 // sentences, or an argument into a command it suggests. So the free text of
 // every document an agent reads is the same whatever the names are (R1), and a
 // suggested command is the fixed template with values that pass their shape,
-// or is not offered (R4).
+// or is not offered (R4). In a typed field, a value that fails its shape is
+// left out, never shortened or rewritten (R2).
 func FuzzTenantTextStaysOutOfFreeTextAndCommands(f *testing.F) {
 	for _, seed := range []tenantText{
 		{kind: "Deployment", name: "api", reason: "Error", runtimeClass: "gvisor"},
@@ -70,6 +71,12 @@ func FuzzTenantTextStaysOutOfFreeTextAndCommands(f *testing.F) {
 						t.Fatalf("%s: suggested command %q carries %q, which is neither the fixed template nor a value that passed its shape (values %+q)",
 							document.name, command, word, chosen)
 					}
+				}
+			}
+			for _, emitted := range typedStrings(fuzzed, nil) {
+				if !passesItsShape(emitted, chosen) {
+					t.Fatalf("%s: a typed field carries %+q, a tenant-chosen value that fails its shape; it must be left out (values %+q)",
+						document.name, emitted, chosen)
 				}
 			}
 		}
@@ -157,7 +164,53 @@ func decodeDocument(t *testing.T, name string, document any) any {
 // A value that fails its shape is left out and a warning says which field,
 // in these fixed words. Whether it appears depends on the value; what it says
 // does not.
-var valueNotShown = regexp.MustCompile(`^findings\[\d+\]\.(workload|node|closestContainer) was not shown because it is not a plain Kubernetes name$`)
+var valueNotShown = regexp.MustCompile(`^[A-Za-z0-9.\[\]]+ was not shown because it is not a plain (Kubernetes name|Kubernetes kind|reason)$`)
+
+// The shapes of rule R2, stated here apart from the code under test.
+var (
+	nameShape   = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`)
+	kindShape   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,62}$`)
+	reasonShape = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,63}$`)
+)
+
+// passesItsShape reports whether an emitted string is free to appear: it is
+// not one of the chosen values, or it has the shape of what it was chosen as.
+func passesItsShape(emitted string, chosen tenantText) bool {
+	chosenAs := map[*regexp.Regexp]bool{
+		nameShape:   emitted == chosen.name || emitted == chosen.name+"-sidecar" || emitted == chosen.runtimeClass,
+		kindShape:   emitted == chosen.kind,
+		reasonShape: emitted == chosen.reason,
+	}
+	tenantChosen := false
+	for shape, matches := range chosenAs {
+		if matches {
+			tenantChosen = true
+			if shape.MatchString(emitted) && (shape != nameShape || len(emitted) <= 253) {
+				return true
+			}
+		}
+	}
+	return !tenantChosen
+}
+
+// typedStrings collects every string outside free text and commands.
+func typedStrings(value any, out []string) []string {
+	switch typed := value.(type) {
+	case string:
+		out = append(out, typed)
+	case []any:
+		for _, member := range typed {
+			out = typedStrings(member, out)
+		}
+	case map[string]any:
+		for _, key := range sortedKeys(typed) {
+			if !freeTextFields[key] && key != "nextCommands" {
+				out = typedStrings(typed[key], out)
+			}
+		}
+	}
+	return out
+}
 
 // freeText collects every string under a free-text field, in a stable order.
 func freeText(value any, out []string) []string {

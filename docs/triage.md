@@ -203,9 +203,9 @@ third findings removed and the Node name shortened:
 - `--detail full` adds each finding's full explanation document, as
   `explain pod -o json` prints it. It needs `-o json` or `-o yaml`, and
   restricted evidence has none to add.
-- Names appear only in typed fields. A workload, Node or container name that
-  is not a plain Kubernetes name is left out, with a `value-not-shown`
-  warning. Labels are used to filter and are never printed. See the
+- Names appear only in typed fields. A Pod, namespace, workload, Node or
+  container name that is not a plain Kubernetes name is left out, with a
+  `value-not-shown` warning. Labels are used to filter and are never printed. See the
   [agent output threat model](security/agent-output-threat-model.md).
 
 **Size.** With the default `--limit` and `--detail`, a document stays under

@@ -12,7 +12,7 @@ The contract contains:
 - per-container or per-replica evidence without hiding outliers;
 - copyable, read-only next commands.
 
-The contract intentionally excludes Pod UID, container ID, cgroup path, arbitrary labels, image, file names, and raw Kubernetes objects. Consumers must reject unsupported `schemaVersion` values rather than guessing. Consumers should select the decoder by schema version. Older binaries retain their original explanation schemas. Snapshot negotiation is separate from explanation output, so existing live readers remain compatible.
+The contract intentionally excludes Pod UID, container ID, cgroup path, arbitrary labels, image, file names, and raw Kubernetes objects. A name, kind or reason chosen by whoever deployed the workload is written as the empty string when it is not a plain Kubernetes name, kind or reason (for example an owner reference with spaces in its name); `finding.caveats` then says which field was not shown. Text output still shows the value. See the [agent output threat model](security/agent-output-threat-model.md). Consumers must reject unsupported `schemaVersion` values rather than guessing. Consumers should select the decoder by schema version. Older binaries retain their original explanation schemas. Snapshot negotiation is separate from explanation output, so existing live readers remain compatible.
 
 `severity` is investigation urgency (`info`, `medium`, `high`, or `critical`); it is not confidence or a claim about business impact. Gauge values are instantaneous. `evidenceWindow.observationStart` and `observationEnd` are equal for a single collector snapshot and form explicit cross-snapshot bounds for a workload roll-up. Counter fields are intentionally separate:
 
