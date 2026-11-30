@@ -13,6 +13,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
+	"github.com/danushkastanley/kube-memlens/internal/glossary"
 	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 	"github.com/danushkastanley/kube-memlens/internal/triage"
@@ -149,7 +150,16 @@ func emitTriage(cmd *cobra.Command, flags triageFlags, result triage.Result, fro
 		// a caller who sets --limit has asked for that many.
 		result.FitWithin(func(r triage.Result) bool { return output.Fits(compose(r)) })
 	}
-	return output.Write(cmd.OutOrStdout(), flags.output, compose(result))
+	doc = compose(result)
+	if flags.detail == "full" {
+		// Full detail carries the meaning of each number with it (issue 456).
+		definitions, err := glossary.For(doc.Data)
+		if err != nil {
+			return flags.fail(cmd, from.scope, err, nil)
+		}
+		doc.Glossary = definitions
+	}
+	return output.Write(cmd.OutOrStdout(), flags.output, doc)
 }
 
 func (f triageFlags) scope() output.Scope {

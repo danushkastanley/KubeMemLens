@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"sigs.k8s.io/yaml"
+
+	"github.com/danushkastanley/kube-memlens/internal/glossary"
 )
 
 // APIVersion is the envelope's own version. It names no served Kubernetes API.
@@ -102,6 +104,9 @@ type Document struct {
 	Truncated   bool         `json:"truncated"`
 	Truncation  []Truncation `json:"truncation,omitempty"`
 	Data        any          `json:"data"`
+	// Glossary defines the fields present in Data. It is added with full
+	// detail only, and comes last so that the data is read first.
+	Glossary map[string]glossary.Entry `json:"glossary,omitempty"`
 }
 
 // New starts a document whose coverage is unknown until the command says
