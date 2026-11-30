@@ -140,10 +140,15 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 }
 
 func recommendationOutput(target explanationTarget, finding explain.Result) recommendationDocument {
-	return recommendationDocument{
+	document := recommendationDocument{
 		SchemaVersion: api.CurrentRecommendationSchemaVersion, GeneratedAt: time.Now().UTC(), Target: target,
 		Finding: findingOutput(finding), Recommendations: recommend.ForFinding(finding), AutomaticMutation: false,
 	}
+	// Rule R2: a target whose kind or name fails its shape is left out.
+	var check shapeCheck
+	check.target(&document.Target, target.Kind == "Pod")
+	document.Finding.Caveats = append(document.Finding.Caveats, check.notShown...)
+	return document
 }
 
 func validateRecommendationOutput(output string) error {

@@ -74,6 +74,10 @@ func (r Result) HiddenValueWarnings() []output.Warning {
 func namespaceCounts(findings []Finding) []NamespaceCount {
 	byName := map[string]*NamespaceCount{}
 	for _, finding := range findings {
+		if finding.Target.Namespace == "" {
+			// A namespace whose name was not shown has no entry to narrow to.
+			continue
+		}
 		count, ok := byName[finding.Target.Namespace]
 		if !ok {
 			count = &NamespaceCount{Namespace: finding.Target.Namespace, WorstSeverity: finding.Severity}
