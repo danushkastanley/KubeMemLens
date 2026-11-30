@@ -1,9 +1,8 @@
 package cli
 
 import (
+	"context"
 	"time"
-
-	"github.com/spf13/cobra"
 
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
@@ -13,35 +12,35 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/triage"
 )
 
-// runRestrictedTriage reads restricted evidence through the same discovery
+// restrictedTriage reads restricted evidence through the same discovery
 // restricted top and explain use.
-func runRestrictedTriage(cmd *cobra.Command, flags triageFlags, opts triage.Options, scope output.Scope, clientOpts client.Options, warnings ...output.Warning) error {
+func restrictedTriage(ctx context.Context, flags triageFlags, opts triage.Options, scope output.Scope, clientOpts client.Options, warnings ...output.Warning) (triageOutcome, *triageFailure) {
 	clientOpts.EvidenceMode = capability.Restricted
-	session, err := currentSession(cmd.Context(), clientOpts)
+	session, err := currentSession(ctx, clientOpts)
 	if err != nil {
-		return flags.fail(cmd, scope, err, collectorUnavailableError(clientOpts, session.Description, err))
+		return failTriage(scope, err, collectorUnavailableError(clientOpts, session.Description, err))
 	}
-	batch, err := session.Observations.Current(cmd.Context())
+	batch, err := session.Observations.Current(ctx)
 	if err != nil {
-		return flags.fail(cmd, scope, err, nil)
+		return failTriage(scope, err, nil)
 	}
 	opts.Commands = triage.CommandsRestricted
 	now := time.Now().UTC()
 	result := triage.BuildRestricted(batch, opts, now)
-	return emitTriage(cmd, flags, result, triageSource{source: output.SourceRestricted, scope: scope,
+	return composeTriage(flags, result, triageSource{source: output.SourceRestricted, scope: scope,
 		coverage: restrictedCoverage(batch, result.Report.Summary), clock: now, warnings: warnings})
 }
 
-// runTriageFromCapture ranks an incident capture at the time it was taken. A
-// capture may come from another cluster, so no follow-up command is offered.
-func runTriageFromCapture(cmd *cobra.Command, flags triageFlags, opts triage.Options, scope output.Scope) error {
-	if !cmd.Flags().Changed("namespace") {
+// captureTriage ranks an incident capture at the time it was taken. A capture
+// may come from another cluster, so no follow-up command is offered.
+func captureTriage(flags triageFlags, opts triage.Options, scope output.Scope) (triageOutcome, *triageFailure) {
+	if !flags.namespaceSet {
 		opts.AllNamespaces, scope.AllNamespaces, scope.Namespace = true, true, ""
 	}
 	opts.Commands = triage.CommandsNone
 	document, err := incident.Read(flags.from)
 	if err != nil {
-		return flags.fail(cmd, scope, output.InvalidArgument("%v", err), nil)
+		return failTriage(scope, output.InvalidArgument("%v", err), nil)
 	}
 	switch {
 	case document.Deep != nil:
@@ -56,15 +55,15 @@ func runTriageFromCapture(cmd *cobra.Command, flags triageFlags, opts triage.Opt
 			coverage.Completeness = output.CompletenessPartial
 			coverage.Reasons = append(coverage.Reasons, "capture-partial")
 		}
-		return emitTriage(cmd, flags, result, triageSource{source: output.SourceReplay, scope: scope, coverage: coverage,
+		return composeTriage(flags, result, triageSource{source: output.SourceReplay, scope: scope, coverage: coverage,
 			explanations: true, clock: bundle.CapturedAt})
 	case document.Restricted != nil:
 		bundle := document.Restricted
 		result := triage.BuildRestricted(bundle.Observations, opts, bundle.CapturedAt)
-		return emitTriage(cmd, flags, result, triageSource{source: output.SourceReplay, scope: scope,
+		return composeTriage(flags, result, triageSource{source: output.SourceReplay, scope: scope,
 			coverage: restrictedCoverage(bundle.Observations, result.Report.Summary), clock: bundle.CapturedAt})
 	default:
-		return flags.fail(cmd, scope, output.InvalidArgument("--from reads deep (schema 1 or 2) and restricted (schema 3) incident captures"), nil)
+		return failTriage(scope, output.InvalidArgument("--from reads deep (schema 1 or 2) and restricted (schema 3) incident captures"), nil)
 	}
 }
 
