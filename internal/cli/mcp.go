@@ -46,7 +46,8 @@ func newMCPCommand(flags *collectorFlags) *cobra.Command {
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "KubeMemLens MCP server on stdio, read-only, %s. Waiting for a client; close its input to stop.\n", session.identity())
 			version := buildinfo.Current(runtime.Version(), runtime.GOOS, runtime.GOARCH).Version
-			return mcpserver.ServeStdio(cmd.Context(), mcpserver.Config{Version: version, Triage: session.triage, Explain: session.explain, Status: session.status})
+			return mcpserver.ServeStdio(cmd.Context(), mcpserver.Config{Version: version, Triage: session.triage, Explain: session.explain,
+				History: session.history, Status: session.status})
 		},
 	}
 	cmd.Flags().StringArrayVar(&allowContexts, "allow-context", nil, "another kubeconfig context a tool call may name; repeat for more")
@@ -283,10 +284,12 @@ func (s *mcpSession) status(ctx context.Context, input mcpserver.StatusInput) (a
 	return document, false
 }
 
-// toolRefusal is an input the schema allows and this server refuses. Its
-// wording is fixed text that never repeats what the agent sent, so the Error
-// document can say exactly what to change.
-type toolRefusal struct{ message, remedy string }
+// toolRefusal is a call this server answers with wording of its own: an input
+// the schema allows and the server refuses, or a failure whose remedy differs
+// for a tool. The wording is fixed text that never repeats what the agent
+// sent, so the Error document can say exactly what to change. code is
+// invalid-argument unless set.
+type toolRefusal struct{ code, message, remedy string }
 
 func (r *toolRefusal) Error() string { return r.message }
 
@@ -294,7 +297,11 @@ func errorDocument(scope output.Scope, cause error) output.Document {
 	data := output.Classify(cause)
 	var refusal *toolRefusal
 	if errors.As(cause, &refusal) {
-		data = output.Classify(output.InvalidArgument("%s", refusal.message))
+		code := refusal.code
+		if code == "" {
+			code = output.CodeInvalidArgument
+		}
+		data = output.ErrorFor(code)
 		data.Message, data.Remedy = refusal.message, refusal.remedy
 	}
 	return output.New(output.KindError, time.Now(), output.SourceDeep, scope, data)

@@ -6,14 +6,15 @@ and interpreting raw counters. It speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) on standard input
 and output.
 
-It was added after `v1.0.6`, so that release does not have it. It has three
-tools so far: `memlens_triage`, `memlens_explain` and `memlens_status`. The
-others in [ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md)
-follow.
+It was added after `v1.0.6`, so that release does not have it. It has four
+tools so far: `memlens_triage`, `memlens_explain`, `memlens_history` and
+`memlens_status`. The others in
+[ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md) follow.
 
 A typical exchange: the agent calls `memlens_triage` for a namespace, calls
-`memlens_explain` for the top finding's Pod or workload, and calls
-`memlens_status` if a result says its coverage is partial or unknown.
+`memlens_explain` for the top finding's Pod or workload, calls
+`memlens_history` to see whether it is growing, and calls `memlens_status` if a
+result says its coverage is partial or unknown.
 
 ## Set it up
 
@@ -127,6 +128,30 @@ recorded in `truncation`; and a restricted result leaves out `details`, the
 text view written for people, whose facts are in the typed `observation` and
 `children`.
 
+### `memlens_history`
+
+"Is it growing, or just high?" It returns a document of kind
+`MemoryTrendReport` whose `data` is what
+[`kubectl memlens history trends -o json`](memory-history.md) writes: one
+series of points per Pod or container, each point with its time, bytes and
+whether it was sampled. A point with no bytes means no sample, not zero.
+
+| Input | Meaning |
+| --- | --- |
+| `kind` | `pod`, `workload`, or `container`, which needs the `prometheus` source |
+| `name` | The Pod's name; `pod/container` for a container; `kind/name` for a workload |
+| `namespace` | Namespace of the target. Left out, the namespace of the context is used |
+| `windowMinutes` | How far back, 1 to 1440. Left out: 15 minutes from `local`, 24 hours from `prometheus` |
+| `source` | `local` (the default), which is what the collector keeps, by default about 15 minutes; or `prometheus`, where the cluster is set up for it |
+| `metric` | `cgroup-charge`, `working-set` or `rss`. Left out: the source's default. `local` has `cgroup-charge` only |
+
+Two things differ from the command, because a tool result goes into the agent's
+context: a series has at most 30 points, so the step widens with the window and
+a call reaches back 24 hours where the command reaches 7 days; and the Pod,
+container and Node identifiers in the report are left out. A history the
+collector refuses as too much to read is an error result with code
+`response-too-large`.
+
 ### `memlens_status`
 
 "What can KubeMemLens see here, and can I rely on it?" It returns a document of
@@ -157,9 +182,10 @@ the last line of defence.
 
 ## Not there yet
 
-- The other three tools: `memlens_history`, `memlens_recommend` and
-  `memlens_compare`. `memlens_explain` does not explain a Node yet, and
-  `memlens_status` does not include the `doctor` checks.
+- The other two tools: `memlens_recommend` and `memlens_compare`.
+  `memlens_explain` does not explain a Node yet, `memlens_history` does not
+  return change markers, and `memlens_status` does not include the `doctor`
+  checks.
 - An output schema on each tool, which waits for the published JSON Schemas.
 - Resources (schemas, glossary, runbooks) and prompts.
 - A served HTTP endpoint for agents that run in a cluster. Such an agent can

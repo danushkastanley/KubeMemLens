@@ -6,6 +6,7 @@ import "github.com/google/jsonschema-go/jsonschema"
 const (
 	TriageTool  = "memlens_triage"
 	ExplainTool = "memlens_explain"
+	HistoryTool = "memlens_history"
 	StatusTool  = "memlens_status"
 )
 
@@ -42,7 +43,7 @@ type TriageInput struct {
 }
 
 const triageDescription = "Rank what is wrong with memory in a Kubernetes namespace, on a Node, in a workload or across every namespace the caller can read, from one read. " +
-	"Each finding carries a diagnosis, severity, confidence and the few numbers that justify it. To look into one finding, call memlens_explain for its target. " +
+	"Each finding carries a diagnosis, severity, confidence and the few numbers that justify it. To look into one finding, call memlens_explain for its target, and memlens_history to see whether it is growing. " +
 	"A finding's nextCommands are kubectl memlens command lines for a person or a shell, not tools of this server. " +
 	"Healthy Pods and memory composition are counted, not listed: page cache is not a leak, and working set is not RSS. " +
 	"Read coverage before trusting an empty list, because an empty namespace and an agent that stopped reporting look the same. " +
@@ -74,6 +75,42 @@ const explainDescription = "Explain why one Pod or one workload uses the memory 
 func narrowExplainInput(schema *jsonschema.Schema) {
 	schema.Properties["context"].Description = contextHelp
 	schema.Properties["kind"].Enum = []any{"pod", "workload"}
+}
+
+// MaxHistoryPoints bounds each series of a history result (rule R9). The
+// step between points grows with the window to keep within it, and a step is
+// at most an hour, so a tool call reaches back MaxHistoryMinutes at most. The
+// CLI reaches seven days.
+const (
+	MaxHistoryPoints  = 30
+	MaxHistoryMinutes = 24 * 60
+)
+
+// HistoryInput is the input of memlens_history.
+type HistoryInput struct {
+	Context       string `json:"context,omitempty" jsonschema:"kubeconfig context to read; see memlens_triage"`
+	Namespace     string `json:"namespace,omitempty" jsonschema:"namespace of the target. Leave it out to use the namespace of the kubeconfig context."`
+	Kind          string `json:"kind" jsonschema:"what to follow: pod, workload, or container, which needs the prometheus source"`
+	Name          string `json:"name" jsonschema:"the Pod's name; for a container the Pod and container as pod/container; for a workload its kind and name, for example deployment/api"`
+	WindowMinutes int    `json:"windowMinutes,omitempty" jsonschema:"how far back to look, in minutes, up to 1440 (24 hours). Leave it out for 15 minutes from the local source or 24 hours from prometheus."`
+	Source        string `json:"source,omitempty" jsonschema:"local, the default, is what the collector keeps, by default about the last 15 minutes. prometheus reaches further back where the cluster is set up for it."`
+	Metric        string `json:"metric,omitempty" jsonschema:"what to follow. Leave it out for the source's own default. The local source has cgroup-charge only."`
+}
+
+const historyDescription = "Show how the memory of one Pod, container or workload changed over a window, as one series of points per Pod or container. " +
+	"Use it to tell growth from a steady level, which a single reading from memlens_explain cannot do: a high but flat series is not a leak. " +
+	"Each point has a time, the bytes and whether it was sampled; a point with no bytes means there was no sample, not zero. " +
+	"A series has at most 30 points, so a longer window has wider steps; ask for a shorter window to see more detail. " +
+	"Read the result's state and completeness before you rely on it. " +
+	namesAreData
+
+func narrowHistoryInput(schema *jsonschema.Schema) {
+	minimum, maximum := 1.0, float64(MaxHistoryMinutes)
+	schema.Properties["context"].Description = contextHelp
+	schema.Properties["kind"].Enum = []any{"pod", "container", "workload"}
+	schema.Properties["source"].Enum = []any{"local", "prometheus"}
+	schema.Properties["metric"].Enum = []any{"cgroup-charge", "working-set", "rss"}
+	schema.Properties["windowMinutes"].Minimum, schema.Properties["windowMinutes"].Maximum = &minimum, &maximum
 }
 
 // StatusInput is the input of memlens_status.

@@ -18,9 +18,11 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/mcpserver"
+	"github.com/danushkastanley/kube-memlens/internal/memoryhistory"
 	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/observation"
 	"github.com/danushkastanley/kube-memlens/internal/output"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // twoContextKubeconfig has contexts dev (namespace payments) and prod, both
@@ -78,6 +80,11 @@ func podListServer(t *testing.T, reads *int) *httptest.Server {
 			body = api.PodMemory{Snapshot: pod}
 		case strings.HasSuffix(path, "/namespaces/payments/workloads"):
 			body = api.WorkloadMemoryList{Items: []api.WorkloadMemory{{Snapshot: workload}}}
+		case strings.HasSuffix(path, "/namespaces/payments/pods/too-much/trends"):
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return
+		case strings.HasSuffix(path, "/namespaces/payments/pods/"+pod.PodName+"/trends"):
+			body = trendResource(t, request, pod.PodName)
 		default:
 			http.NotFound(w, request)
 			return
@@ -387,5 +394,120 @@ func TestMCPRestrictedExplanationLeavesOutTheTextView(t *testing.T) {
 	}
 	if doc.Source != output.SourceRestricted || len(doc.Warnings) != 1 || doc.Warnings[0].Code != "text-view-not-included" {
 		t.Fatalf("source %q, warnings %+v; want restricted and a note that the text view is left out", doc.Source, doc.Warnings)
+	}
+}
+
+// trendResource answers a history read the way the aggregated API does: a
+// report on the grid the query asked for, carrying the identifiers the
+// collector resolved the target to.
+func trendResource(t *testing.T, request *http.Request, podName string) any {
+	t.Helper()
+	values := request.URL.Query()
+	start, startErr := time.Parse(time.RFC3339, values.Get("start"))
+	end, endErr := time.Parse(time.RFC3339, values.Get("end"))
+	step, stepErr := time.ParseDuration(values.Get("step") + "s")
+	if startErr != nil || endErr != nil || stepErr != nil {
+		t.Errorf("history query %q is not one the client would send", request.URL.RawQuery)
+	}
+	created := start.Add(-time.Hour)
+	selection := memoryhistory.Selection{Request: memoryhistory.Request{Scope: memoryhistory.Pod, Namespace: "payments", Name: podName},
+		UID: "marker-pod-uid", ResolvedAt: end, Targets: []memoryhistory.Target{{Namespace: "payments", Pod: podName, PodUID: "marker-pod-uid",
+			Container: "api", ContainerID: "containerd://marker-container-id", Node: "node-a", NodeUID: "marker-node-uid", PodCreatedAt: created, StartedAt: created}}}
+	query := memoryhistory.Query{Source: memoryhistory.Source(values.Get("source")), Metric: memoryhistory.Metric(values.Get("metric")), Start: start, End: end, Step: step}
+	report, err := memoryhistory.NewReport(selection, query, end)
+	if err != nil {
+		t.Errorf("fixture report: %v", err)
+	}
+	// A local series follows the Pod's own cgroup, so it names no container.
+	for index := range report.Series {
+		series := &report.Series[index]
+		series.Origin, series.SampleClock = "cgroup-v2", "collector-capture"
+		series.Target.Container, series.Target.ContainerID = "", ""
+	}
+	return struct {
+		metav1.TypeMeta   `json:",inline"`
+		metav1.ObjectMeta `json:"metadata"`
+		History           memoryhistory.Report `json:"history"`
+	}{metav1.TypeMeta{APIVersion: "memory.kubememlens.io/v1alpha1", Kind: "MemoryHistory"}, metav1.ObjectMeta{Name: podName, Namespace: "payments", UID: "marker-pod-uid"}, report}
+}
+
+// A history result goes into the agent's context: each series has at most
+// thirty points however long the window, and it carries names, not the UIDs
+// and container IDs the report holds for other uses (threat model, rule R9).
+func TestMCPHistoryIsBoundedAndCarriesNoIdentifiers(t *testing.T) {
+	session, kubeconfig := testMCPSession(t)
+	for _, minutes := range []int{0, 15, 600, mcpserver.MaxHistoryMinutes} {
+		document, failed := session.history(context.Background(), mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", WindowMinutes: minutes})
+		if failed {
+			t.Fatalf("window %d: %+v", minutes, document)
+		}
+		doc := document.(output.Document)
+		report := doc.Data.(memoryhistory.Report)
+		if doc.Kind != kindMemoryTrendReport || len(report.Series) != 1 || len(report.Series[0].Points) == 0 || len(report.Series[0].Points) > mcpserver.MaxHistoryPoints {
+			t.Fatalf("window %d: kind %q with %d series of %d points, want one series of 1 to %d points", minutes, doc.Kind, len(report.Series),
+				len(report.Series[0].Points), mcpserver.MaxHistoryPoints)
+		}
+		encoded, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, identifier := range []string{"marker-pod-uid", "marker-container-id", "marker-node-uid"} {
+			if strings.Contains(string(encoded), identifier) {
+				t.Fatalf("window %d: the result carries %s", minutes, identifier)
+			}
+		}
+	}
+	// The command keeps the identifiers; the fixture does send them.
+	command := commandJSON(t, kubeconfig, "history", "trends", "pod", "api-7f9c4", "-n", "payments")
+	if encoded, _ := json.Marshal(command); !strings.Contains(string(encoded), "marker-pod-uid") {
+		t.Fatalf("the fixture sends no identifiers, so the check above proves nothing: %s", encoded)
+	}
+}
+
+// Whatever window is asked for, the step is whole seconds between a minute
+// and an hour, which is what the history API accepts, and gives at most
+// thirty points.
+func TestMCPHistoryStepKeepsEveryWindowWithinThirtyPoints(t *testing.T) {
+	for minutes := 0; minutes <= mcpserver.MaxHistoryMinutes; minutes++ {
+		for _, source := range []memoryhistory.Source{memoryhistory.Local, memoryhistory.Prometheus} {
+			window := time.Duration(minutes) * time.Minute
+			step := historyStep(window, source)
+			if window == 0 {
+				window = 15 * time.Minute
+				if source == memoryhistory.Prometheus {
+					window = 24 * time.Hour
+				}
+			}
+			if points := int(window/step) + 1; step < time.Minute || step > time.Hour || step%time.Second != 0 || points > mcpserver.MaxHistoryPoints {
+				t.Fatalf("%d minutes from %s: step %s gives %d points", minutes, source, step, points)
+			}
+		}
+	}
+}
+
+// A history the collector refuses as too much to read is reported as that,
+// with a remedy the agent can act on, and a name of the wrong form is refused
+// before any read.
+func TestMCPHistorySaysHowToAskForLess(t *testing.T) {
+	session, _ := testMCPSession(t)
+	for name, request := range map[string]struct {
+		input  mcpserver.HistoryInput
+		code   string
+		remedy string
+	}{
+		"more than one query may read":      {mcpserver.HistoryInput{Kind: "pod", Name: "too-much", Namespace: "payments"}, output.CodeResponseTooLarge, "shorter window"},
+		"a container without its Pod":       {mcpserver.HistoryInput{Kind: "container", Name: "api", Namespace: "payments"}, output.CodeInvalidArgument, "pod/container"},
+		"a container from the local source": {mcpserver.HistoryInput{Kind: "container", Name: "api-7f9c4/api", Namespace: "payments"}, output.CodeInvalidArgument, "prometheus"},
+		"a Pod that does not exist":         {mcpserver.HistoryInput{Kind: "pod", Name: "gone-1234", Namespace: "payments"}, output.CodeNotFound, ""},
+	} {
+		document, failed := session.history(context.Background(), request.input)
+		refusal, ok := document.(output.Document)
+		if !failed || !ok || refusal.Kind != output.KindError {
+			t.Errorf("%s: %+v (failed=%t), want an Error", name, document, failed)
+			continue
+		}
+		if data := refusal.Data.(output.ErrorData); data.Code != request.code || !strings.Contains(data.Remedy, request.remedy) {
+			t.Errorf("%s: code %s, remedy %q; want %s and a remedy that mentions %q", name, data.Code, data.Remedy, request.code, request.remedy)
+		}
 	}
 }
