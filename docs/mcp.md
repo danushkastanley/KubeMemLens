@@ -130,28 +130,48 @@ text view written for people, whose facts are in the typed `observation` and
 
 ### `memlens_history`
 
-"Is it growing, or just high?" It returns a document of kind
-`MemoryTrendReport` whose `data` is what
+"Is it growing, or just high?" One reading cannot tell a leak from a steady
+level; a series can.
+
+For a **Pod**, it returns what every collector keeps, by default about the last
+15 minutes, as a document of kind `PodMemoryHistory`. Each point has the time,
+the total, anonymous memory, page cache, shmem, residual and swap, the memory
+pressure, and the OOM kills and `memory.high` and `memory.max` events since the
+point before. Comparing anonymous memory with page cache across the points shows
+which one is growing. These are the points
+`kubectl memlens history pod` prints.
+
+For a **workload**, a **container**, or the **`prometheus` source**, it returns
+a document of kind `MemoryTrendReport` whose `data` is what
 [`kubectl memlens history trends -o json`](memory-history.md) writes: one
-series of points per Pod or container, each point with its time, bytes and
-whether it was sampled. A point with no bytes means no sample, not zero.
+series of bytes per Pod or container. This needs the optional `memoryHistory`
+adapter, which an operator enables per namespace; without it the result is an
+error that says so.
 
 | Input | Meaning |
 | --- | --- |
-| `kind` | `pod`, `workload`, or `container`, which needs the `prometheus` source |
+| `kind` | `pod`, which works on every install; `workload` or `container`, which need the adapter |
 | `name` | The Pod's name; `pod/container` for a container; `kind/name` for a workload |
 | `namespace` | Namespace of the target. Left out, the namespace of the context is used |
-| `windowMinutes` | How far back, 1 to 1440. Left out: 15 minutes from `local`, 24 hours from `prometheus` |
-| `source` | `local` (the default), which is what the collector keeps, by default about 15 minutes; or `prometheus`, where the cluster is set up for it |
-| `metric` | `cgroup-charge`, `working-set` or `rss`. Left out: the source's default. `local` has `cgroup-charge` only |
+| `windowMinutes` | How far back, 1 to 1440. Left out: all the collector holds for a Pod, or 24 hours from `prometheus` |
+| `source` | `local` (the default) or `prometheus`, where the adapter is enabled. A container needs `prometheus` |
+| `metric` | For the adapter only: `cgroup-charge`, `working-set` or `rss`. `local` has `cgroup-charge` only |
 
-Two things differ from the command, because a tool result goes into the agent's
-context: a series has at most 30 points, so the step widens with the window and
-a call reaches back 24 hours where the command reaches 7 days; and the Pod,
-container and Node identifiers in the report are left out. A workload has one
-series per Pod, up to 16, so its result can reach about 45 KiB. A history the
-collector refuses as too much to read is an error result with code
-`response-too-large`.
+A result is bounded, because it goes into the agent's context:
+
+- A series has at most 30 points. A Pod's samples are thinned evenly, keeping
+  the first and the last; a point's event counts are summed, and its pressure
+  is the highest seen, over the samples dropped before it, so nothing that
+  happened between two points is lost. `samples` says how many there were.
+- A Pod name that was reused has one entry per instance, newest first, at most
+  three, with a cut recorded in `truncation`.
+- A trend widens its step with the window and reaches back 24 hours, where the
+  command reaches 7 days. A workload has one series per Pod, up to 16, so its
+  result can reach about 45 KiB.
+- Pod, container and Node identifiers are left out.
+
+A Pod with no samples yet is an error result with code `evidence-unavailable`;
+a trend the collector refuses as too much to read is `response-too-large`.
 
 ### `memlens_status`
 

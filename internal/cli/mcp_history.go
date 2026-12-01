@@ -9,13 +9,16 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/mcpserver"
 	"github.com/danushkastanley/kube-memlens/internal/memoryhistory"
+	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 )
 
 const kindMemoryTrendReport = "MemoryTrendReport"
 
-// history answers one memlens_history call with the report `history trends
-// -o json` writes for the same target and query, in the ADR 0034 envelope.
+// history answers one memlens_history call. A Pod from the local source is
+// answered from the history every collector keeps. A workload, a container or
+// the prometheus source needs the optional trends adapter, and is answered
+// with the report `history trends -o json` writes.
 func (s *mcpSession) history(ctx context.Context, input mcpserver.HistoryInput) (any, bool) {
 	ctx, cancel := context.WithTimeout(ctx, mcpCallTimeout)
 	defer cancel()
@@ -27,20 +30,28 @@ func (s *mcpSession) history(ctx context.Context, input mcpserver.HistoryInput) 
 	if scope.Namespace, err = s.namespaceFor(contextName, input.Namespace, false); err != nil {
 		return errorDocument(scope, err), true
 	}
-	request, query, err := trendQuery(input, scope.Namespace)
-	if err != nil {
-		return errorDocument(scope, err), true
-	}
 	opts, err := withReadScope(s.optionsFor(contextName), scope.Namespace, false)
 	if err != nil {
 		return errorDocument(scope, output.InvalidArgument("%v", err)), true
+	}
+	read := func(ctx context.Context) (output.Document, error) {
+		return podHistoryFor(ctx, opts, scope.Namespace, input.Name, time.Duration(input.WindowMinutes)*time.Minute, scope)
+	}
+	if input.Kind != "pod" || input.Source == string(memoryhistory.Prometheus) {
+		request, query, err := trendQuery(input, scope.Namespace)
+		if err != nil {
+			return errorDocument(scope, err), true
+		}
+		read = func(ctx context.Context) (output.Document, error) { return trendFor(ctx, opts, request, query, scope) }
+	} else if !nextcommand.SafeNames(input.Name) {
+		return errorDocument(scope, &toolRefusal{message: "The name is not a Pod name.", remedy: "Give the Pod's name as Kubernetes shows it, with no kind or namespace in front."}), true
 	}
 	release, err := s.acquire(ctx)
 	if err != nil {
 		return errorDocument(scope, err), true
 	}
 	defer release()
-	document, err := trendFor(ctx, opts, request, query, scope)
+	document, err := read(ctx)
 	if err != nil {
 		return errorDocument(scope, err), true
 	}
@@ -116,6 +127,11 @@ func trendFor(ctx context.Context, opts client.Options, request memoryhistory.Re
 		// fails validation is a read error and is classified as one.
 		return output.Document{}, &toolRefusal{message: "The history request is not valid.",
 			remedy: "Check the kind, the name and the window. The local source follows Pods and workloads only."}
+	case fromServer && readErr.StatusCode == http.StatusNotFound && !readErr.APINotInstalled:
+		// The API answers 404 both for a target it cannot find and for a
+		// namespace the optional trends adapter is not enabled for.
+		return output.Document{}, &toolRefusal{code: output.CodeNotFound, message: "The target was not found, or memory trends are not enabled for it.",
+			remedy: "Check the name. A workload, a container and the prometheus source need the memoryHistory adapter enabled for the namespace. A Pod's recent history needs nothing: ask with kind pod and the local source."}
 	case fromServer && readErr.StatusCode == http.StatusRequestEntityTooLarge:
 		return output.Document{}, &toolRefusal{code: output.CodeResponseTooLarge, message: "The history asked for exceeds what one query may read.",
 			remedy: "Ask for a shorter window, or for one Pod in place of a workload."}

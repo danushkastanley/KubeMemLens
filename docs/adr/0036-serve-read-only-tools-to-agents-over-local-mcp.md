@@ -277,12 +277,19 @@ Recorded on 30 November 2026, with the first tool.
   envelope (`Explanation`, `CollectorStatus`), ahead of the commands themselves,
   which keep their 1.x output until 2.0.0 (ADR 0034, section 7).
 
-- **History for agents.** `memlens_history` returns a `MemoryTrendReport` with
-  at most 30 points per series and a window of at most 24 hours, because the
-  history API's step is at most an hour, and without the Pod, container and
-  Node identifiers the report carries. Change markers (`MemoryTrendContext`)
-  are not returned yet: they carry object UIDs, and what an agent should see
-  of them is not decided.
+- **History for agents.** Section 4 backs `memlens_history` with `history
+  trends`. A cluster run showed that this API exists only where an operator
+  has enabled the optional `memoryHistory` adapter, so on a default install
+  every call returned not-found. The owner chose on 1 December 2026 that a
+  Pod's history comes from what every collector keeps: a new kind,
+  `PodMemoryHistory` (schema 1), with the points `history pod` prints, thinned
+  to at most 30 without losing an event between points. `history pod -o json`
+  (A2, issue 451) can reuse it. A workload, a container or the `prometheus`
+  source still return a `MemoryTrendReport` from the adapter, with at most 30
+  points per series and a window of at most 24 hours, because the history
+  API's step is at most an hour. Both leave out Pod, container and Node
+  identifiers. Change markers (`MemoryTrendContext`) are not returned yet:
+  they carry object UIDs, and what an agent should see of them is not decided.
 
 ## Decisions for the owner
 

@@ -90,18 +90,18 @@ const (
 type HistoryInput struct {
 	Context       string `json:"context,omitempty" jsonschema:"kubeconfig context to read; see memlens_triage"`
 	Namespace     string `json:"namespace,omitempty" jsonschema:"namespace of the target. Leave it out to use the namespace of the kubeconfig context."`
-	Kind          string `json:"kind" jsonschema:"what to follow: pod, workload, or container, which needs the prometheus source"`
+	Kind          string `json:"kind" jsonschema:"what to follow. pod works on every install. workload and container need the optional trends adapter, and container also needs the prometheus source."`
 	Name          string `json:"name" jsonschema:"the Pod's name; for a container the Pod and container as pod/container; for a workload its kind and name, for example deployment/api"`
-	WindowMinutes int    `json:"windowMinutes,omitempty" jsonschema:"how far back to look, in minutes, up to 1440 (24 hours). Leave it out for 15 minutes from the local source or 24 hours from prometheus."`
-	Source        string `json:"source,omitempty" jsonschema:"local, the default, is what the collector keeps, by default about the last 15 minutes. prometheus reaches further back where the cluster is set up for it."`
+	WindowMinutes int    `json:"windowMinutes,omitempty" jsonschema:"how far back to look, in minutes, up to 1440 (24 hours). Leave it out for everything the collector holds for a Pod, by default about 15 minutes, or for 24 hours from prometheus."`
+	Source        string `json:"source,omitempty" jsonschema:"local, the default, is what the collector keeps, by default about the last 15 minutes. prometheus reaches further back where the operator has enabled the trends adapter."`
 	Metric        string `json:"metric,omitempty" jsonschema:"what to follow. Leave it out for the source's own default. The local source has cgroup-charge only."`
 }
 
-const historyDescription = "Show how the memory of one Pod, container or workload changed over a window, as one series of points per Pod or container. " +
-	"Use it to tell growth from a steady level, which a single reading from memlens_explain cannot do: a high but flat series is not a leak. " +
-	"Each point has a time, the bytes and whether it was sampled; a point with no bytes means there was no sample, not zero. " +
-	"A series has at most 30 points, so a longer window has wider steps; ask for a shorter window to see more detail. " +
-	"Read the result's state and completeness before you rely on it. " +
+const historyDescription = "Show how memory changed over time, to tell growth from a steady level, which a single reading from memlens_explain cannot do: a high but flat series is not a leak. " +
+	"For a Pod it returns the recent history every collector keeps: at each point the total, anonymous memory, page cache, shmem and swap, the memory pressure, and the OOM kills and limit events since the point before. " +
+	"Compare anonymous memory with page cache across the points to see which one is growing. " +
+	"A workload, a container or the prometheus source return a single series of bytes and need an adapter the operator may not have enabled. " +
+	"A series has at most 30 points, so a longer window has wider steps. Read coverage before you rely on the result. " +
 	namesAreData
 
 func narrowHistoryInput(schema *jsonschema.Schema) {
