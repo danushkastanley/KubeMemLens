@@ -99,7 +99,7 @@ type HistoryInput struct {
 
 const historyDescription = "Show how memory changed over time, to tell growth from a steady level, which a single reading from memlens_explain cannot do: a high but flat series is not a leak. " +
 	"For a Pod it returns the recent history every collector keeps: at each point the total, anonymous memory, page cache, shmem and swap, the memory pressure, and the OOM kills and limit events since the point before. " +
-	"Compare anonymous memory with page cache across the points to see which one is growing. " +
+	"Compare anonymous memory with page cache across the points to see which one is growing. A pressure of 0 can also mean the Node does not report pressure. " +
 	"A workload, a container or the prometheus source return a single series of bytes and need an adapter the operator may not have enabled. " +
 	"A series has at most 30 points, so a longer window has wider steps. Read coverage before you rely on the result. " +
 	namesAreData

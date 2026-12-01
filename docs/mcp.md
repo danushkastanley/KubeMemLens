@@ -170,6 +170,13 @@ A result is bounded, because it goes into the agent's context:
   result can reach about 45 KiB.
 - Pod, container and Node identifiers are left out.
 
+A Pod's history never claims complete coverage: how reliable the collector's
+history is, for example just after a restart, is not read yet. It says
+`partial` with `history-shorter-than-window` when the samples do not reach back
+as far as the window asked for, so a short flat series is not read as flat for
+the whole period. A pressure of 0 can also mean the Node does not report
+pressure; a history point cannot tell the two apart.
+
 A Pod with no samples yet is an error result with code `evidence-unavailable`;
 a trend the collector refuses as too much to read is `response-too-large`.
 

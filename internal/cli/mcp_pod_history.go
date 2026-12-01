@@ -18,6 +18,10 @@ const kindPodMemoryHistory = "PodMemoryHistory"
 // carries. A recreated Pod keeps its name and starts a new instance.
 const maxHistoryInstances = 3
 
+// historyWindowSlack is how much later than the start of the window the
+// first sample may be before the history counts as shorter than the window.
+const historyWindowSlack = time.Minute
+
 // podMemoryHistory is the recent history every collector keeps for a Pod: the
 // points `history pod` prints, as a document. Field names are those of the
 // triage numbers and the explanation, so the glossary defines them.
@@ -72,11 +76,27 @@ func podHistoryFor(ctx context.Context, opts client.Options, namespace, pod stri
 		return output.Document{}, &toolRefusal{code: output.CodeEvidenceUnavailable, message: "The collector holds no recent history for this Pod in that window.",
 			remedy: "Check the name and namespace with memlens_triage, ask for a longer window, or wait for a few samples after the Pod starts."}
 	}
+	oldest := now
+	for _, item := range series {
+		for _, point := range item.Points {
+			if point.CapturedAt.Before(oldest) {
+				oldest = point.CapturedAt
+			}
+		}
+	}
 	history, newest, available := boundedPodHistory(series)
 	doc := output.New(kindPodMemoryHistory, now, output.SourceDeep, scope, history)
-	doc.Coverage = output.Coverage{Completeness: output.CompletenessComplete, Freshness: output.FreshnessFresh}
+	// The collector's own account of how reliable its history is, for
+	// example after a restart, is not read here, so the result never claims
+	// to be complete. It does say when it cannot cover the window asked for.
+	doc.Coverage = output.Coverage{Completeness: output.Unknown, Freshness: output.FreshnessFresh, Reasons: []string{"history-reliability-not-read"}}
+	if window > 0 && oldest.After(now.Add(-window).Add(historyWindowSlack)) {
+		doc.Coverage.Completeness = output.CompletenessPartial
+		doc.Coverage.Reasons = append(doc.Coverage.Reasons, "history-shorter-than-window")
+	}
 	if now.Sub(newest) > triageStaleAfter {
-		doc.Coverage.Freshness, doc.Coverage.Reasons = output.FreshnessStale, []string{"history-stale"}
+		doc.Coverage.Freshness = output.FreshnessStale
+		doc.Coverage.Reasons = append(doc.Coverage.Reasons, "history-stale")
 	}
 	if available > maxHistoryInstances {
 		doc.Truncation = []output.Truncation{{Field: "data.instances", Reason: output.TruncatedByLimit, Returned: maxHistoryInstances,

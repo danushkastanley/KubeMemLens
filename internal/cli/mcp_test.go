@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -567,8 +568,10 @@ func TestMCPPodHistoryKeepsEveryEventWhenItThinsThePoints(t *testing.T) {
 	if kills != 1 || limits != 3 || pressure != 42.5 {
 		t.Fatalf("%d OOM kills, %d limit events, pressure %.1f after thinning; the collector held 1, 3 and 42.5", kills, limits, pressure)
 	}
-	if doc.Coverage.Freshness != output.FreshnessFresh {
-		t.Fatalf("coverage %+v for a sample taken just now", doc.Coverage)
+	// Fresh, but never "complete": how reliable the collector's history is,
+	// for example after a restart, is not read.
+	if doc.Coverage.Freshness != output.FreshnessFresh || doc.Coverage.Completeness == output.CompletenessComplete {
+		t.Fatalf("coverage %+v, want fresh and no claim of completeness", doc.Coverage)
 	}
 	if encoded, _ := json.Marshal(doc); strings.Contains(string(encoded), "marker-") {
 		t.Fatalf("the result carries a Pod UID: %s", encoded)
@@ -580,6 +583,14 @@ func TestMCPPodHistoryKeepsEveryEventWhenItThinsThePoints(t *testing.T) {
 	recent := document.(output.Document).Data.(podMemoryHistory)
 	if failed || len(recent.Instances) != 1 || recent.Instances[0].Samples < 23 || recent.Instances[0].Samples > 25 {
 		t.Fatalf("a two-minute window returned %+v (failed=%t), want one instance of about 24 samples", recent.Instances, failed)
+	}
+
+	// Asked for a day when the newest instance has fifteen minutes and the
+	// oldest three hours: the result says it does not cover the window, so
+	// "flat" is not read as "flat all day".
+	document, _ = session.history(context.Background(), mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", WindowMinutes: 1440})
+	if coverage := document.(output.Document).Coverage; coverage.Completeness != output.CompletenessPartial || !slices.Contains(coverage.Reasons, "history-shorter-than-window") {
+		t.Fatalf("coverage %+v for a day asked of three hours of history, want partial and the reason", coverage)
 	}
 }
 
