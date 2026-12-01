@@ -45,6 +45,10 @@ func (s *mcpSession) history(ctx context.Context, input mcpserver.HistoryInput) 
 		read = func(ctx context.Context) (output.Document, error) { return trendFor(ctx, opts, request, query, scope) }
 	} else if !nextcommand.SafeNames(input.Name) {
 		return errorDocument(scope, &toolRefusal{message: "The name is not a Pod name.", remedy: "Give the Pod's name as Kubernetes shows it, with no kind or namespace in front."}), true
+	} else if input.Metric != "" && input.Metric != string(memoryhistory.Charge) {
+		// The collector's history is charged memory with its composition. A
+		// request for another metric must not be answered with this one.
+		return errorDocument(scope, &toolRefusal{message: "The local source follows charged memory only.", remedy: "Leave metric out, or use the prometheus source for working-set or rss."}), true
 	}
 	release, err := s.acquire(ctx)
 	if err != nil {

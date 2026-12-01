@@ -499,6 +499,7 @@ func TestMCPHistorySaysHowToAskForLess(t *testing.T) {
 		"a Pod that does not exist":         {mcpserver.HistoryInput{Kind: "pod", Name: "gone-1234", Namespace: "payments"}, output.CodeNotFound, ""},
 		"a Pod with no samples yet":         {mcpserver.HistoryInput{Kind: "pod", Name: "just-started", Namespace: "payments"}, output.CodeEvidenceUnavailable, "wait for a few samples"},
 		"a name that is not a Pod name":     {mcpserver.HistoryInput{Kind: "pod", Name: "pod/Api", Namespace: "payments"}, output.CodeInvalidArgument, "Pod's name"},
+		"working set from the local source": {mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", Namespace: "payments", Metric: "working-set"}, output.CodeInvalidArgument, "prometheus source"},
 	} {
 		document, failed := session.history(context.Background(), request.input)
 		refusal, ok := document.(output.Document)
