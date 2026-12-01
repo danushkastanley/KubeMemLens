@@ -58,3 +58,24 @@ func clientConfig(kubeconfigPath string, contextName string) clientcmd.ClientCon
 	}
 	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, overrides)
 }
+
+// Contexts returns the kubeconfig's current context and the names of all its
+// contexts.
+func Contexts(kubeconfigPath string) (current string, names map[string]bool, err error) {
+	raw, err := clientConfig(strings.TrimSpace(kubeconfigPath), "").RawConfig()
+	if err != nil {
+		return "", nil, fmt.Errorf("read kubeconfig contexts: %w", err)
+	}
+	names = make(map[string]bool, len(raw.Contexts))
+	for name := range raw.Contexts {
+		names[name] = true
+	}
+	return raw.CurrentContext, names, nil
+}
+
+// InCluster reports whether BuildConfig, given no kubeconfig path and no
+// context, would use the Pod's ServiceAccount.
+func InCluster() bool {
+	_, err := rest.InClusterConfig()
+	return err == nil
+}

@@ -615,6 +615,7 @@ See the [tenant-scoped read runbook](docs/runbooks/tenant-scoped-reads.md) for e
 - bounded in-memory Pod history for composition, swap, PSI, peak, and memory-event deltas
 - collector-backed `top pods`, `top containers`, `top workloads`, `top ns`, `explain pod`, and `explain workload`
 - `triage`, which ranks memory findings across a namespace, workload, Node or the cluster from one read ([guide](docs/triage.md))
+- `mcp`, a read-only Model Context Protocol server on stdio so an AI agent can ask for ranked memory findings directly ([guide](docs/mcp.md))
 - K9s-style Bubble Tea workflow with namespace, workload, Pod, container, bounded trend, and evidence detail views
 - tenant-scoped Kubernetes aggregated API mode for CLI/TUI collector access
 - `status` command for collector connectivity and latest snapshot counts
