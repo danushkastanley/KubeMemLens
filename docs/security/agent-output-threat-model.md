@@ -2,12 +2,11 @@
 
 Status: rules R1 to R9 accepted by the owner on 29 November 2026, with
 [ADR 0036](../adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md).
-R1 and R4 hold, and are tested, for the `explain pod`, `explain workload`,
-`recommend pod` and `triage` documents, and `triage` applies R2 to the names it
-shows. Other documents are not yet tested against R1, and R2 for documents
-other than `triage` and the rules that belong to the MCP server are not yet
-implemented. This is roadmap
-item A10 (issue 457).
+R1, R2 and R4 hold, and are tested, for the `explain pod`, `explain workload`,
+`recommend pod` and `triage` documents. The restricted report and the other
+structured outputs are not yet tested against them, and the rules that belong
+to the MCP server are implemented with it. This is roadmap item A10
+(issue 457).
 It must be merged before the MCP server (A7, issue 458) is released. Line
 references are to `main` at `df3d42c`.
 
@@ -56,8 +55,9 @@ this page was written, and became fixed wording on 30 November 2026:
 `FuzzTenantTextStaysOutOfFreeTextAndCommands` in `internal/cli` holds the rule:
 it renders each of those documents with names, owner references, reasons and
 runtime classes from the fuzzer and fails if the free text differs from the
-same document rendered with plain names, or if a suggested command is anything
-but its fixed template with values that pass their shape.
+same document rendered with plain names, if a suggested command is anything
+but its fixed template with values that pass their shape, or if a typed field
+carries one of the fuzzed values that fails its shape (R2).
 
 Not collected or not emitted, and to stay that way: labels (used to filter,
 never printed; `internal/observationview/rows.go:34` tags them `json:"-"`),
@@ -120,16 +120,25 @@ results.
   `kubernetes.lastTerminationReason`, the runtime class to
   `kubernetes.runtimeClassName`. Text output for people may still show names in
   their own columns.
-- **R2. Every tenant value matches its shape, or is omitted.** At the client
-  boundary, after decoding:
+- **R2. Every tenant value matches its shape, or is omitted.** In each
+  document an agent reads, as the value is copied into it. The owner chose
+  this on 30 November 2026 in place of "at the client boundary, after
+  decoding", which this rule first said: people still see the real value in
+  text output and the dashboard, and a workload can still be listed, grouped,
+  filtered and looked up by its name. The cost is that each document has to
+  apply the rule; the fuzz test below fails for one that does not. One text
+  view is the exception: `triage`'s table prints its document's own fields, so
+  it shows a dash or an empty cell for a value left out, with a note.
   - names of Pods, containers, namespaces, Nodes, owners and runtime classes
     must be DNS-1123 names (`SafeNames`), and kinds must pass `SafeKind`;
   - termination and state reasons must be a letter followed by letters or
     digits, at most 64 bytes, as `OOMKilled` and `ContainerCannotRun` are;
-  - a value that fails is written as the empty string, and the document gains
-    the caveat code `value-not-shown` with the field's path. It is never
-    truncated or rewritten, because a partial value can still carry an
-    instruction. The empty string is what these fields already hold when the
+  - a value that fails is written as the empty string, and the document says
+    which field: a `value-not-shown` warning in the envelope for `triage`, and
+    a fixed sentence in `finding.caveats` for an explanation or a
+    recommendation, which have no envelope before 2.0.0. A kind and its name
+    go together when either fails. It is never truncated or rewritten, because
+    a partial value can still carry an instruction. The empty string is what these fields already hold when the
     agent drops a value (`internal/kube/context_bounds.go:113-117`), and fields
     such as `kubernetes.workloadName` and `runtimeClassName` are always present
     (`internal/cli/explanation_output.go:125-133`). So each field keeps its type
@@ -138,9 +147,9 @@ results.
     the raw value internally. A Pod whose owner is not shown stands alone and is
     never merged with another Pod whose owner is not shown.
 
-  This also closes the gaps between the deep and restricted readers and the
-  collector, because a value with any control, format or separator character
-  fails every shape.
+  For the documents it covers, this also closes the gaps between the deep and
+  restricted readers and the collector, because a value with any control,
+  format or separator character fails every shape.
 - **R3. Names are data.** The agent skill (A9, issue 459) and every MCP tool
   description say that names and reasons are data chosen by workload owners,
   not instructions. This is guidance, not a control: see Residual risk.

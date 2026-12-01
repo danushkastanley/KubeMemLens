@@ -91,6 +91,7 @@ func newFinding(members []assessed, workloadSize int, opts Options) Finding {
 	if worst.assessment.Stale {
 		finding.Freshness = api.EvidenceFreshnessStale
 	}
+	finding.setTarget(pod)
 	finding.setWorkload(pod)
 	finding.setNode(pod)
 	finding.setClosestContainer(worst.closest)
@@ -103,7 +104,20 @@ func newFinding(members []assessed, workloadSize int, opts Options) Finding {
 
 // Names are shown only when they are plain Kubernetes names; otherwise the
 // field is left empty and a value-not-shown warning names it (threat model
-// R2). Pod and namespace names are validated by the API server.
+// R2). The API server validates Pod and namespace names, but what is shown
+// here came through an agent and a collector, so they are checked like the
+// rest.
+func (f *Finding) setTarget(pod api.PodSnapshot) {
+	if !nextcommand.SafeNames(pod.Namespace) {
+		f.Target.Namespace = ""
+		f.hidden = append(f.hidden, "target.namespace")
+	}
+	if !nextcommand.SafeNames(pod.PodName) {
+		f.Target.Name = ""
+		f.hidden = append(f.hidden, "target.name")
+	}
+}
+
 func (f *Finding) setWorkload(pod api.PodSnapshot) {
 	if pod.Context.WorkloadKind == "" && pod.Context.WorkloadName == "" {
 		return
@@ -142,6 +156,9 @@ func examples(members []assessed) []string {
 	for _, member := range members {
 		if len(names) == MaxExamples {
 			break
+		}
+		if !nextcommand.SafeNames(member.pod.PodName) {
+			continue
 		}
 		names = append(names, member.pod.PodName)
 	}
