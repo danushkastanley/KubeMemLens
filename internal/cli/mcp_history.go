@@ -63,8 +63,13 @@ func trendQuery(input mcpserver.HistoryInput, namespace string) (memoryhistory.R
 		return request, memoryhistory.Query{}, &toolRefusal{message: "The local source does not follow one container.",
 			remedy: "Follow the Pod, or use the prometheus source for a container."}
 	}
+	// The window is always sent, so that it and the step agree whatever the
+	// parser's own default is.
 	window := time.Duration(input.WindowMinutes) * time.Minute
-	query, err := parseTrendWindow(source, input.Metric, window, historyStep(window, memoryhistory.Source(source)), request.Scope)
+	if window == 0 {
+		window = toolHistoryWindow(memoryhistory.Source(source))
+	}
+	query, err := parseTrendWindow(source, input.Metric, window, historyStep(window), request.Scope)
 	if err != nil {
 		return request, query, &toolRefusal{message: "The kind, window, source and metric do not go together.",
 			remedy: "The local source follows a Pod or workload by cgroup-charge; a container, working-set and rss need the prometheus source. Use a window of at most 1440 minutes."}
@@ -72,16 +77,17 @@ func trendQuery(input mcpserver.HistoryInput, namespace string) (memoryhistory.R
 	return request, query, nil
 }
 
-// historyStep is the smallest whole-second step, of at least a minute, that
-// keeps a window within the tool's points per series. With no window given
-// the source's own default window applies.
-func historyStep(window time.Duration, source memoryhistory.Source) time.Duration {
-	if window == 0 {
-		window = 15 * time.Minute
-		if source == memoryhistory.Prometheus {
-			window = 24 * time.Hour
-		}
+// toolHistoryWindow is the window the command uses when none is given.
+func toolHistoryWindow(source memoryhistory.Source) time.Duration {
+	if source == memoryhistory.Prometheus {
+		return 24 * time.Hour
 	}
+	return 15 * time.Minute
+}
+
+// historyStep is the smallest whole-second step, of at least a minute, that
+// keeps a window within the tool's points per series.
+func historyStep(window time.Duration) time.Duration {
 	intervals := time.Duration(mcpserver.MaxHistoryPoints - 1)
 	step := (window + intervals - 1) / intervals
 	step = (step + time.Second - 1) / time.Second * time.Second

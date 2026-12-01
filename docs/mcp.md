@@ -148,7 +148,8 @@ whether it was sampled. A point with no bytes means no sample, not zero.
 Two things differ from the command, because a tool result goes into the agent's
 context: a series has at most 30 points, so the step widens with the window and
 a call reaches back 24 hours where the command reaches 7 days; and the Pod,
-container and Node identifiers in the report are left out. A history the
+container and Node identifiers in the report are left out. A workload has one
+series per Pod, up to 16, so its result can reach about 45 KiB. A history the
 collector refuses as too much to read is an error result with code
 `response-too-large`.
 

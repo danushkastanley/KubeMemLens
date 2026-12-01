@@ -468,19 +468,14 @@ func TestMCPHistoryIsBoundedAndCarriesNoIdentifiers(t *testing.T) {
 // and an hour, which is what the history API accepts, and gives at most
 // thirty points.
 func TestMCPHistoryStepKeepsEveryWindowWithinThirtyPoints(t *testing.T) {
-	for minutes := 0; minutes <= mcpserver.MaxHistoryMinutes; minutes++ {
-		for _, source := range []memoryhistory.Source{memoryhistory.Local, memoryhistory.Prometheus} {
-			window := time.Duration(minutes) * time.Minute
-			step := historyStep(window, source)
-			if window == 0 {
-				window = 15 * time.Minute
-				if source == memoryhistory.Prometheus {
-					window = 24 * time.Hour
-				}
-			}
-			if points := int(window/step) + 1; step < time.Minute || step > time.Hour || step%time.Second != 0 || points > mcpserver.MaxHistoryPoints {
-				t.Fatalf("%d minutes from %s: step %s gives %d points", minutes, source, step, points)
-			}
+	windows := []time.Duration{toolHistoryWindow(memoryhistory.Local), toolHistoryWindow(memoryhistory.Prometheus)}
+	for minutes := 1; minutes <= mcpserver.MaxHistoryMinutes; minutes++ {
+		windows = append(windows, time.Duration(minutes)*time.Minute)
+	}
+	for _, window := range windows {
+		step := historyStep(window)
+		if points := int(window/step) + 1; step < time.Minute || step > time.Hour || step%time.Second != 0 || points > mcpserver.MaxHistoryPoints {
+			t.Fatalf("a window of %s: step %s gives %d points", window, step, points)
 		}
 	}
 }
