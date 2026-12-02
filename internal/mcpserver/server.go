@@ -27,12 +27,13 @@ type Config struct {
 	Version string
 	Triage  func(ctx context.Context, input TriageInput) (document any, failed bool)
 	Explain func(ctx context.Context, input ExplainInput) (document any, failed bool)
+	History func(ctx context.Context, input HistoryInput) (document any, failed bool)
 	Status  func(ctx context.Context, input StatusInput) (document any, failed bool)
 }
 
 // New builds the server with its fixed list of tools.
 func New(config Config) (*mcp.Server, error) {
-	if config.Triage == nil || config.Explain == nil || config.Status == nil {
+	if config.Triage == nil || config.Explain == nil || config.History == nil || config.Status == nil {
 		return nil, fmt.Errorf("mcpserver: every tool needs its function")
 	}
 	// Empty capabilities switch off logging, which the protocol has
@@ -45,6 +46,9 @@ func New(config Config) (*mcp.Server, error) {
 		},
 		func(s *mcp.Server) error {
 			return addTool(s, ExplainTool, "Explain memory use", explainDescription, narrowExplainInput, config.Explain)
+		},
+		func(s *mcp.Server) error {
+			return addTool(s, HistoryTool, "Show memory over time", historyDescription, narrowHistoryInput, config.History)
 		},
 		func(s *mcp.Server) error {
 			return addTool(s, StatusTool, "Check what can be seen", statusDescription, nil, config.Status)

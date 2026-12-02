@@ -3,10 +3,11 @@
 Date: 29 November 2026
 
 Status: accepted by the owner on 29 November 2026. The command, the protocol
-choices, context pinning and three tools (`memlens_triage`, `memlens_explain`
-for Pods and workloads, and `memlens_status` without the `doctor` checks) are
-implemented; see [What is built](#what-is-built). The other three tools, the
-output schemas, resources and prompts are not. The owner's four choices are recorded under
+choices, context pinning and four tools (`memlens_triage`, `memlens_explain`
+for Pods and workloads, `memlens_history` without change markers, and
+`memlens_status` without the `doctor` checks) are implemented; see
+[What is built](#what-is-built). The other two tools, the output schemas,
+resources and prompts are not. The owner's four choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner). The owner accepted the
 threat model's rules the same day.
 
@@ -269,12 +270,26 @@ Recorded on 30 November 2026, with the first tool.
   because a tool result goes into the agent's context (threat model, rule R9).
 
 - **Tool order.** The SDK lists tools by name, so clients see
-  `memlens_explain`, `memlens_status`, `memlens_triage`. The order is fixed, as
+  `memlens_explain`, `memlens_history`, `memlens_status`, `memlens_triage`. The order is fixed, as
   section 2 requires, but it is not the order of the table in section 4.
 - **Envelope for existing documents.** `memlens_explain` and `memlens_status`
   return the documents their commands write as the `data` of an ADR 0034
   envelope (`Explanation`, `CollectorStatus`), ahead of the commands themselves,
   which keep their 1.x output until 2.0.0 (ADR 0034, section 7).
+
+- **History for agents.** Section 4 backs `memlens_history` with `history
+  trends`. A cluster run showed that this API exists only where an operator
+  has enabled the optional `memoryHistory` adapter, so on a default install
+  every call returned not-found. The owner chose on 1 December 2026 that a
+  Pod's history comes from what every collector keeps: a new kind,
+  `PodMemoryHistory` (schema 1), with the points `history pod` prints, thinned
+  to at most 30 without losing an event between points. `history pod -o json`
+  (A2, issue 451) can reuse it. A workload, a container or the `prometheus`
+  source still return a `MemoryTrendReport` from the adapter, with at most 30
+  points per series and a window of at most 24 hours, because the history
+  API's step is at most an hour. Both leave out Pod, container and Node
+  identifiers. Change markers (`MemoryTrendContext`) are not returned yet:
+  they carry object UIDs, and what an agent should see of them is not decided.
 
 ## Decisions for the owner
 

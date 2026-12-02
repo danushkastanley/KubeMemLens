@@ -6,14 +6,15 @@ and interpreting raw counters. It speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) on standard input
 and output.
 
-It was added after `v1.0.6`, so that release does not have it. It has three
-tools so far: `memlens_triage`, `memlens_explain` and `memlens_status`. The
-others in [ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md)
-follow.
+It was added after `v1.0.6`, so that release does not have it. It has four
+tools so far: `memlens_triage`, `memlens_explain`, `memlens_history` and
+`memlens_status`. The others in
+[ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md) follow.
 
 A typical exchange: the agent calls `memlens_triage` for a namespace, calls
-`memlens_explain` for the top finding's Pod or workload, and calls
-`memlens_status` if a result says its coverage is partial or unknown.
+`memlens_explain` for the top finding's Pod or workload, calls
+`memlens_history` to see whether it is growing, and calls `memlens_status` if a
+result says its coverage is partial or unknown.
 
 ## Set it up
 
@@ -127,6 +128,58 @@ recorded in `truncation`; and a restricted result leaves out `details`, the
 text view written for people, whose facts are in the typed `observation` and
 `children`.
 
+### `memlens_history`
+
+"Is it growing, or just high?" One reading cannot tell a leak from a steady
+level; a series can.
+
+For a **Pod**, it returns what every collector keeps, by default about the last
+15 minutes, as a document of kind `PodMemoryHistory`. Each point has the time,
+the total, anonymous memory, page cache, shmem, residual and swap, the memory
+pressure, and the OOM kills and `memory.high` and `memory.max` events since the
+point before. Comparing anonymous memory with page cache across the points shows
+which one is growing. These are the points
+`kubectl memlens history pod` prints.
+
+For a **workload**, a **container**, or the **`prometheus` source**, it returns
+a document of kind `MemoryTrendReport` whose `data` is what
+[`kubectl memlens history trends -o json`](memory-history.md) writes: one
+series of bytes per Pod or container. This needs the optional `memoryHistory`
+adapter, which an operator enables per namespace; without it the result is an
+error that says so.
+
+| Input | Meaning |
+| --- | --- |
+| `kind` | `pod`, which works on every install; `workload` or `container`, which need the adapter |
+| `name` | The Pod's name; `pod/container` for a container; `kind/name` for a workload |
+| `namespace` | Namespace of the target. Left out, the namespace of the context is used |
+| `windowMinutes` | How far back, 1 to 1440. Left out: all the collector holds for a Pod, or 24 hours from `prometheus` |
+| `source` | `local` (the default) or `prometheus`, where the adapter is enabled. A container needs `prometheus` |
+| `metric` | For the adapter only: `cgroup-charge`, `working-set` or `rss`. `local` has `cgroup-charge` only |
+
+A result is bounded, because it goes into the agent's context:
+
+- A series has at most 30 points. A Pod's samples are thinned evenly, keeping
+  the first and the last; a point's event counts are summed, and its pressure
+  is the highest seen, over the samples dropped before it, so nothing that
+  happened between two points is lost. `samples` says how many there were.
+- A Pod name that was reused has one entry per instance, newest first, at most
+  three, with a cut recorded in `truncation`.
+- A trend widens its step with the window and reaches back 24 hours, where the
+  command reaches 7 days. A workload has one series per Pod, up to 16, so its
+  result can reach about 45 KiB.
+- Pod, container and Node identifiers are left out.
+
+A Pod's history never claims complete coverage: how reliable the collector's
+history is, for example just after a restart, is not read yet. It says
+`partial` with `history-shorter-than-window` when the samples do not reach back
+as far as the window asked for, so a short flat series is not read as flat for
+the whole period. A pressure of 0 can also mean the Node does not report
+pressure; a history point cannot tell the two apart.
+
+A Pod with no samples yet is an error result with code `evidence-unavailable`;
+a trend the collector refuses as too much to read is `response-too-large`.
+
 ### `memlens_status`
 
 "What can KubeMemLens see here, and can I rely on it?" It returns a document of
@@ -157,9 +210,10 @@ the last line of defence.
 
 ## Not there yet
 
-- The other three tools: `memlens_history`, `memlens_recommend` and
-  `memlens_compare`. `memlens_explain` does not explain a Node yet, and
-  `memlens_status` does not include the `doctor` checks.
+- The other two tools: `memlens_recommend` and `memlens_compare`.
+  `memlens_explain` does not explain a Node yet, `memlens_history` does not
+  return change markers, and `memlens_status` does not include the `doctor`
+  checks.
 - An output schema on each tool, which waits for the published JSON Schemas.
 - Resources (schemas, glossary, runbooks) and prompts.
 - A served HTTP endpoint for agents that run in a cluster. Such an agent can

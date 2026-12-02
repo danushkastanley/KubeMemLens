@@ -120,6 +120,14 @@ func Classify(err error) ErrorData {
 	return data
 }
 
+// ErrorFor is the Error data of a code, for a caller that knows which class a
+// failure belongs to without an error value that says so.
+func ErrorFor(code string) ErrorData {
+	class := classes[code]
+	return ErrorData{SchemaVersion: 1, Code: class.code, Message: class.message, Retryable: class.retryable,
+		Remedy: class.remedy, NextCommands: append([]string{}, class.nextCommands...)}
+}
+
 // ExitCode is the exit status for a classified error.
 func ExitCode(data ErrorData) int {
 	return classes[data.Code].exit

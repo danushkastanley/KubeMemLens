@@ -42,6 +42,7 @@ func answering(document any, failed bool, calls *int) Config {
 	return Config{Version: "test",
 		Triage:  func(context.Context, TriageInput) (any, bool) { count(); return document, failed },
 		Explain: func(context.Context, ExplainInput) (any, bool) { count(); return document, failed },
+		History: func(context.Context, HistoryInput) (any, bool) { count(); return document, failed },
 		Status:  func(context.Context, StatusInput) (any, bool) { count(); return document, failed },
 	}
 }
@@ -74,6 +75,7 @@ func TestToolListIsFixedReadOnlyAndTheSameForBothProtocolEras(t *testing.T) {
 		for _, call := range []*mcp.CallToolParams{
 			{Name: TriageTool, Arguments: map[string]any{}},
 			{Name: ExplainTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4"}},
+			{Name: HistoryTool, Arguments: map[string]any{"kind": "container", "name": "api-7f9c4/api", "windowMinutes": 60}},
 			{Name: StatusTool, Arguments: map[string]any{}},
 		} {
 			if result, err := session.CallTool(context.Background(), call); err != nil || result.IsError {
@@ -130,7 +132,7 @@ func TestToolListIsFixedReadOnlyAndTheSameForBothProtocolEras(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{ExplainTool, StatusTool, TriageTool}; !reflect.DeepEqual(names, want) {
+	if want := []string{ExplainTool, HistoryTool, StatusTool, TriageTool}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("tools = %v, want %v in this order", names, want)
 	}
 }
@@ -149,6 +151,7 @@ func TestResultCarriesTheDocumentAsStructuredContentAndAsText(t *testing.T) {
 		for _, call := range []*mcp.CallToolParams{
 			{Name: TriageTool, Arguments: map[string]any{"namespace": "payments"}},
 			{Name: ExplainTool, Arguments: map[string]any{"namespace": "payments", "kind": "workload", "name": "deployment/api"}},
+			{Name: HistoryTool, Arguments: map[string]any{"namespace": "payments", "kind": "workload", "name": "deployment/api", "source": "prometheus"}},
 			{Name: StatusTool, Arguments: map[string]any{"allNamespaces": true}},
 		} {
 			checkResult(t, session, call, document, failed)
@@ -195,6 +198,9 @@ func TestInputOutsideTheSchemaIsRefusedBeforeAnyRead(t *testing.T) {
 		"explain with no target":       {Name: ExplainTool, Arguments: map[string]any{"namespace": "payments"}},
 		"explain of a kind not served": {Name: ExplainTool, Arguments: map[string]any{"kind": "node", "name": "node-a"}},
 		"status with a path":           {Name: StatusTool, Arguments: map[string]any{"file": "/tmp/capture.json"}},
+		"history over more than a day": {Name: HistoryTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4", "windowMinutes": MaxHistoryMinutes + 1}},
+		"history from another source":  {Name: HistoryTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4", "source": "https://prometheus.example"}},
+		"history of a Node":            {Name: HistoryTool, Arguments: map[string]any{"kind": "node", "name": "node-a"}},
 	} {
 		result, err := session.CallTool(context.Background(), call)
 		if err != nil {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,9 +19,11 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/mcpserver"
+	"github.com/danushkastanley/kube-memlens/internal/memoryhistory"
 	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/observation"
 	"github.com/danushkastanley/kube-memlens/internal/output"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // twoContextKubeconfig has contexts dev (namespace payments) and prod, both
@@ -78,6 +81,15 @@ func podListServer(t *testing.T, reads *int) *httptest.Server {
 			body = api.PodMemory{Snapshot: pod}
 		case strings.HasSuffix(path, "/namespaces/payments/workloads"):
 			body = api.WorkloadMemoryList{Items: []api.WorkloadMemory{{Snapshot: workload}}}
+		case strings.HasSuffix(path, "/namespaces/payments/pods/"+pod.PodName+"/history"):
+			body = api.PodMemoryHistory{Series: recreatedPodHistory(pod.PodName)}
+		case strings.HasSuffix(path, "/namespaces/payments/pods/just-started/history"):
+			body = api.PodMemoryHistory{}
+		case strings.HasSuffix(path, "/namespaces/payments/pods/too-much/trends"):
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return
+		case strings.HasSuffix(path, "/namespaces/payments/pods/"+pod.PodName+"/trends"):
+			body = trendResource(t, request, pod.PodName)
 		default:
 			http.NotFound(w, request)
 			return
@@ -387,5 +399,226 @@ func TestMCPRestrictedExplanationLeavesOutTheTextView(t *testing.T) {
 	}
 	if doc.Source != output.SourceRestricted || len(doc.Warnings) != 1 || doc.Warnings[0].Code != "text-view-not-included" {
 		t.Fatalf("source %q, warnings %+v; want restricted and a note that the text view is left out", doc.Source, doc.Warnings)
+	}
+}
+
+// trendResource answers a prometheus trend read the way the aggregated API
+// does: a report on the grid the query asked for, carrying the identifiers
+// the collector resolved the target to.
+func trendResource(t *testing.T, request *http.Request, podName string) any {
+	t.Helper()
+	values := request.URL.Query()
+	start, startErr := time.Parse(time.RFC3339, values.Get("start"))
+	end, endErr := time.Parse(time.RFC3339, values.Get("end"))
+	step, stepErr := time.ParseDuration(values.Get("step") + "s")
+	if startErr != nil || endErr != nil || stepErr != nil {
+		t.Errorf("history query %q is not one the client would send", request.URL.RawQuery)
+	}
+	created := start.Add(-time.Hour)
+	selection := memoryhistory.Selection{Request: memoryhistory.Request{Scope: memoryhistory.Pod, Namespace: "payments", Name: podName},
+		UID: "marker-pod-uid", ResolvedAt: end, Targets: []memoryhistory.Target{{Namespace: "payments", Pod: podName, PodUID: "marker-pod-uid",
+			Container: "api", ContainerID: "containerd://marker-container-id", Node: "node-a", NodeUID: "marker-node-uid", PodCreatedAt: created, StartedAt: created}}}
+	query := memoryhistory.Query{Source: memoryhistory.Source(values.Get("source")), Metric: memoryhistory.Metric(values.Get("metric")), Start: start, End: end, Step: step}
+	report, err := memoryhistory.NewReport(selection, query, end)
+	if err != nil {
+		t.Errorf("fixture report: %v", err)
+	}
+	for index := range report.Series {
+		report.Series[index].Origin, report.Series[index].SampleClock = "cadvisor", "prometheus-sample"
+	}
+	return struct {
+		metav1.TypeMeta   `json:",inline"`
+		metav1.ObjectMeta `json:"metadata"`
+		History           memoryhistory.Report `json:"history"`
+	}{metav1.TypeMeta{APIVersion: "memory.kubememlens.io/v1alpha1", Kind: "MemoryHistory"}, metav1.ObjectMeta{Name: podName, Namespace: "payments", UID: "marker-pod-uid"}, report}
+}
+
+// A trend from the optional adapter goes into the agent's context like any
+// result: each series has at most thirty points however long the window, and
+// it carries names, not the UIDs and container IDs the report holds for other
+// uses (threat model, rule R9).
+func TestMCPTrendIsBoundedAndCarriesNoIdentifiers(t *testing.T) {
+	session, kubeconfig := testMCPSession(t)
+	for _, minutes := range []int{0, 15, 600, mcpserver.MaxHistoryMinutes} {
+		document, failed := session.history(context.Background(), mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", Source: "prometheus", WindowMinutes: minutes})
+		if failed {
+			t.Fatalf("window %d: %+v", minutes, document)
+		}
+		doc := document.(output.Document)
+		report := doc.Data.(memoryhistory.Report)
+		if doc.Kind != kindMemoryTrendReport || len(report.Series) != 1 || len(report.Series[0].Points) == 0 || len(report.Series[0].Points) > mcpserver.MaxHistoryPoints {
+			t.Fatalf("window %d: kind %q with %d series of %d points, want one series of 1 to %d points", minutes, doc.Kind, len(report.Series),
+				len(report.Series[0].Points), mcpserver.MaxHistoryPoints)
+		}
+		encoded, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, identifier := range []string{"marker-pod-uid", "marker-container-id", "marker-node-uid"} {
+			if strings.Contains(string(encoded), identifier) {
+				t.Fatalf("window %d: the result carries %s", minutes, identifier)
+			}
+		}
+	}
+	// The command keeps the identifiers; the fixture does send them.
+	command := commandJSON(t, kubeconfig, "history", "trends", "pod", "api-7f9c4", "-n", "payments", "--source", "prometheus")
+	if encoded, _ := json.Marshal(command); !strings.Contains(string(encoded), "marker-pod-uid") {
+		t.Fatalf("the fixture sends no identifiers, so the check above proves nothing: %s", encoded)
+	}
+}
+
+// Whatever window is asked for, the step is whole seconds between a minute
+// and an hour, which is what the history API accepts, and gives at most
+// thirty points.
+func TestMCPHistoryStepKeepsEveryWindowWithinThirtyPoints(t *testing.T) {
+	windows := []time.Duration{toolHistoryWindow(memoryhistory.Local), toolHistoryWindow(memoryhistory.Prometheus)}
+	for minutes := 1; minutes <= mcpserver.MaxHistoryMinutes; minutes++ {
+		windows = append(windows, time.Duration(minutes)*time.Minute)
+	}
+	for _, window := range windows {
+		step := historyStep(window)
+		if points := int(window/step) + 1; step < time.Minute || step > time.Hour || step%time.Second != 0 || points > mcpserver.MaxHistoryPoints {
+			t.Fatalf("a window of %s: step %s gives %d points", window, step, points)
+		}
+	}
+}
+
+// A history the collector refuses as too much to read is reported as that,
+// with a remedy the agent can act on, and a name of the wrong form is refused
+// before any read.
+func TestMCPHistorySaysHowToAskForLess(t *testing.T) {
+	session, _ := testMCPSession(t)
+	for name, request := range map[string]struct {
+		input  mcpserver.HistoryInput
+		code   string
+		remedy string
+	}{
+		"more than one query may read":      {mcpserver.HistoryInput{Kind: "pod", Name: "too-much", Namespace: "payments", Source: "prometheus"}, output.CodeResponseTooLarge, "shorter window"},
+		"a container without its Pod":       {mcpserver.HistoryInput{Kind: "container", Name: "api", Namespace: "payments", Source: "prometheus"}, output.CodeInvalidArgument, "pod/container"},
+		"a container from the local source": {mcpserver.HistoryInput{Kind: "container", Name: "api-7f9c4/api", Namespace: "payments"}, output.CodeInvalidArgument, "prometheus"},
+		"a trend the adapter does not have": {mcpserver.HistoryInput{Kind: "workload", Name: "deployment/api", Namespace: "payments"}, output.CodeNotFound, "kind pod and the local source"},
+		"a Pod that does not exist":         {mcpserver.HistoryInput{Kind: "pod", Name: "gone-1234", Namespace: "payments"}, output.CodeNotFound, ""},
+		"a Pod with no samples yet":         {mcpserver.HistoryInput{Kind: "pod", Name: "just-started", Namespace: "payments"}, output.CodeEvidenceUnavailable, "wait for a few samples"},
+		"a name that is not a Pod name":     {mcpserver.HistoryInput{Kind: "pod", Name: "pod/Api", Namespace: "payments"}, output.CodeInvalidArgument, "Pod's name"},
+		"working set from the local source": {mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", Namespace: "payments", Metric: "working-set"}, output.CodeInvalidArgument, "prometheus source"},
+	} {
+		document, failed := session.history(context.Background(), request.input)
+		refusal, ok := document.(output.Document)
+		if !failed || !ok || refusal.Kind != output.KindError {
+			t.Errorf("%s: %+v (failed=%t), want an Error", name, document, failed)
+			continue
+		}
+		if data := refusal.Data.(output.ErrorData); data.Code != request.code || !strings.Contains(data.Remedy, request.remedy) {
+			t.Errorf("%s: code %s, remedy %q; want %s and a remedy that mentions %q", name, data.Code, data.Remedy, request.code, request.remedy)
+		}
+	}
+}
+
+// recreatedPodHistory is what the collector holds for a Pod name that has had
+// four instances: the current one with 181 samples a few seconds apart, an
+// OOM kill and a pressure spike on samples that thinning drops, and three
+// earlier instances.
+func recreatedPodHistory(podName string) []api.PodHistory {
+	now := time.Now().UTC().Truncate(time.Second)
+	current := api.PodHistory{Namespace: "payments", PodName: podName, PodUID: "marker-pod-uid", NodeName: "node-a"}
+	for index := range 181 {
+		point := api.MemoryHistoryPoint{CapturedAt: now.Add(time.Duration(index-180) * 5 * time.Second), TotalBytes: uint64(60+index) << 20,
+			AnonBytes: uint64(50+index) << 20, FileCacheBytes: 8 << 20}
+		if index == 77 {
+			point.OOMKillEventsDelta, point.MaxEventsDelta, point.PSISomeAvg10 = 1, 3, 42.5
+		}
+		current.Points = append(current.Points, point)
+	}
+	series := []api.PodHistory{current}
+	for age := 1; age <= 3; age++ {
+		series = append(series, api.PodHistory{Namespace: "payments", PodName: podName, PodUID: "marker-older-uid", NodeName: "node-b",
+			Points: []api.MemoryHistoryPoint{{CapturedAt: now.Add(-time.Duration(age) * time.Hour), TotalBytes: 10 << 20}}})
+	}
+	return series
+}
+
+// The history every collector keeps is what tells growth from a steady level.
+// An agent gets it thinned to thirty points, with the first and last sample
+// kept, no OOM kill, limit event or pressure spike lost between points, the
+// newest instances only, and no Pod UID.
+func TestMCPPodHistoryKeepsEveryEventWhenItThinsThePoints(t *testing.T) {
+	session, _ := testMCPSession(t)
+	document, failed := session.history(context.Background(), mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4"})
+	if failed {
+		t.Fatalf("%+v", document)
+	}
+	doc := document.(output.Document)
+	history := doc.Data.(podMemoryHistory)
+	if doc.Kind != kindPodMemoryHistory || len(history.Instances) != maxHistoryInstances || len(doc.Truncation) != 1 || *doc.Truncation[0].Available != 4 {
+		t.Fatalf("kind %q, %d instances, truncation %+v; want the %d newest of 4 and the cut recorded", doc.Kind, len(history.Instances), doc.Truncation, maxHistoryInstances)
+	}
+	current := history.Instances[0]
+	if current.Node != "node-a" || current.Samples != 181 || len(current.Points) != mcpserver.MaxHistoryPoints {
+		t.Fatalf("newest instance on %q with %d samples as %d points, want node-a, 181 and %d", current.Node, current.Samples, len(current.Points), mcpserver.MaxHistoryPoints)
+	}
+	first, last := current.Points[0], current.Points[len(current.Points)-1]
+	if first.TotalBytes != 60<<20 || last.TotalBytes != 240<<20 || last.AnonBytes != 230<<20 {
+		t.Fatalf("first total %d, last total %d anon %d; the first and last samples must survive thinning", first.TotalBytes, last.TotalBytes, last.AnonBytes)
+	}
+	var kills, limits uint64
+	var pressure float64
+	for _, point := range current.Points {
+		kills, limits, pressure = kills+point.OOMKills, limits+point.MemoryMaxEvents, max(pressure, point.PSISomeAvg10)
+	}
+	if kills != 1 || limits != 3 || pressure != 42.5 {
+		t.Fatalf("%d OOM kills, %d limit events, pressure %.1f after thinning; the collector held 1, 3 and 42.5", kills, limits, pressure)
+	}
+	// Fresh, but never "complete": how reliable the collector's history is,
+	// for example after a restart, is not read.
+	if doc.Coverage.Freshness != output.FreshnessFresh || doc.Coverage.Completeness == output.CompletenessComplete {
+		t.Fatalf("coverage %+v, want fresh and no claim of completeness", doc.Coverage)
+	}
+	if encoded, _ := json.Marshal(doc); strings.Contains(string(encoded), "marker-") {
+		t.Fatalf("the result carries a Pod UID: %s", encoded)
+	}
+
+	// A window keeps only the samples inside it: two minutes of the newest
+	// instance, and none of the instances that ended hours ago.
+	document, failed = session.history(context.Background(), mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", WindowMinutes: 2})
+	recent := document.(output.Document).Data.(podMemoryHistory)
+	if failed || len(recent.Instances) != 1 || recent.Instances[0].Samples < 23 || recent.Instances[0].Samples > 25 {
+		t.Fatalf("a two-minute window returned %+v (failed=%t), want one instance of about 24 samples", recent.Instances, failed)
+	}
+
+	// Asked for a day when the newest instance has fifteen minutes and the
+	// oldest three hours: the result says it does not cover the window, so
+	// "flat" is not read as "flat all day".
+	document, _ = session.history(context.Background(), mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", WindowMinutes: 1440})
+	if coverage := document.(output.Document).Coverage; coverage.Completeness != output.CompletenessPartial || !slices.Contains(coverage.Reasons, "history-shorter-than-window") {
+		t.Fatalf("coverage %+v for a day asked of three hours of history, want partial and the reason", coverage)
+	}
+}
+
+// However many samples the collector holds, thinning returns at most thirty
+// points, keeps the first and the last, and loses no event.
+func TestThinnedPointsKeepEndsAndEventsForEverySeriesLength(t *testing.T) {
+	start := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+	for length := 0; length <= 400; length++ {
+		samples := make([]api.MemoryHistoryPoint, length)
+		for index := range samples {
+			samples[index] = api.MemoryHistoryPoint{CapturedAt: start.Add(time.Duration(index) * time.Second), TotalBytes: uint64(index), OOMKillEventsDelta: 1, HighEventsDelta: 2}
+		}
+		points := thinned(samples, mcpserver.MaxHistoryPoints)
+		if len(points) != min(length, mcpserver.MaxHistoryPoints) {
+			t.Fatalf("%d samples became %d points", length, len(points))
+		}
+		if length == 0 {
+			continue
+		}
+		var kills, crossings uint64
+		for index, point := range points {
+			kills, crossings = kills+point.OOMKills, crossings+point.MemoryHighEvents
+			if index > 0 && !point.At.After(points[index-1].At) {
+				t.Fatalf("%d samples: points are not in time order", length)
+			}
+		}
+		if !points[0].At.Equal(start) || points[len(points)-1].TotalBytes != uint64(length-1) || kills != uint64(length) || crossings != uint64(2*length) {
+			t.Fatalf("%d samples: first at %s, last total %d, %d kills, %d crossings", length, points[0].At, points[len(points)-1].TotalBytes, kills, crossings)
+		}
 	}
 }
