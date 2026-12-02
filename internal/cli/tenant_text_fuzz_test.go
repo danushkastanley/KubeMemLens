@@ -99,7 +99,11 @@ var agentDocuments = []agentDocument{
 			LargestPodName: pod.PodName, Memory: pod.Memory, Pods: []api.PodSnapshot{pod}})
 	}},
 	{"recommend pod", func(pod api.PodSnapshot) any {
-		return recommendationOutput(explanationTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.PodName}, explain.AnalyzePodAt(pod, fuzzClock), fuzzClock)
+		return podRecommendation(explanationTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.PodName}, pod, fuzzClock)
+	}},
+	{"recommend workload", func(pod api.PodSnapshot) any {
+		return workloadRecommendation(api.WorkloadSnapshot{Namespace: pod.Namespace, Kind: pod.Context.WorkloadKind, Name: pod.Context.WorkloadName,
+			LargestPodName: pod.PodName, Memory: pod.Memory, Pods: []api.PodSnapshot{pod}})
 	}},
 	{"triage", func(pod api.PodSnapshot) any {
 		return triageDocumentParts(triage.Build([]api.PodSnapshot{pod}, fuzzTriageOptions(pod, triage.CommandsDeep), fuzzClock))
