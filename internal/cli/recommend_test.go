@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 )
 
 func TestRecommendationDocumentDisablesAutomaticMutation(t *testing.T) {
-	document := recommendationOutput(explanationTarget{Kind: "Pod", Namespace: "default", Name: "api"}, explain.Result{Diagnosis: explain.DiagnosisRSSHeavy, Confidence: explain.ConfidenceMedium})
+	document := recommendationOutput(explanationTarget{Kind: "Pod", Namespace: "default", Name: "api"}, explain.Result{Diagnosis: explain.DiagnosisRSSHeavy, Confidence: explain.ConfidenceMedium}, time.Now().UTC())
 	if document.AutomaticMutation || len(document.Recommendations) < 2 {
 		t.Fatalf("unexpected recommendation document: %#v", document)
 	}
