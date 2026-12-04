@@ -63,9 +63,7 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 			if err != nil {
 				return collectorUnavailableError(opts, description, err)
 			}
-			finding := explain.AnalyzePod(pod)
-			document := recommendationOutput(explanationTarget{Kind: "Pod", Namespace: namespace, Name: args[0]}, finding)
-			document.Recommendations = append(document.Recommendations, recommend.ForPodMemoryQoS([]api.PodSnapshot{pod})...)
+			document := podRecommendation(explanationTarget{Kind: "Pod", Namespace: namespace, Name: args[0]}, pod, time.Now().UTC())
 			if includeProfilers {
 				document.SchemaVersion = 4
 				document.ProfilerHandoffs = profiler.ForPods([]api.PodSnapshot{pod}, document.GeneratedAt)
@@ -118,9 +116,7 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 			}
 			for _, workload := range workloads {
 				if workload.Namespace == namespace && workload.Name == parts[1] && strings.EqualFold(workload.Kind, parts[0]) {
-					finding := explain.AnalyzeWorkload(workload)
-					document := recommendationOutput(explanationTarget{Kind: workload.Kind, Namespace: namespace, Name: workload.Name}, finding)
-					document.Recommendations = append(document.Recommendations, recommend.ForPodMemoryQoS(workload.Pods)...)
+					document := workloadRecommendation(workload)
 					if includeProfilers {
 						document.SchemaVersion = 4
 						document.ProfilerHandoffs = profiler.ForPods(workload.Pods, document.GeneratedAt)
@@ -139,9 +135,26 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 	return cmd
 }
 
-func recommendationOutput(target explanationTarget, finding explain.Result) recommendationDocument {
+// podRecommendation is what `recommend pod` reports for one Pod, before any
+// profiler handoffs. The command and memlens_recommend both build it here.
+func podRecommendation(target explanationTarget, pod api.PodSnapshot, now time.Time) recommendationDocument {
+	document := recommendationOutput(target, explain.AnalyzePodAt(pod, now), now)
+	document.Recommendations = append(document.Recommendations, recommend.ForPodMemoryQoS([]api.PodSnapshot{pod})...)
+	return document
+}
+
+// workloadRecommendation is what `recommend workload` reports, before any
+// profiler handoffs.
+func workloadRecommendation(workload api.WorkloadSnapshot) recommendationDocument {
+	target := explanationTarget{Kind: workload.Kind, Namespace: workload.Namespace, Name: workload.Name}
+	document := recommendationOutput(target, explain.AnalyzeWorkload(workload), time.Now().UTC())
+	document.Recommendations = append(document.Recommendations, recommend.ForPodMemoryQoS(workload.Pods)...)
+	return document
+}
+
+func recommendationOutput(target explanationTarget, finding explain.Result, now time.Time) recommendationDocument {
 	document := recommendationDocument{
-		SchemaVersion: api.CurrentRecommendationSchemaVersion, GeneratedAt: time.Now().UTC(), Target: target,
+		SchemaVersion: api.CurrentRecommendationSchemaVersion, GeneratedAt: now, Target: target,
 		Finding: findingOutput(finding), Recommendations: recommend.ForFinding(finding), AutomaticMutation: false,
 	}
 	// Rule R2: a target whose kind or name fails its shape is left out.

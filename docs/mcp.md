@@ -6,15 +6,17 @@ and interpreting raw counters. It speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) on standard input
 and output.
 
-It was added after `v1.0.6`, so that release does not have it. It has four
-tools so far: `memlens_triage`, `memlens_explain`, `memlens_history` and
-`memlens_status`. The others in
-[ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md) follow.
+It was added after `v1.0.6`, so that release does not have it. It has five
+tools so far: `memlens_triage`, `memlens_explain`, `memlens_history`,
+`memlens_recommend` and `memlens_status`. The last one in
+[ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md),
+`memlens_compare`, follows.
 
 A typical exchange: the agent calls `memlens_triage` for a namespace, calls
 `memlens_explain` for the top finding's Pod or workload, calls
-`memlens_history` to see whether it is growing, and calls `memlens_status` if a
-result says its coverage is partial or unknown.
+`memlens_history` to see whether it is growing, calls `memlens_recommend` for
+what to check next, and calls `memlens_status` if a result says its coverage
+is partial or unknown.
 
 ## Set it up
 
@@ -126,7 +128,8 @@ things differ from the command, because a tool result goes into the agent's
 context: a workload is explained through its 20 largest replicas, with the cut
 recorded in `truncation`; and a restricted result leaves out `details`, the
 text view written for people, whose facts are in the typed `observation` and
-`children`.
+`children`. A restricted result also keeps only its 20 largest `children`, a
+workload's Pods or a Pod's containers, with the cut recorded in `truncation`.
 
 ### `memlens_history`
 
@@ -180,6 +183,33 @@ pressure; a history point cannot tell the two apart.
 A Pod with no samples yet is an error result with code `evidence-unavailable`;
 a trend the collector refuses as too much to read is `response-too-large`.
 
+### `memlens_recommend`
+
+"What should I do about it?" It returns a document of kind `Recommendation`
+whose `data` is what
+[`kubectl memlens recommend pod|workload -o json`](explanation-schema.md)
+writes: the target and its diagnosis, then read-only recommendations, each with
+an `id`, a `priority`, the action, the reason for it and the conditions under
+which it holds. `automaticMutation` is always `false`. Without deep access the
+data is the restricted recommendation, and `source` says so.
+
+It gives no request or limit values. KubeMemLens does not know a workload's
+service levels, traffic or delivery process, so the recommendations name the
+checks to make before anyone changes a limit. Sizing with cost estimates is
+planned in
+[#313](https://github.com/danushkastanley/KubeMemLens/issues/313).
+
+| Input | Meaning |
+| --- | --- |
+| `kind` | `pod` or `workload` |
+| `name` | The Pod's name, or for a workload its kind and name, such as `deployment/api` |
+| `namespace` | Namespace of the target. Left out, the namespace of the context is used |
+
+A target that does not exist is an error result with code `not-found`. The
+command's `--volumes` and `--profilers` are not offered. As with
+`memlens_explain`, a restricted result leaves out `details` and keeps its 20
+largest `children`.
+
 ### `memlens_status`
 
 "What can KubeMemLens see here, and can I rely on it?" It returns a document of
@@ -210,8 +240,8 @@ the last line of defence.
 
 ## Not there yet
 
-- The other two tools: `memlens_recommend` and `memlens_compare`.
-  `memlens_explain` does not explain a Node yet, `memlens_history` does not
+- The last tool, `memlens_compare`.
+  `memlens_recommend` has no volume or profiler evidence, `memlens_explain` does not explain a Node yet, `memlens_history` does not
   return change markers, and `memlens_status` does not include the `doctor`
   checks.
 - An output schema on each tool, which waits for the published JSON Schemas.

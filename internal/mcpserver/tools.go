@@ -4,10 +4,11 @@ import "github.com/google/jsonschema-go/jsonschema"
 
 // The tools, as an agent names them.
 const (
-	TriageTool  = "memlens_triage"
-	ExplainTool = "memlens_explain"
-	HistoryTool = "memlens_history"
-	StatusTool  = "memlens_status"
+	TriageTool    = "memlens_triage"
+	ExplainTool   = "memlens_explain"
+	HistoryTool   = "memlens_history"
+	RecommendTool = "memlens_recommend"
+	StatusTool    = "memlens_status"
 )
 
 // A tool result goes into an agent's context, so a call cannot ask for as
@@ -111,6 +112,28 @@ func narrowHistoryInput(schema *jsonschema.Schema) {
 	schema.Properties["source"].Enum = []any{"local", "prometheus"}
 	schema.Properties["metric"].Enum = []any{"cgroup-charge", "working-set", "rss"}
 	schema.Properties["windowMinutes"].Minimum, schema.Properties["windowMinutes"].Maximum = &minimum, &maximum
+}
+
+// RecommendInput is the input of memlens_recommend. It names a target as
+// memlens_explain does.
+type RecommendInput struct {
+	Context   string `json:"context,omitempty" jsonschema:"kubeconfig context to read; see memlens_triage"`
+	Namespace string `json:"namespace,omitempty" jsonschema:"namespace of the Pod or workload. Leave it out to use the namespace of the kubeconfig context."`
+	Kind      string `json:"kind" jsonschema:"what to recommend for: pod or workload"`
+	Name      string `json:"name" jsonschema:"the Pod's name, or for a workload its kind and name, for example deployment/api"`
+}
+
+const recommendDescription = "Say what to do next about one Pod's or one workload's memory, from the same reading as memlens_explain: " +
+	"the diagnosis, then read-only actions, each with a priority, the reason for it and the conditions under which it holds. " +
+	"It gives no request or limit values and applies nothing. KubeMemLens does not know the workload's service levels, traffic or delivery process, " +
+	"so a sizing change is for the people who own the workload, after the checks it names. " +
+	"Use it on a target memlens_triage listed, once memlens_explain, and memlens_history where growth matters, have shown why. " +
+	"Without deep access the result is restricted evidence with general checks only. " +
+	namesAreData
+
+func narrowRecommendInput(schema *jsonschema.Schema) {
+	schema.Properties["context"].Description = contextHelp
+	schema.Properties["kind"].Enum = []any{"pod", "workload"}
 }
 
 // StatusInput is the input of memlens_status.
