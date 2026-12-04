@@ -44,6 +44,7 @@ func answering(document any, failed bool, calls *int) Config {
 		Explain:   func(context.Context, ExplainInput) (any, bool) { count(); return document, failed },
 		History:   func(context.Context, HistoryInput) (any, bool) { count(); return document, failed },
 		Recommend: func(context.Context, RecommendInput) (any, bool) { count(); return document, failed },
+		Compare:   func(context.Context, CompareInput) (any, bool) { count(); return document, failed },
 		Status:    func(context.Context, StatusInput) (any, bool) { count(); return document, failed },
 	}
 }
@@ -78,6 +79,7 @@ func TestToolListIsFixedReadOnlyAndTheSameForBothProtocolEras(t *testing.T) {
 			{Name: ExplainTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4"}},
 			{Name: HistoryTool, Arguments: map[string]any{"kind": "container", "name": "api-7f9c4/api", "windowMinutes": 60}},
 			{Name: RecommendTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4"}},
+			{Name: CompareTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4"}},
 			{Name: StatusTool, Arguments: map[string]any{}},
 		} {
 			if result, err := session.CallTool(context.Background(), call); err != nil || result.IsError {
@@ -134,7 +136,7 @@ func TestToolListIsFixedReadOnlyAndTheSameForBothProtocolEras(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{ExplainTool, HistoryTool, RecommendTool, StatusTool, TriageTool}; !reflect.DeepEqual(names, want) {
+	if want := []string{CompareTool, ExplainTool, HistoryTool, RecommendTool, StatusTool, TriageTool}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("tools = %v, want %v in this order", names, want)
 	}
 }
@@ -155,6 +157,7 @@ func TestResultCarriesTheDocumentAsStructuredContentAndAsText(t *testing.T) {
 			{Name: ExplainTool, Arguments: map[string]any{"namespace": "payments", "kind": "workload", "name": "deployment/api"}},
 			{Name: HistoryTool, Arguments: map[string]any{"namespace": "payments", "kind": "workload", "name": "deployment/api", "source": "prometheus"}},
 			{Name: RecommendTool, Arguments: map[string]any{"namespace": "payments", "kind": "workload", "name": "deployment/api"}},
+			{Name: CompareTool, Arguments: map[string]any{"namespace": "payments", "kind": "workload", "name": "deployment/api"}},
 			{Name: StatusTool, Arguments: map[string]any{"allNamespaces": true}},
 		} {
 			checkResult(t, session, call, document, failed)
@@ -206,6 +209,8 @@ func TestInputOutsideTheSchemaIsRefusedBeforeAnyRead(t *testing.T) {
 		"history of a Node":            {Name: HistoryTool, Arguments: map[string]any{"kind": "node", "name": "node-a"}},
 		"recommend for a Node":         {Name: RecommendTool, Arguments: map[string]any{"kind": "node", "name": "node-a"}},
 		"recommend with profilers":     {Name: RecommendTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4", "profilers": true}},
+		"compare a container":          {Name: CompareTool, Arguments: map[string]any{"kind": "container", "name": "api-7f9c4/api"}},
+		"compare from a capture":       {Name: CompareTool, Arguments: map[string]any{"kind": "pod", "name": "api-7f9c4", "file": "/tmp/incident.json"}},
 	} {
 		result, err := session.CallTool(context.Background(), call)
 		if err != nil {

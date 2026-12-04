@@ -8,6 +8,7 @@ const (
 	ExplainTool   = "memlens_explain"
 	HistoryTool   = "memlens_history"
 	RecommendTool = "memlens_recommend"
+	CompareTool   = "memlens_compare"
 	StatusTool    = "memlens_status"
 )
 
@@ -132,6 +133,29 @@ const recommendDescription = "Say what to do next about one Pod's or one workloa
 	namesAreData
 
 func narrowRecommendInput(schema *jsonschema.Schema) {
+	schema.Properties["context"].Description = contextHelp
+	schema.Properties["kind"].Enum = []any{"pod", "workload"}
+}
+
+// CompareInput is the input of memlens_compare. It names a target as
+// memlens_explain does.
+type CompareInput struct {
+	Context   string `json:"context,omitempty" jsonschema:"kubeconfig context to read; see memlens_triage"`
+	Namespace string `json:"namespace,omitempty" jsonschema:"namespace of the Pod or workload. Leave it out to use the namespace of the kubeconfig context."`
+	Kind      string `json:"kind" jsonschema:"what to compare: pod, for one replica against the others, or workload, for every replica"`
+	Name      string `json:"name" jsonschema:"the Pod's name, or for a workload its kind and name, for example deployment/api"`
+}
+
+const compareDescription = "Compare one Pod with the other replicas of its workload, to tell a replica that behaves differently from a workload that is sized wrong. " +
+	"For a Pod it returns, for each metric (charged memory, its composition, swap, growth, limit use, pressure and OOM and limit events), " +
+	"the Pod's value, the other replicas' range and median, and whether the Pod stands out above or below them. " +
+	"For a workload it lists, for each replica, only the metrics where it stands out. " +
+	"Replicas on another revision or container shape, not stable for five minutes, or under strain themselves are left out of the others' baselines, with the reason. " +
+	"Standing out is a difference from the peers, not a fault, and does not change any diagnosis. " +
+	"It needs the replica comparison the operator enables per namespace; where it is off the result says so, and memlens_explain on the workload lists its largest replicas instead. " +
+	namesAreData
+
+func narrowCompareInput(schema *jsonschema.Schema) {
 	schema.Properties["context"].Description = contextHelp
 	schema.Properties["kind"].Enum = []any{"pod", "workload"}
 }

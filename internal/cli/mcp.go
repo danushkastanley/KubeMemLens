@@ -47,7 +47,7 @@ func newMCPCommand(flags *collectorFlags) *cobra.Command {
 			fmt.Fprintf(cmd.ErrOrStderr(), "KubeMemLens MCP server on stdio, read-only, %s. Waiting for a client; close its input to stop.\n", session.identity())
 			version := buildinfo.Current(runtime.Version(), runtime.GOOS, runtime.GOARCH).Version
 			return mcpserver.ServeStdio(cmd.Context(), mcpserver.Config{Version: version, Triage: session.triage, Explain: session.explain,
-				History: session.history, Recommend: session.recommend, Status: session.status})
+				History: session.history, Recommend: session.recommend, Compare: session.compare, Status: session.status})
 		},
 	}
 	cmd.Flags().StringArrayVar(&allowContexts, "allow-context", nil, "another kubeconfig context a tool call may name; repeat for more")
