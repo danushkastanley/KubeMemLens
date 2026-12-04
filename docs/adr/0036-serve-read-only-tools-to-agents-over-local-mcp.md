@@ -147,7 +147,7 @@ ADR 0034 kinds it can return.
 | `memlens_explain` | Why is this Pod, workload or Node using this memory? | target kind (`pod`, `workload`, `node`), name, namespace | `Explanation`, `NodeExplanation` | `explain` |
 | `memlens_history` | How did it change, and what happened around then? | target kind, name, namespace, window, markers | `MemoryTrendReport`, `MemoryTrendContext` | `history trends` |
 | `memlens_recommend` | What should be checked before the request or limit changes? Values wait for D1 ([#313](https://github.com/danushkastanley/KubeMemLens/issues/313)) | target kind (`pod`, `workload`), name, namespace | `Recommendation` | `recommend` |
-| `memlens_compare` | How does this Pod differ from its replicas? | target kind, name, namespace | `ReplicaBaselineReport` | `replicas` |
+| `memlens_compare` | How does this Pod differ from its replicas? | target kind (`pod`, `workload`), name, namespace | `ReplicaComparison`, a bounded view of `ReplicaBaselineReport` named by Pod, not UID | `replicas` |
 | `memlens_status` | What can I see, how fresh is it, what is missing? | namespace or allNamespaces | `CollectorStatus`, with the `doctor` checks when the caller may read cluster scope | `status`, `doctor` |
 
 - Every result has `structuredContent` (the ADR 0034 document) and one text

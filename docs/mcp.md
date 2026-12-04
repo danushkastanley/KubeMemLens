@@ -6,15 +6,15 @@ and interpreting raw counters. It speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) on standard input
 and output.
 
-It was added after `v1.0.6`, so that release does not have it. It has five
-tools so far: `memlens_triage`, `memlens_explain`, `memlens_history`,
-`memlens_recommend` and `memlens_status`. The last one in
-[ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md),
-`memlens_compare`, follows.
+It was added after `v1.0.6`, so that release does not have it. It has the six
+tools of [ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md):
+`memlens_triage`, `memlens_explain`, `memlens_history`, `memlens_recommend`,
+`memlens_compare` and `memlens_status`.
 
 A typical exchange: the agent calls `memlens_triage` for a namespace, calls
 `memlens_explain` for the top finding's Pod or workload, calls
-`memlens_history` to see whether it is growing, calls `memlens_recommend` for
+`memlens_history` to see whether it is growing, calls `memlens_compare` to see
+whether one replica differs from the others, calls `memlens_recommend` for
 what to check next, and calls `memlens_status` if a result says its coverage
 is partial or unknown.
 
@@ -210,6 +210,55 @@ command's `--volumes` and `--profilers` are not offered. As with
 `memlens_explain`, a restricted result leaves out `details` and keeps its 20
 largest `children`.
 
+### `memlens_compare`
+
+"Is this replica different from the others?" It returns a document of kind
+`ReplicaComparison` built from the report
+[`kubectl memlens replicas pod|workload -o json`](replica-baselines.md) writes.
+For each metric (charged memory, its composition, swap, growth, limit use,
+pressure, and OOM and limit events) it gives the replica's value, the other
+replicas' range and median, and whether the replica stands out above or below
+them. Standing out is a difference from the peers, not a fault, and changes no
+diagnosis. Replicas on another revision or container shape, not stable for
+five minutes, or under strain themselves (OOM or limit events, memory
+pressure, or 90% or more of their limit) are left out of the others'
+baselines, with the reason.
+
+| Input | Meaning |
+| --- | --- |
+| `kind` | `pod`, for one replica against the others, or `workload`, for every replica |
+| `name` | The Pod's name, or for a workload its kind and name, such as `deployment/api` |
+| `namespace` | Namespace of the target. Left out, the namespace of the context is used |
+
+It needs replica comparisons, which are off by default and are enabled per
+namespace with `replicaBaselines` in the chart; see
+[Replica baselines](replica-baselines.md). Where they are off, the collector
+answers as for a Pod it cannot find, so the result is an error with code
+`not-found` that says both and points to `memlens_explain` on the workload,
+which lists its 20 largest replicas without them.
+
+Coverage is partial when a replica in the result was not compared at all
+(`replicas-excluded`) or had too few comparable replicas for any metric
+(`too-few-comparable-replicas`): in both cases nothing standing out does not
+mean the replica is like the others.
+
+Three things differ from the command, because a tool result goes into the
+agent's context:
+
+- Replicas are named by Pod name. The report's UIDs are left out, and its
+  `referenceUIDs` and `peerUID` become `referencePods` and `pod`. Its
+  `revision`, the UID of the workload's revision object, and `shape`, a hash,
+  become `revisionGroup` and `shapeGroup`: numbers that replicas on the same
+  revision or container shape share. `referencePods` is left out where a
+  metric has no references.
+- For a Pod the result carries that replica's comparison only, with the cut
+  recorded in `truncation`.
+- For a workload each replica lists only the metrics where it stands out,
+  without their references, with `comparedMetrics` saying how many had a
+  baseline. The replicas that
+  stand out most come first, and if the result would pass 32 KiB the rest
+  are cut, with the cut recorded in `truncation`.
+
 ### `memlens_status`
 
 "What can KubeMemLens see here, and can I rely on it?" It returns a document of
@@ -240,7 +289,7 @@ the last line of defence.
 
 ## Not there yet
 
-- The last tool, `memlens_compare`.
+- `memlens_compare` needs replica comparisons enabled for the namespace.
   `memlens_recommend` has no volume or profiler evidence, `memlens_explain` does not explain a Node yet, `memlens_history` does not
   return change markers, and `memlens_status` does not include the `doctor`
   checks.
