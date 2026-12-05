@@ -2,7 +2,8 @@
 
 Date: 4 December 2026
 
-Status: proposed. Nothing is built yet. The owner's choices are listed under
+Status: accepted by the owner on 5 December 2026; effective after merge.
+Nothing here is implemented. The owner's five choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner).
 
 This changes the snapshot contract of [ADR 0005](0005-negotiate-resource-snapshot-schemas.md)
@@ -138,11 +139,20 @@ ADR 0032 is unaffected.
 ### 4. Older readers see what they see today
 
 Below schema 9, `notRunning` is removed from every agent post and read
-response, and a Pod with no measured container is removed from every list,
-before anything is counted. An older collector, CLI or incident reader sees
-exactly what it sees today. Schema 8 only blanked fields; this removes whole
-Pods, so a paginated list can come back with a short page. The continue token
-is not changed, so an older reader still reaches every page.
+response, and a Pod with no measured container is left out of every list.
+An older collector, CLI or incident reader sees exactly what it sees today.
+
+Schema 8 only blanked fields; this removes whole Pods, so where it happens
+matters. Released clients refuse a page that is empty but carries a
+continuation token (`internal/client/current.go:101-103`,
+`internal/client/kubernetes_api.go:337-339`), so removing Pods from a page
+after it is cut would break an older CLI whenever a page held only failing
+Pods. The collector already chooses a page's Pods from the containers it
+visits and then cuts the page by key (`internal/collector/scoped_page.go:54-73`).
+Below schema 9 it chooses only from `containers`, as today; at schema 9 it
+also chooses from `notRunning`. A measurement-free Pod is never chosen for
+an older reader, so its pages are as full as today's and the continue token
+is unchanged.
 
 ### 5. Validation and bounds
 
@@ -229,7 +239,9 @@ drops it without a caveat, because its readers accept a fixed caveat list.
   post to an older collector is refused as invalid JSON, and the agent
   renegotiates, as ADR 0005 describes.
 - **Checks.** Strict decoders of the schema 8 types read every projected post
-  and response, and the bytes match today's. A fuzz target covers the new
+  and response, and the bytes match today's. A schema 8 read of a store
+  where many Pods have no measured container, at page size 1, reaches every
+  measured Pod with no empty page. A fuzz target covers the new
   validation. Scanner tests cover each case in section 2. On kind: a
   crash-looping Deployment, a failed OOM-killed Job, an init container that
   OOMs, a completed init container that must not appear, a multi-container Pod
@@ -237,13 +249,16 @@ drops it without a caveat, because its readers accept a fixed caveat list.
 
 ## Decisions for the owner
 
+All five were decided on 5 December 2026, as recommended.
+
 1. **A separate `notRunning` list** (section 1), rather than marking the
    container in `containers`.
 2. **The reporting rule** (section 2): not running, and waiting or terminated
    with a non-zero exit code; completed containers and containers that never
    started are left out.
 3. **Older readers see today's view** (section 4): Pods with no measured
-   container are removed below schema 9.
-4. **Incident files keep none of it,** with a caveat (section 7).
+   container are never chosen for a list below schema 9.
+4. **Incident files keep none of it,** with a caveat (section 7). A later
+   incident schema can add it together with ADR 0032's Pod cgroup.
 5. **Two code changes,** with the CLI moving to schema 9 only in the second
    (section 8).
