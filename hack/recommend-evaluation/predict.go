@@ -52,6 +52,7 @@ func fixturePod(in Memory) api.PodSnapshot {
 	}
 	pod := api.PodSnapshot{Namespace: "fixture", PodName: "fixture", PodUID: "fixture-pod", NodeName: "fixture-node",
 		CapturedAt: fixtureTime, Memory: m, Containers: []api.ContainerSnapshot{c}, Freshness: c.Freshness}
+	pod = withNotRunning(pod, in)
 	if in.TerminationAgeSeconds != nil {
 		pod.Context.LastTerminationKnown = true
 		pod.Context.LastTerminationReason = "OOMKilled"
@@ -76,4 +77,22 @@ func predict(c Case) (Prediction, error) {
 	default:
 		return predictReplica(c)
 	}
+}
+
+// withNotRunning adds a sidecar that Kubernetes reports as not running, and
+// drops the measured container when nothing is measured (ADR 0037).
+func withNotRunning(pod api.PodSnapshot, in Memory) api.PodSnapshot {
+	if in.NotRunning == "" {
+		return pod
+	}
+	state := api.ContainerState{Kind: api.ContainerStateWaiting, Reason: "CrashLoopBackOff"}
+	if in.NotRunning == "terminated-error" {
+		state = api.ContainerState{Kind: api.ContainerStateTerminated, Reason: "Error", ExitCode: 1, FinishedAt: fixtureTime.Add(-time.Minute)}
+	}
+	pod.NotRunning = []api.NotRunningContainer{{Namespace: pod.Namespace, PodName: pod.PodName, PodUID: pod.PodUID, ContainerName: "fixture-sidecar",
+		ContainerID: "fixture-sidecar-runtime", NodeName: pod.NodeName, State: state}}
+	if in.NothingMeasured {
+		pod.Containers, pod.Memory, pod.Freshness = nil, model.MemoryBreakdown{}, ""
+	}
+	return pod
 }

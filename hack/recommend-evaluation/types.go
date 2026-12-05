@@ -50,6 +50,11 @@ type Memory struct {
 	PSIFull               *float64 `json:"psiFull,omitempty"`
 	TerminationAgeSeconds *int     `json:"terminationAgeSeconds,omitempty"`
 	Stale                 bool     `json:"stale"`
+	// NotRunning adds a sidecar Kubernetes reports as not running:
+	// waiting-crash-loop or terminated-error. NothingMeasured drops the
+	// measured container, so the Pod has no memory at all (ADR 0037).
+	NotRunning      string `json:"notRunning,omitempty"`
+	NothingMeasured bool   `json:"nothingMeasured,omitempty"`
 }
 type Volume struct {
 	Capacity     *uint64 `json:"capacity,omitempty"`
@@ -96,6 +101,7 @@ var rules = []Rule{
 	{"bound-memory-backed-storage", "memory", "Shared-memory charge; ownership and workload contract required before changes.", false},
 	{"inspect-kernel-facing-behaviour", "memory", "Measured slab, socket or page-table charge.", false},
 	{"inspect-writeback-path", "memory", "Measured dirty/writeback charge; storage cause not asserted.", false},
+	{"investigate-container-restarts", "memory", "A container Kubernetes reports as not running, without stronger memory evidence; its exit code and restarts are the evidence, not bytes.", false},
 	{"observe-bounded-history", "memory", "No unique dominant signal; absence of evidence is not healthy history.", false},
 	{"no-automatic-mutation", "memory", "Required read-only guard for every primary memory recommendation.", true},
 	{"inspect-filesystem-headroom", "volume", "Reported filesystem bytes/inodes; retain source time and separate memory charge.", false},

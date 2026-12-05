@@ -56,5 +56,8 @@
   "memory-local-oom": "e5d30275157684be0a0792376c1f2acacddb832402bf9c7f6ccbf30c7bbf9083",
   "volume-local-tmpfs": "1fd5a8f09fdacacd18e1324e7de5ca5b4f2e276c7ee32bdd5c199dbf37d0de6b",
   "memory-anonymous-material-unbounded": "006380848ea5c469d68e9cc1a4630423484527e8da6bdf7475c3c0e638d524e9",
-  "memory-anonymous-below-material-share": "de5fb9ec6bbd008f0b1546bcc93b4f9b574a6033dbd152ba85222c3cdbe70e4b"
+  "memory-anonymous-below-material-share": "de5fb9ec6bbd008f0b1546bcc93b4f9b574a6033dbd152ba85222c3cdbe70e4b",
+  "memory-not-running-crash-loop": "dbf7dd8c9391749a9aad49395f8fcb85985d33aef893ce8abec764fb6bd87651",
+  "memory-not-running-sidecar": "dbf7dd8c9391749a9aad49395f8fcb85985d33aef893ce8abec764fb6bd87651",
+  "memory-not-running-after-oom": "e5d30275157684be0a0792376c1f2acacddb832402bf9c7f6ccbf30c7bbf9083"
 }
