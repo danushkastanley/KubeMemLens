@@ -75,8 +75,8 @@ func newNotRunningFixture(t *testing.T, seed uint64) notRunningFixture {
 }
 
 // Paging Pods, Pod summaries and containers at any page size reaches every
-// record exactly once and never returns an empty page with a continuation
-// token, which released clients refuse. Below schema 9 a Pod with no measured
+// record exactly once, holds at most the limit, and never returns an empty
+// page with a continuation token, which released clients refuse. Below schema 9 a Pod with no measured
 // container is never listed and nothing carries notRunning; at schema 9 every
 // Pod is listed and carries exactly its own not-running containers.
 func FuzzNotRunningPaging(f *testing.F) {
@@ -165,13 +165,24 @@ func (f notRunningFixture) checkContainerPages(t *testing.T, schema, limit int, 
 	t.Helper()
 	containers, notRunning := map[string]int{}, map[string]int{}
 	query := url.Values{"limit": {strconv.Itoa(limit)}}
-	for range len(f.containers) + 2 {
+	for range len(f.containers) + len(f.notRunning) + 2 {
 		page, err := read(query)
 		if err != nil {
 			t.Fatalf("schema %d: %v", schema, err)
 		}
-		if len(page.Items) == 0 && page.Continue != "" {
+		// Below schema 9 a page is judged by its containers alone, as released
+		// clients judge it. At schema 9 not-running containers are records of
+		// the page too: they count towards the limit, so no page grows without
+		// bound, and a page of them alone is not empty.
+		records := len(page.Items)
+		if schema >= api.NotRunningSnapshotSchemaVersion {
+			records += len(page.NotRunning)
+		}
+		if records == 0 && page.Continue != "" {
 			t.Fatalf("schema %d limit %d: empty container page with a continuation token", schema, limit)
+		}
+		if records > limit {
+			t.Fatalf("schema %d limit %d: container page holds %d records", schema, limit, records)
 		}
 		for _, item := range page.Items {
 			containers[item.ContainerID]++
