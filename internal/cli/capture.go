@@ -94,14 +94,15 @@ func newCaptureCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 				bundle.Partial = true
 				bundle.Caveats = append(bundle.Caveats, "Collector evidence state at capture: "+string(reliability.State)+".")
 			}
+			// Project now, as incident.Write does, so the history read, the
+			// redaction and the summary below cover only the Pods the file keeps:
+			// incident files drop Pods with nothing measured (ADR 0037).
+			bundle = api.WithoutIOIncident(bundle)
 			if includeHistory {
-				if len(pods) > maxCaptureHistoryPods {
+				if len(bundle.Pods) > maxCaptureHistoryPods {
 					return fmt.Errorf("history capture is limited to %d Pods; use --namespace or --pod to narrow the bundle", maxCaptureHistoryPods)
 				}
-				for _, pod := range pods {
-					if !api.PodIsMeasured(pod) {
-						continue // dropped from the file below, and it has no history
-					}
+				for _, pod := range bundle.Pods {
 					history, historyErr := reader.PodHistory(cmd.Context(), pod.Namespace, pod.PodName)
 					if historyErr != nil {
 						return collectorUnavailableError(opts, description, historyErr)
