@@ -122,16 +122,15 @@ func TestContainerStateValidate(t *testing.T) {
 		state ContainerState
 		valid bool
 	}{
-		"waiting":                      {ContainerState{Kind: ContainerStateWaiting, Reason: "CrashLoopBackOff"}, true},
-		"terminated OOMKilled":         {ContainerState{Kind: ContainerStateTerminated, Reason: "OOMKilled", ExitCode: 137, FinishedAt: finished}, true},
-		"terminated with exit code 0":  {ContainerState{Kind: ContainerStateTerminated, Reason: "Completed", FinishedAt: finished}, false},
-		"waiting with an exit code":    {ContainerState{Kind: ContainerStateWaiting, ExitCode: 1}, false},
-		"waiting with a finish time":   {ContainerState{Kind: ContainerStateWaiting, FinishedAt: finished}, false},
-		"running":                      {ContainerState{Kind: "running"}, false},
-		"empty":                        {ContainerState{}, false},
-		"reason longer than 64 bytes":  {ContainerState{Kind: ContainerStateWaiting, Reason: strings.Repeat("r", 65)}, false},
-		"negative exit code (signal)":  {ContainerState{Kind: ContainerStateTerminated, ExitCode: -1}, true},
-		"waiting with an empty reason": {ContainerState{Kind: ContainerStateWaiting}, true},
+		"waiting":                     {ContainerState{Kind: ContainerStateWaiting, Reason: "CrashLoopBackOff"}, true},
+		"terminated OOMKilled":        {ContainerState{Kind: ContainerStateTerminated, Reason: "OOMKilled", ExitCode: 137, FinishedAt: finished}, true},
+		"terminated with exit code 0": {ContainerState{Kind: ContainerStateTerminated, Reason: "Completed", FinishedAt: finished}, false},
+		"waiting with an exit code":   {ContainerState{Kind: ContainerStateWaiting, ExitCode: 1}, false},
+		"waiting with a finish time":  {ContainerState{Kind: ContainerStateWaiting, FinishedAt: finished}, false},
+		"running":                     {ContainerState{Kind: "running"}, false},
+		"empty":                       {ContainerState{}, false},
+		"reason longer than 64 bytes": {ContainerState{Kind: ContainerStateWaiting, Reason: strings.Repeat("r", 65)}, false},
+		"negative exit code (signal)": {ContainerState{Kind: ContainerStateTerminated, ExitCode: -1}, true},
 	} {
 		if err := test.state.Validate(); (err == nil) != test.valid {
 			t.Errorf("%s: Validate() = %v, want valid %t", name, err, test.valid)

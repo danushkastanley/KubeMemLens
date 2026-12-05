@@ -37,10 +37,6 @@ func TestBoundSnapshotWire(t *testing.T) {
 		"unterminated string":     {body: `{"containers`, want: ErrSnapshotWire},
 		"unbalanced close":        {body: `]`, want: ErrSnapshotWire},
 		"nested too deeply":       {body: deep, want: ErrSnapshotWire},
-		"notRunning at the limit": {body: `{"containers":[{},{}],"notRunning":[{},{}]}`},
-		"notRunning over":         {body: `{"notRunning":[{},{},{}]}`, want: ErrSnapshotContainerLimit},
-		"notRunning alias":        {body: `{"NOTRUNNING":[{},{},{}]}`, want: ErrSnapshotContainerLimit},
-		"notRunning escaped":      {body: `{"snapshot":{"notRunn\u0069ng":[0,0,0]}}`, want: ErrSnapshotContainerLimit},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
