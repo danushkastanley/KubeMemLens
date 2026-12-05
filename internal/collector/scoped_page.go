@@ -27,7 +27,10 @@ type ScopedWorkloadPage struct {
 	Continue string
 }
 
-func (s *Store) PageContainersScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string) (api.ContainerPage, error) {
+// PageContainersScoped returns one page of containers. At schema 9 the page
+// also carries the not-running containers keyed into its range (ADR 0037);
+// the page is still cut on containers alone.
+func (s *Store) PageContainersScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string, schema int) (api.ContainerPage, error) {
 	selection, err := newDigestSelection(query, tokenScope)
 	if err != nil {
 		return api.ContainerPage{}, err
@@ -48,42 +51,123 @@ func (s *Store) PageContainersScoped(scope ReadScope, now time.Time, ttl time.Du
 			items[index] = container
 		}
 	})
-	return api.ContainerPage{Items: items, Continue: continuation}, nil
+	page := api.ContainerPage{Items: items, Continue: continuation}
+	if schema >= api.NotRunningSnapshotSchemaVersion {
+		page.NotRunning = notRunningForContainerPage(shards, scope, selection.after, keys, continuation != "")
+	}
+	return page, nil
 }
 
-func (s *Store) PagePodsScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string, maxNestedBytes int) (ScopedPodPage, error) {
+// notRunningForContainerPage returns the not-running containers keyed after
+// the cursor and, unless this is the last page, at or before its last
+// container, ordered by key. Every entry is therefore on exactly one page.
+func notRunningForContainerPage(shards []shardView, scope ReadScope, after digestKey, keys []digestKey, more bool) []api.NotRunningContainer {
+	type keyed struct {
+		key   digestKey
+		entry api.NotRunningContainer
+	}
+	var found []keyed
+	hasher := identityBuffer{}
+	visitScopedNotRunning(shards, scope, func(entry api.NotRunningContainer) {
+		key := hasher.notRunningContainer(entry)
+		if compareDigest(key, after) <= 0 || more && len(keys) > 0 && compareDigest(key, keys[len(keys)-1]) > 0 {
+			return
+		}
+		found = append(found, keyed{key: key, entry: entry})
+	})
+	sort.Slice(found, func(i, j int) bool { return compareDigest(found[i].key, found[j].key) < 0 })
+	if len(found) == 0 {
+		return nil
+	}
+	items := make([]api.NotRunningContainer, len(found))
+	for index := range found {
+		items[index] = found[index].entry
+	}
+	return items
+}
+
+// PagePodsScoped returns one page of Pods. Below schema 9 a Pod is chosen
+// only from measured containers, so a Pod with no measured container is never
+// chosen and an older reader's pages are as full as before (ADR 0037). At
+// schema 9 such Pods are chosen too, and every Pod carries its not-running
+// containers.
+func (s *Store) PagePodsScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string, maxNestedBytes int, schema int) (ScopedPodPage, error) {
 	selection, err := newDigestSelection(query, tokenScope)
 	if err != nil {
 		return ScopedPodPage{}, err
 	}
 	shards := s.readShards(now, ttl)
-	hasher := identityBuffer{}
-	visitScopedShards(shards, scope, func(container api.ContainerSnapshot) {
-		if key, ok := hasher.pod(container); ok {
-			selection.add(key)
-		}
-	})
+	selectPods(selection, shards, scope, schema)
 	keys, continuation := selection.page(tokenScope)
-	containers, err := containersForSelection(shards, scope, keys, (*identityBuffer).pod, maxNestedBytes)
+	budget := newJSONBudget(maxNestedBytes)
+	containers, err := containersForSelection(shards, scope, keys, (*identityBuffer).pod, budget)
 	if err != nil {
 		return ScopedPodPage{}, err
 	}
-	items := orderPodsByDigest(aggregate.Pods(containers), keys)
-	return ScopedPodPage{Items: items, Continue: continuation}, nil
+	pods := aggregate.Pods(containers)
+	if schema >= api.NotRunningSnapshotSchemaVersion {
+		entries, err := notRunningForSelection(shards, scope, keys, budget)
+		if err != nil {
+			return ScopedPodPage{}, err
+		}
+		pods = aggregate.WithNotRunning(pods, entries)
+	}
+	return ScopedPodPage{Items: orderPodsByDigest(pods, keys), Continue: continuation}, nil
 }
 
-func (s *Store) PagePodSummariesScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string) (ScopedPodPage, error) {
-	selection, err := newDigestSelection(query, tokenScope)
-	if err != nil {
-		return ScopedPodPage{}, err
-	}
-	shards := s.readShards(now, ttl)
+// selectPods offers every Pod in scope to the page selection: those with a
+// measured container and, at schema 9, those with a not-running container.
+func selectPods(selection *digestSelection, shards []shardView, scope ReadScope, schema int) {
 	hasher := identityBuffer{}
 	visitScopedShards(shards, scope, func(container api.ContainerSnapshot) {
 		if key, ok := hasher.pod(container); ok {
 			selection.add(key)
 		}
 	})
+	if schema < api.NotRunningSnapshotSchemaVersion {
+		return
+	}
+	visitScopedNotRunning(shards, scope, func(entry api.NotRunningContainer) {
+		if key, ok := hasher.notRunningPod(entry); ok {
+			selection.add(key)
+		}
+	})
+}
+
+// notRunningForSelection returns the not-running containers of the selected
+// Pods, charged to the same response budget as their containers.
+func notRunningForSelection(shards []shardView, scope ReadScope, keys []digestKey, budget *jsonBudget) ([]api.NotRunningContainer, error) {
+	selected := make(map[digestKey]struct{}, len(keys))
+	for _, key := range keys {
+		selected[key] = struct{}{}
+	}
+	var entries []api.NotRunningContainer
+	hasher := identityBuffer{}
+	var budgetErr error
+	visitScopedNotRunning(shards, scope, func(entry api.NotRunningContainer) {
+		key, valid := hasher.notRunningPod(entry)
+		if _, ok := selected[key]; valid && ok && budgetErr == nil {
+			budgetErr = budget.add(entry)
+			if budgetErr == nil {
+				entries = append(entries, entry)
+			}
+		}
+	})
+	return entries, budgetErr
+}
+
+// PagePodSummariesScoped returns one page of Pod summaries, chosen as
+// PagePodsScoped chooses Pods. A summary keeps no nested evidence, so at
+// schema 9 only a Pod with no measured container carries its not-running
+// containers.
+func (s *Store) PagePodSummariesScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string, maxNestedBytes int, schema int) (ScopedPodPage, error) {
+	selection, err := newDigestSelection(query, tokenScope)
+	if err != nil {
+		return ScopedPodPage{}, err
+	}
+	shards := s.readShards(now, ttl)
+	hasher := identityBuffer{}
+	selectPods(selection, shards, scope, schema)
 	keys, continuation := selection.page(tokenScope)
 	selected := make(map[digestKey]struct{}, len(keys))
 	for _, key := range keys {
@@ -96,8 +180,15 @@ func (s *Store) PagePodSummariesScoped(scope ReadScope, now time.Time, ttl time.
 			summaries.Add(container)
 		}
 	})
-	items := orderPodsByDigest(summaries.Snapshots(), keys)
-	return ScopedPodPage{Items: items, Continue: continuation}, nil
+	pods := summaries.Snapshots()
+	if schema >= api.NotRunningSnapshotSchemaVersion {
+		entries, err := notRunningForSelection(shards, scope, keys, newJSONBudget(maxNestedBytes))
+		if err != nil {
+			return ScopedPodPage{}, err
+		}
+		pods = aggregate.WithUnmeasuredPods(pods, entries)
+	}
+	return ScopedPodPage{Items: orderPodsByDigest(pods, keys), Continue: continuation}, nil
 }
 
 func (s *Store) PageWorkloadsScoped(scope ReadScope, now time.Time, ttl time.Duration, query url.Values, tokenScope string, maxNestedBytes int) (ScopedWorkloadPage, error) {
@@ -113,7 +204,7 @@ func (s *Store) PageWorkloadsScoped(scope ReadScope, now time.Time, ttl time.Dur
 		}
 	})
 	keys, continuation := selection.page(tokenScope)
-	containers, err := containersForSelection(shards, scope, keys, (*identityBuffer).workload, maxNestedBytes)
+	containers, err := containersForSelection(shards, scope, keys, (*identityBuffer).workload, newJSONBudget(maxNestedBytes))
 	if err != nil {
 		return ScopedWorkloadPage{}, err
 	}
@@ -121,7 +212,10 @@ func (s *Store) PageWorkloadsScoped(scope ReadScope, now time.Time, ttl time.Dur
 	return ScopedWorkloadPage{Items: orderWorkloadsByDigest(items, keys), Continue: continuation}, nil
 }
 
-func (s *Store) GetPodBounded(namespace, name string, now time.Time, ttl time.Duration, maxNestedBytes int) (api.PodSnapshot, bool, error) {
+// GetPodBounded returns the named Pod. Below schema 9 a Pod with no measured
+// container is not found; at schema 9 it is, and every Pod carries its
+// not-running containers.
+func (s *Store) GetPodBounded(namespace, name string, now time.Time, ttl time.Duration, maxNestedBytes int, schema int) (api.PodSnapshot, bool, error) {
 	shards := s.readShards(now, ttl)
 	containers := make([]api.ContainerSnapshot, 0)
 	budget := newJSONBudget(maxNestedBytes)
@@ -138,6 +232,21 @@ func (s *Store) GetPodBounded(namespace, name string, now time.Time, ttl time.Du
 		return api.PodSnapshot{}, false, budgetErr
 	}
 	pods := aggregate.Pods(containers)
+	if schema >= api.NotRunningSnapshotSchemaVersion {
+		var entries []api.NotRunningContainer
+		visitScopedNotRunning(shards, ReadScope{Namespace: namespace}, func(entry api.NotRunningContainer) {
+			if entry.PodName == name && budgetErr == nil {
+				budgetErr = budget.add(entry)
+				if budgetErr == nil {
+					entries = append(entries, entry)
+				}
+			}
+		})
+		if budgetErr != nil {
+			return api.PodSnapshot{}, false, budgetErr
+		}
+		pods = aggregate.WithNotRunning(pods, entries)
+	}
 	if len(pods) == 0 {
 		return api.PodSnapshot{}, false, nil
 	}
@@ -153,13 +262,12 @@ func (s *Store) GetPodBounded(namespace, name string, now time.Time, ttl time.Du
 
 type containerDigester func(*identityBuffer, api.ContainerSnapshot) (digestKey, bool)
 
-func containersForSelection(shards []shardView, scope ReadScope, keys []digestKey, digester containerDigester, maxNestedBytes int) ([]api.ContainerSnapshot, error) {
+func containersForSelection(shards []shardView, scope ReadScope, keys []digestKey, digester containerDigester, budget *jsonBudget) ([]api.ContainerSnapshot, error) {
 	selected := make(map[digestKey]struct{}, len(keys))
 	for _, key := range keys {
 		selected[key] = struct{}{}
 	}
 	containers := make([]api.ContainerSnapshot, 0)
-	budget := newJSONBudget(maxNestedBytes)
 	hasher := identityBuffer{}
 	var budgetErr error
 	visitScopedShards(shards, scope, func(container api.ContainerSnapshot) {
@@ -301,6 +409,21 @@ func (b *identityBuffer) digest(parts ...string) digestKey {
 
 func (b *identityBuffer) container(item api.ContainerSnapshot) digestKey {
 	return b.digest(item.Namespace, item.PodUID, item.PodName, item.ContainerName, item.ContainerID, item.NodeName)
+}
+
+// notRunningContainer keys a not-running container as container keys a
+// measured one, so both share one ordering and one cursor.
+func (b *identityBuffer) notRunningContainer(item api.NotRunningContainer) digestKey {
+	return b.digest(item.Namespace, item.PodUID, item.PodName, item.ContainerName, item.ContainerID, item.NodeName)
+}
+
+// notRunningPod keys the Pod of a not-running container as pod keys the Pod
+// of a measured one.
+func (b *identityBuffer) notRunningPod(item api.NotRunningContainer) (digestKey, bool) {
+	if item.Namespace == "" || item.PodName == "" {
+		return digestKey{}, false
+	}
+	return b.digest(item.Namespace, item.PodUID, item.PodName, item.NodeName), true
 }
 
 func (b *identityBuffer) pod(item api.ContainerSnapshot) (digestKey, bool) {

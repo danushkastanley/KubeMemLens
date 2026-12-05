@@ -37,6 +37,10 @@ func TestBoundSnapshotWire(t *testing.T) {
 		"unterminated string":     {body: `{"containers`, want: ErrSnapshotWire},
 		"unbalanced close":        {body: `]`, want: ErrSnapshotWire},
 		"nested too deeply":       {body: deep, want: ErrSnapshotWire},
+		"notRunning at the limit": {body: `{"containers":[{},{}],"notRunning":[{},{}]}`},
+		"notRunning over":         {body: `{"notRunning":[{},{},{}]}`, want: ErrSnapshotContainerLimit},
+		"notRunning alias":        {body: `{"NOTRUNNING":[{},{},{}]}`, want: ErrSnapshotContainerLimit},
+		"notRunning escaped":      {body: `{"snapshot":{"notRunn\u0069ng":[0,0,0]}}`, want: ErrSnapshotContainerLimit},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -47,14 +51,17 @@ func TestBoundSnapshotWire(t *testing.T) {
 	}
 }
 
-// Any valid document the bound accepts must not decode to more containers than
-// the limit, in either the legacy or the authenticated envelope.
+// Any valid document the bound accepts must not decode to more containers, or
+// more not-running containers, than the limit, in either the legacy or the
+// authenticated envelope.
 func FuzzBoundSnapshotWire(f *testing.F) {
 	f.Add([]byte(`{"containers":[{},{}]}`), uint8(2))
 	f.Add([]byte(`{"snapshot":{"containers":[{},{},{}]}}`), uint8(2))
 	f.Add([]byte(`{"containers":[],"Containers":[{},{},{}]}`), uint8(1))
 	f.Add([]byte(`{"containers":[{}`), uint8(4))
 	f.Add([]byte(`{"cont\u0061iners":[null,0,{}],"nodeName":"a\"],["}`), uint8(2))
+	f.Add([]byte(`{"notRunning":[{},{}],"NotRunning":[{},{},{}]}`), uint8(2))
+	f.Add([]byte(`{"snapshot":{"notRunn\u0069ng":[{},null,0]}}`), uint8(2))
 	f.Fuzz(func(t *testing.T, data []byte, rawLimit uint8) {
 		limit := int(rawLimit % 8)
 		if len(data) > maxFuzzSnapshotBytes || BoundSnapshotWire(data, limit) != nil {
@@ -67,13 +74,14 @@ func FuzzBoundSnapshotWire(f *testing.F) {
 		// the count is checked whether or not the typed decode succeeds.
 		var legacy api.AgentSnapshot
 		_ = json.Unmarshal(data, &legacy)
-		if len(legacy.Containers) > limit {
-			t.Fatalf("accepted %d legacy containers with a limit of %d", len(legacy.Containers), limit)
+		if len(legacy.Containers) > limit || len(legacy.NotRunning) > limit {
+			t.Fatalf("accepted %d legacy containers and %d not running with a limit of %d", len(legacy.Containers), len(legacy.NotRunning), limit)
 		}
 		var authenticated api.NodeSnapshotRequest
 		_ = json.Unmarshal(data, &authenticated)
-		if len(authenticated.Snapshot.Containers) > limit {
-			t.Fatalf("accepted %d authenticated containers with a limit of %d", len(authenticated.Snapshot.Containers), limit)
+		if len(authenticated.Snapshot.Containers) > limit || len(authenticated.Snapshot.NotRunning) > limit {
+			t.Fatalf("accepted %d authenticated containers and %d not running with a limit of %d",
+				len(authenticated.Snapshot.Containers), len(authenticated.Snapshot.NotRunning), limit)
 		}
 	})
 }

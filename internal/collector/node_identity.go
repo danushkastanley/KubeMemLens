@@ -28,7 +28,7 @@ func (s *Store) ReconcileNodeIdentities(identities map[string]string, observedAt
 	for name, snapshot := range s.nodes {
 		uid, exists := uids[name]
 		if !exists || s.expectedNodeUIDs[name] != "" && s.expectedNodeUIDs[name] != uid {
-			s.containerCount -= len(snapshot.containers)
+			s.containerCount -= snapshot.records()
 			delete(s.nodes, name)
 		}
 	}

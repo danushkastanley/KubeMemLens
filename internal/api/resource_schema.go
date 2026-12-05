@@ -43,6 +43,9 @@ func AgentSnapshotForSchema(snapshot AgentSnapshot, version int) AgentSnapshot {
 	if version < PodCgroupSnapshotSchemaVersion {
 		snapshot.Containers = containersForSchema(snapshot.Containers, version)
 	}
+	if version < NotRunningSnapshotSchemaVersion {
+		snapshot.NotRunning = nil
+	}
 	return snapshot
 }
 
@@ -51,6 +54,9 @@ func LegacyPodSnapshot(pod PodSnapshot) PodSnapshot {
 }
 
 func containersForSchema(containers []ContainerSnapshot, version int) []ContainerSnapshot {
+	if version >= PodCgroupSnapshotSchemaVersion {
+		return containers
+	}
 	items := slices.Clone(containers)
 	for index := range items {
 		items[index] = containerForSchema(items[index], version)
@@ -63,7 +69,10 @@ func legacyPods(pods []PodSnapshot) []PodSnapshot {
 }
 
 func podsForSchema(pods []PodSnapshot, version int) []PodSnapshot {
-	items := slices.Clone(pods)
+	if version >= NotRunningSnapshotSchemaVersion {
+		return pods
+	}
+	items := slices.Clone(measuredPods(pods))
 	for index := range items {
 		items[index] = podForSchema(items[index], version)
 	}
@@ -72,8 +81,8 @@ func podsForSchema(pods []PodSnapshot, version int) []PodSnapshot {
 
 func workloadForSchema(workload WorkloadSnapshot, version int) WorkloadSnapshot {
 	workload.Pods = podsForSchema(workload.Pods, version)
-	workload.Memory.IOPressure = model.IOPressure{}
 	if version < PodCgroupSnapshotSchemaVersion {
+		workload.Memory.IOPressure = model.IOPressure{}
 		workload.Memory = memoryWithoutSchema8Evidence(workload.Memory)
 	}
 	return workload
@@ -82,6 +91,9 @@ func workloadForSchema(workload WorkloadSnapshot, version int) WorkloadSnapshot 
 // SnapshotView projects only the existing read representations containing
 // resource context. It preserves identity, pagination, memory evidence and
 // source ownership. The caller must negotiate version before reading data.
+// Below schema 9 a Pod with no measured container is left out of every list;
+// a paginated read must leave it out before the page is cut (ADR 0037), and a
+// single Pod read must answer not found for it.
 func SnapshotView(value any, version int) any {
 	if version < 3 {
 		switch data := value.(type) {
@@ -93,12 +105,13 @@ func SnapshotView(value any, version int) any {
 			value = data
 		}
 	}
-	if version >= PodCgroupSnapshotSchemaVersion {
+	if version >= NotRunningSnapshotSchemaVersion {
 		return value
 	}
 	switch data := value.(type) {
 	case ContainerPage:
 		data.Items = containersForSchema(data.Items, version)
+		data.NotRunning = nil
 		return data
 	case []ContainerSnapshot:
 		return containersForSchema(data, version)
@@ -116,7 +129,7 @@ func SnapshotView(value any, version int) any {
 		data.Snapshot = podForSchema(data.Snapshot, version)
 		return data
 	case PodMemoryList:
-		data.Items = slices.Clone(data.Items)
+		data.Items = slices.Clone(measuredPodMemories(data.Items))
 		for index := range data.Items {
 			data.Items[index].Snapshot = podForSchema(data.Items[index].Snapshot, version)
 		}
@@ -125,6 +138,7 @@ func SnapshotView(value any, version int) any {
 		data.Snapshot = containerForSchema(data.Snapshot, version)
 		return data
 	case ContainerMemoryList:
+		data.NotRunning = nil
 		data.Items = slices.Clone(data.Items)
 		for index := range data.Items {
 			data.Items[index].Snapshot = containerForSchema(data.Items[index].Snapshot, version)

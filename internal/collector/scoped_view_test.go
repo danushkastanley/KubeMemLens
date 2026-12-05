@@ -87,7 +87,7 @@ func TestScopedContainerPagesReturnEveryItemWithoutDuplicates(t *testing.T) {
 	query := url.Values{"limit": {"500"}}
 	seen := make(map[string]struct{}, len(containers))
 	for {
-		page, err := store.PageContainersScoped(ReadScope{Namespace: "team-a"}, now, time.Minute, query, "containers:namespace:team-a")
+		page, err := store.PageContainersScoped(ReadScope{Namespace: "team-a"}, now, time.Minute, query, "containers:namespace:team-a", api.CurrentSnapshotSchemaVersion)
 		if err != nil {
 			t.Fatalf("PageContainersScoped: %v", err)
 		}
@@ -116,7 +116,7 @@ func TestScopedAggregatePagesEnforceNestedBudget(t *testing.T) {
 		t.Fatalf("ReplaceNodeSnapshot: %v", err)
 	}
 	query := url.Values{"limit": {"1"}}
-	_, err := store.PagePodsScoped(ReadScope{Namespace: "team-a"}, now, time.Minute, query, "pods:namespace:team-a", 1)
+	_, err := store.PagePodsScoped(ReadScope{Namespace: "team-a"}, now, time.Minute, query, "pods:namespace:team-a", 1, api.CurrentSnapshotSchemaVersion)
 	if !errors.Is(err, ErrReadPageTooLarge) {
 		t.Fatalf("Pod page error = %v", err)
 	}
@@ -124,7 +124,7 @@ func TestScopedAggregatePagesEnforceNestedBudget(t *testing.T) {
 	if !errors.Is(err, ErrReadPageTooLarge) {
 		t.Fatalf("workload page error = %v", err)
 	}
-	_, _, err = store.GetPodBounded("team-a", "api", now, time.Minute, 1)
+	_, _, err = store.GetPodBounded("team-a", "api", now, time.Minute, 1, api.CurrentSnapshotSchemaVersion)
 	if !errors.Is(err, ErrReadPageTooLarge) {
 		t.Fatalf("direct Pod error = %v", err)
 	}
@@ -201,7 +201,7 @@ func BenchmarkContainerPageAtConfiguredCapacity(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				page, err := store.PageContainersScoped(ReadScope{Namespace: "target"}, now, time.Minute, query, "containers:namespace:target")
+				page, err := store.PageContainersScoped(ReadScope{Namespace: "target"}, now, time.Minute, query, "containers:namespace:target", api.CurrentSnapshotSchemaVersion)
 				if err != nil || len(page.Items) != 500 || page.Continue == "" {
 					b.Fatalf("page items=%d continue=%t err=%v", len(page.Items), page.Continue != "", err)
 				}

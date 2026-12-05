@@ -14,7 +14,9 @@ var (
 	ErrSnapshotWire           = errors.New("invalid snapshot JSON")
 	ErrSnapshotContainerLimit = errors.New("containers exceeds maximum")
 
-	containersKey = []byte("containers")
+	// Both lists of container records are bounded: a NotRunning entry is
+	// smaller than a container but still a typed record per element.
+	boundedKeys = [][]byte{[]byte("containers"), []byte("notRunning")}
 )
 
 type wireFrame struct {
@@ -28,7 +30,8 @@ type wireFrame struct {
 // per array element decode to a large typed cgroup record, so the limit must
 // hold before any typed decode. encoding/json matches field names
 // case-insensitively and decodes every duplicate, so each array under any
-// spelling of "containers" is bounded at any depth.
+// spelling of "containers" or "notRunning" is bounded at any depth. The two
+// lists together are held to the same limit after decoding.
 //
 // This is a single pass over the bytes because it runs on every ingest. It
 // only has to count correctly for valid JSON: the typed decoder validates
@@ -45,7 +48,7 @@ func BoundSnapshotWire(data []byte, maxContainers int) error {
 		case ' ', '\t', '\r', '\n':
 			continue
 		case ':':
-			containersNext = depth > 0 && !frames[depth-1].array && isContainersKey(lastString)
+			containersNext = depth > 0 && !frames[depth-1].array && isBoundedKey(lastString)
 			continue
 		case ',':
 			if depth > 0 {
@@ -117,17 +120,26 @@ func scalarEnd(data []byte, start int) int {
 	return len(data) - 1
 }
 
-func isContainersKey(raw []byte) bool {
+func isBoundedKey(raw []byte) bool {
+	for _, key := range boundedKeys {
+		if isKey(raw, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func isKey(raw, name []byte) bool {
 	// Neither case folding nor escaping makes a spelling shorter than the name.
-	if len(raw) < len(containersKey) {
+	if len(raw) < len(name) {
 		return false
 	}
 	if bytes.IndexByte(raw, '\\') < 0 {
-		return bytes.EqualFold(raw, containersKey)
+		return bytes.EqualFold(raw, name)
 	}
 	// An escaped spelling such as "cont\u0061iners" names the same field.
 	quoted := make([]byte, 0, len(raw)+2)
 	quoted = append(append(append(quoted, '"'), raw...), '"')
 	var key string
-	return json.Unmarshal(quoted, &key) == nil && bytes.EqualFold([]byte(key), containersKey)
+	return json.Unmarshal(quoted, &key) == nil && bytes.EqualFold([]byte(key), name)
 }

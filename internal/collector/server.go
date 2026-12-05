@@ -155,7 +155,7 @@ func registerReads(mux *http.ServeMux, store *Store, opts HandlerOptions) {
 		writeSnapshotJSON(w, r, store.ListContainers(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
 	}))
 	mux.HandleFunc("/api/v1/pods", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		writeSnapshotJSON(w, r, store.ListPods(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
+		writeSnapshotJSON(w, r, store.ListPodsWithNotRunning(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
 	}))
 	mux.HandleFunc("/api/v1/namespaces", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		writeSnapshotJSON(w, r, store.ListNamespaces(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
@@ -368,7 +368,10 @@ func ValidateSnapshot(snapshot api.AgentSnapshot, now time.Time, opts HandlerOpt
 	if err := validatePodCgroupEvidence(snapshot); err != nil {
 		return err
 	}
-	return validatePodResourceAgreement(snapshot.Containers)
+	if err := validatePodResourceAgreement(snapshot.Containers); err != nil {
+		return err
+	}
+	return validateNotRunning(snapshot, opts)
 }
 
 func validateContainerContext(context api.ContainerContext) error {

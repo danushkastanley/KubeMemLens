@@ -32,7 +32,10 @@ type PodRef struct {
 	ContainerID   string
 	Runtime       string
 	Running       bool
-	Context       api.ContainerContext
+	// State is the container's current state when it is waiting or has
+	// terminated; it is zero for a running container or one with no state.
+	State   api.ContainerState
+	Context api.ContainerContext
 	// ContextReduced is set when Context leaves out metadata the Pod carries,
 	// because it would not fit the collector's limits.
 	ContextReduced bool

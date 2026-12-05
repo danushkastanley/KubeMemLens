@@ -14,29 +14,35 @@ var schema8Fields = map[string]bool{"PodCgroup": true, "Zswap": true, "OOMGroupK
 // schema7Shape returns t without the schema 8 fields. Only struct types that
 // contain them are rebuilt.
 func schema7Shape(t reflect.Type) reflect.Type {
+	return shapeWithout(t, schema8Fields)
+}
+
+// shapeWithout returns t without the named fields at any depth. Only struct
+// types that contain them are rebuilt.
+func shapeWithout(t reflect.Type, removed map[string]bool) reflect.Type {
 	switch t.Kind() {
 	case reflect.Slice:
-		if element := schema7Shape(t.Elem()); element != t.Elem() {
+		if element := shapeWithout(t.Elem(), removed); element != t.Elem() {
 			return reflect.SliceOf(element)
 		}
 		return t
 	case reflect.Struct:
-		return schema7Struct(t)
+		return structWithout(t, removed)
 	default:
 		return t
 	}
 }
 
-func schema7Struct(t reflect.Type) reflect.Type {
+func structWithout(t reflect.Type, removed map[string]bool) reflect.Type {
 	fields := make([]reflect.StructField, 0, t.NumField())
 	changed := false
 	for index := range t.NumField() {
 		field := t.Field(index)
-		if schema8Fields[field.Name] {
+		if removed[field.Name] {
 			changed = true
 			continue
 		}
-		if shaped := schema7Shape(field.Type); shaped != field.Type {
+		if shaped := shapeWithout(field.Type, removed); shaped != field.Type {
 			field.Type, changed = shaped, true
 		}
 		fields = append(fields, field)

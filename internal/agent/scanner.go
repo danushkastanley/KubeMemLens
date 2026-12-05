@@ -179,6 +179,7 @@ func (s *Scanner) Scan(ctx context.Context, idx kube.PodIndex) (ScanResult, erro
 	}
 
 	podCgroups := newPodCgroupReader(s.CgroupRoot, unambiguousGroups, idx)
+	notRunning := newNotRunningScan()
 	snapshots := make([]api.ContainerSnapshot, 0, len(entries))
 	memories := make([]model.MemoryBreakdown, 0, len(entries))
 	mapped := 0
@@ -198,6 +199,7 @@ func (s *Scanner) Scan(ctx context.Context, idx kube.PodIndex) (ScanResult, erro
 		ref, ok := mappings[i].ref, mappings[i].ok
 		if ok {
 			mapped++
+			notRunning.measuredContainer(entry.ContainerID)
 			ref.Context.NodeMemoryPressure = idx.NodeContext.MemoryPressureStatus
 			ref.Context.NodeMemoryAllocatable = idx.NodeContext.MemoryAllocatableBytes
 			ref.Context.NodeMemoryAllocatableKnown = idx.NodeContext.MemoryAllocatableKnown
@@ -223,6 +225,7 @@ func (s *Scanner) Scan(ctx context.Context, idx kube.PodIndex) (ScanResult, erro
 			// as running has mapped, which includes a known Pod reporting none.
 			infrastructure++
 			currentInfrastructure[entry.RelativePath] = struct{}{}
+			notRunning.sandbox(entry, idx)
 			continue
 		} else if _, knownInfrastructure := s.infrastructurePaths[entry.RelativePath]; knownInfrastructure {
 			// Sandbox cgroups can outlive their mapped siblings while the
@@ -247,6 +250,7 @@ func (s *Scanner) Scan(ctx context.Context, idx kube.PodIndex) (ScanResult, erro
 	if walkErr == nil {
 		s.infrastructurePaths = currentInfrastructure
 	}
+	notRunningContainers := notRunning.containers(idx, s.NodeName, capturedAt, podCgroups)
 	// A Pod cgroup that cannot be read leaves that Pod's cgroup unknown and is
 	// counted as a read error, but it hides no container, so it neither changes
 	// the infrastructure classification above nor withholds the snapshot.
@@ -271,6 +275,7 @@ func (s *Scanner) Scan(ctx context.Context, idx kube.PodIndex) (ScanResult, erro
 				WorkloadContextErrors:    idx.WorkloadContextErrors,
 			},
 			Containers: snapshots,
+			NotRunning: notRunningContainers,
 		},
 		ContainersFound:       len(entries),
 		Mapped:                mapped,

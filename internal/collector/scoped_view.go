@@ -23,6 +23,24 @@ func (s *Store) ListContainersScoped(scope ReadScope, now time.Time, ttl time.Du
 	return items
 }
 
+// ListNotRunningScoped returns the not-running containers in scope, stamped
+// with their node's freshness and completeness, in a stable order.
+func (s *Store) ListNotRunningScoped(scope ReadScope, now time.Time, ttl time.Duration) []api.NotRunningContainer {
+	items := make([]api.NotRunningContainer, 0)
+	visitScopedNotRunning(s.readShards(now, ttl), scope, func(entry api.NotRunningContainer) {
+		items = append(items, entry)
+	})
+	sortNotRunning(items)
+	return items
+}
+
+// ListPodsWithNotRunning returns the Pods a schema 9 reader sees: measured
+// Pods with their not-running containers, and Pods with no measured container.
+// SnapshotView takes both out for an older reader.
+func (s *Store) ListPodsWithNotRunning(now time.Time, ttl time.Duration) []api.PodSnapshot {
+	return aggregate.WithNotRunning(s.ListPods(now, ttl), s.ListNotRunningScoped(ReadScope{}, now, ttl))
+}
+
 func (s *Store) ListPodsScoped(scope ReadScope, now time.Time, ttl time.Duration) []api.PodSnapshot {
 	return aggregate.Pods(s.ListContainersScoped(scope, now, ttl))
 }

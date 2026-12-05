@@ -17,7 +17,7 @@ func TestReadUsesProductionSchemaAndNamespace(t *testing.T) {
 	var paths []string
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
-		if r.Header.Get(api.SnapshotSchemaHeader) != strconv.Itoa(api.CurrentSnapshotSchemaVersion) {
+		if r.Header.Get(api.SnapshotSchemaHeader) != strconv.Itoa(api.ReaderSnapshotSchemaVersion) {
 			t.Error("current schema was not negotiated")
 		}
 		w.Header().Set("Content-Type", "application/json")

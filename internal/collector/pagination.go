@@ -70,7 +70,12 @@ func writeContainerPage(w http.ResponseWriter, r *http.Request, store *Store, op
 		return
 	}
 
-	containers := store.ListContainers(time.Now().UTC(), opts.SnapshotTTL)
+	now := time.Now().UTC()
+	containers := store.ListContainers(now, opts.SnapshotTTL)
+	var notRunning []keyedNotRunning
+	if schema >= api.NotRunningSnapshotSchemaVersion {
+		notRunning = keyNotRunning(store.ListNotRunningScoped(ReadScope{}, now, opts.SnapshotTTL))
+	}
 	items := make([]keyedContainer, len(containers))
 	for index, item := range containers {
 		items[index] = keyedContainer{key: containerSortKey(item), item: item}
@@ -83,9 +88,12 @@ func writeContainerPage(w http.ResponseWriter, r *http.Request, store *Store, op
 	pageItems := pageContainerItems(items[start:end])
 	for {
 		page := api.ContainerPage{Items: pageItems}
+		upper := ""
 		if end < len(items) && len(pageItems) > 0 {
 			page.Continue = encodeScopedContainerCursor(tokenScope, items[end-1].key)
+			upper = items[end-1].key
 		}
+		page.NotRunning = notRunningInRange(notRunning, after, upper)
 		body, encodeErr := encodeBoundedJSON(api.SnapshotView(page, schema), opts.MaxResponseBytes)
 		if encodeErr == nil {
 			writeJSONBody(w, http.StatusOK, body)
@@ -212,4 +220,41 @@ func decodeScopedContainerCursor(token, scope string) (string, error) {
 		return "", ErrContinueExpired
 	}
 	return parts[3], nil
+}
+
+type keyedNotRunning struct {
+	key  string
+	item api.NotRunningContainer
+}
+
+// keyNotRunning keys each not-running container as writeContainerPage keys a
+// container, so both share one ordering and one cursor.
+func keyNotRunning(entries []api.NotRunningContainer) []keyedNotRunning {
+	items := make([]keyedNotRunning, len(entries))
+	for index, entry := range entries {
+		identity := strings.Join([]string{entry.Namespace, entry.PodName, entry.ContainerName, entry.ContainerID, entry.NodeName}, "\x00")
+		digest := sha256.Sum256([]byte(identity))
+		items[index] = keyedNotRunning{key: hex.EncodeToString(digest[:]), item: entry}
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].key < items[j].key })
+	return items
+}
+
+// notRunningInRange returns the entries a page carries: those keyed after the
+// cursor and, unless this is the last page (upper is empty), at or before the
+// page's last container. Every entry is therefore on exactly one page.
+func notRunningInRange(items []keyedNotRunning, after, upper string) []api.NotRunningContainer {
+	start := sort.Search(len(items), func(index int) bool { return items[index].key > after })
+	end := len(items)
+	if upper != "" {
+		end = sort.Search(len(items), func(index int) bool { return items[index].key > upper })
+	}
+	if start >= end {
+		return nil
+	}
+	page := make([]api.NotRunningContainer, end-start)
+	for index := range page {
+		page[index] = items[start+index].item
+	}
+	return page
 }

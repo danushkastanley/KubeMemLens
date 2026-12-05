@@ -58,7 +58,7 @@ func TestReadsOfAFullStoreDoNotCopyEveryContainer(t *testing.T) {
 		read  func()
 	}{
 		"single Pod": {mebibyte, func() {
-			if _, found, err := store.GetPodBounded("team-07", "worker-042-003", now, time.Minute, mebibyte); err != nil || !found {
+			if _, found, err := store.GetPodBounded("team-07", "worker-042-003", now, time.Minute, mebibyte, api.CurrentSnapshotSchemaVersion); err != nil || !found {
 				t.Errorf("single Pod read: found=%v err=%v", found, err)
 			}
 		}},
@@ -103,7 +103,7 @@ func TestSharedShardsStillStampFreshnessAndCompleteness(t *testing.T) {
 		"after the lifetime":  {captured.Add(10 * time.Minute), api.EvidenceFreshnessStale},
 	} {
 		t.Run(name, func(t *testing.T) {
-			pod, found, err := store.GetPodBounded(container.Namespace, container.PodName, test.now, time.Minute, 1<<20)
+			pod, found, err := store.GetPodBounded(container.Namespace, container.PodName, test.now, time.Minute, 1<<20, api.CurrentSnapshotSchemaVersion)
 			if err != nil || !found {
 				t.Fatalf("found=%v err=%v", found, err)
 			}
@@ -160,7 +160,7 @@ func TestReadsShareShardsSafelyWithConcurrentReplacement(t *testing.T) {
 		if debug := store.Debug(now, time.Hour); debug.TotalContainers != 200 {
 			t.Fatalf("status counted %d containers during replacement", debug.TotalContainers)
 		}
-		if _, found, err := store.GetPodBounded("memlens-density", "memory-worker-00007", now, time.Hour, 1<<20); err != nil || !found {
+		if _, found, err := store.GetPodBounded("memlens-density", "memory-worker-00007", now, time.Hour, 1<<20, api.CurrentSnapshotSchemaVersion); err != nil || !found {
 			t.Fatalf("Pod read during replacement: found=%v err=%v", found, err)
 		}
 	}

@@ -18,7 +18,7 @@ func TestNodeCommandsUseOnlyAuthorisedNodeResources(t *testing.T) {
 	denied := false
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Header.Get(api.SnapshotSchemaHeader) != strconv.Itoa(api.CurrentSnapshotSchemaVersion) {
+		if r.Header.Get(api.SnapshotSchemaHeader) != strconv.Itoa(api.ReaderSnapshotSchemaVersion) {
 			t.Error("Node command did not negotiate the current schema")
 		}
 		if denied {
