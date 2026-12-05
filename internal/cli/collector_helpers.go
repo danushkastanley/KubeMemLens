@@ -68,3 +68,11 @@ func formatAgeAt(capturedAt, now time.Time) string {
 	}
 	return fmt.Sprintf("%dd", int(age.Hours()/24))
 }
+
+// podNotRunning reports whether the Pod is current and none of its containers
+// is running (ADR 0037), which is why it has no history. A failed read is
+// treated as not known.
+func podNotRunning(ctx context.Context, reader client.SnapshotReader, namespace, name string) bool {
+	pod, err := readPod(ctx, reader, namespace, name)
+	return err == nil && !api.PodIsMeasured(pod)
+}

@@ -275,6 +275,11 @@ func (m *appModel) updatePodTrends(next []api.PodSnapshot) {
 	for _, pod := range next {
 		key := podKey(pod.Namespace, pod.PodName)
 		before, ok := previous[key]
+		// A Pod with nothing measured, now or before, has no figure to compare.
+		if !api.PodIsMeasured(pod) {
+			delete(previous, key)
+			ok = false
+		}
 		if !ok || pod.Memory.TotalBytes == before {
 			trends[key] = 0
 		} else if pod.Memory.TotalBytes > before {

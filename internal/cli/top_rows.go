@@ -27,6 +27,9 @@ func podRows(pods []api.PodSnapshot, labelSelector labels.Selector, fieldSelecto
 		if usage, ok := explain.ClosestContainerToLimit(pod); ok {
 			row.LimitClosestContainer, row.LimitClosestContainerPercent = usage.ContainerName, &usage.Percent
 		}
+		if len(pod.NotRunning) > 0 {
+			row.NotRunning, row.unmeasured = explain.NotRunningContainers(pod), !api.PodIsMeasured(pod)
+		}
 		rows = append(rows, row)
 	}
 	return rows
@@ -88,7 +91,7 @@ func printPodRows(w io.Writer, rows []topRow, noHeaders bool) {
 		fmt.Fprintln(tw, "NAMESPACE\tPOD\tNODE\tTOTAL\tLIMIT\tANON\tCACHE\tSHMEM\tOTHER\tDIAGNOSIS\tCONFIDENCE\tSAMPLE\tFRESHNESS\tCOMPLETENESS")
 	}
 	for _, row := range rows {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Namespace, row.Name, row.Node, compact(row.TotalBytes), compactLimit(row), compact(row.AnonBytes), compact(row.CacheBytes), compact(row.ShmemBytes), compact(row.ResidualBytes), row.Diagnosis, row.Confidence, formatAge(row.CapturedAt), row.Freshness, row.Completeness)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Namespace, row.Name, row.Node, row.totalCell(), compactLimit(row), row.bytesCell(row.AnonBytes), row.bytesCell(row.CacheBytes), row.bytesCell(row.ShmemBytes), row.bytesCell(row.ResidualBytes), row.Diagnosis, row.Confidence, formatAge(row.CapturedAt), row.Freshness, row.Completeness)
 	}
 	_ = tw.Flush()
 }

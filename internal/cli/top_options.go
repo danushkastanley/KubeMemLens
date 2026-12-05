@@ -57,6 +57,11 @@ type topRow struct {
 	// read; without it the Pod limit is the container sum, as before.
 	LimitSource api.PodLimitSource `json:"limitSource,omitempty"`
 
+	// NotRunning lists a Pod's containers that are not running (ADR 0037).
+	// A row with no measured container leaves its byte fields out.
+	NotRunning []explain.NotRunningContainer `json:"notRunning,omitempty"`
+	unmeasured bool
+
 	CapturedAt   time.Time                `json:"capturedAt"`
 	Freshness    api.EvidenceFreshness    `json:"freshness"`
 	Completeness api.EvidenceCompleteness `json:"completeness"`
@@ -119,6 +124,11 @@ func parseSelectors(labelSelector, fieldSelector string) (labels.Selector, field
 func sortRows(rows []topRow, field string) {
 	sort.SliceStable(rows, func(i, j int) bool {
 		left, right := rows[i], rows[j]
+		if left.unmeasured != right.unmeasured && byteSort(field) {
+			// A row with nothing measured has no figure to rank, so it
+			// follows the measured rows rather than ranking as zero.
+			return right.unmeasured
+		}
 		switch field {
 		case "name":
 			return left.Name < right.Name
@@ -175,7 +185,7 @@ func writeTopRows(w io.Writer, rows []topRow, opts topOptions, table func(io.Wri
 			_ = writer.Write([]string{"namespace", "kind", "name", "pod", "node", "count", "total_bytes", "limit_bytes", "anon_bytes", "file_cache_bytes", "shmem_bytes", "kernel_bytes", "residual_bytes", "diagnosis", "confidence", "captured_at", "freshness", "completeness", "limit_state"})
 		}
 		for _, row := range rows {
-			_ = writer.Write([]string{row.Namespace, row.Kind, row.Name, row.Pod, row.Node, strconv.Itoa(row.Count), strconv.FormatUint(row.TotalBytes, 10), strconv.FormatUint(row.LimitBytes, 10), strconv.FormatUint(row.AnonBytes, 10), strconv.FormatUint(row.CacheBytes, 10), strconv.FormatUint(row.ShmemBytes, 10), strconv.FormatUint(row.KernelBytes, 10), strconv.FormatUint(row.ResidualBytes, 10), string(row.Diagnosis), string(row.Confidence), row.CapturedAt.UTC().Format(time.RFC3339Nano), string(row.Freshness), string(row.Completeness), string(row.LimitState)})
+			_ = writer.Write([]string{row.Namespace, row.Kind, row.Name, row.Pod, row.Node, strconv.Itoa(row.Count), row.csvBytes(row.TotalBytes), strconv.FormatUint(row.LimitBytes, 10), row.csvBytes(row.AnonBytes), row.csvBytes(row.CacheBytes), row.csvBytes(row.ShmemBytes), row.csvBytes(row.KernelBytes), row.csvBytes(row.ResidualBytes), string(row.Diagnosis), string(row.Confidence), row.CapturedAt.UTC().Format(time.RFC3339Nano), string(row.Freshness), string(row.Completeness), string(row.LimitState)})
 		}
 		writer.Flush()
 		return writer.Error()

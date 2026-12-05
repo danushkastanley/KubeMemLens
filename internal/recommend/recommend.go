@@ -53,6 +53,11 @@ func ForFinding(finding explain.Result) []Recommendation {
 		primary.Action = "Correlate dirty/writeback memory with write throughput, filesystem latency, and node storage pressure."
 		primary.Rationale = "Buffered writes and slow flushes can raise charged memory without application heap retention."
 		primary.Conditions = []string{"Inspect the storage path before changing memory resources.", "Check whether the pattern is bursty or sustained."}
+	case explain.DiagnosisNotRunning:
+		primary.ID = "investigate-container-restarts"
+		primary.Action = "Read the previous run's logs, the Pod's events and the last termination reason before changing any resource."
+		primary.Rationale = "The container is not running, so there is no memory to measure; its exit code and restarts are the evidence."
+		primary.Conditions = []string{"Consider more memory headroom only when the last termination was OOMKilled.", "A termination with any reason other than OOMKilled usually points to the application or its configuration, not to memory."}
 	default:
 		primary.ID = "observe-bounded-history"
 		primary.Priority = "observe"

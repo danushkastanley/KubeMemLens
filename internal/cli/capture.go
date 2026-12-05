@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
@@ -58,6 +59,9 @@ func newCaptureCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 			if podName != "" && len(pods) == 0 {
 				return fmt.Errorf("Pod %s/%s was not found in current collector snapshots", namespace, podName)
 			}
+			if podName != "" && !slices.ContainsFunc(pods, api.PodIsMeasured) {
+				return fmt.Errorf("Pod %s/%s: %w", namespace, podName, incident.ErrNothingMeasured)
+			}
 			var nodes []api.NodeSnapshotStatus
 			var reliability api.CollectorReliability
 			if namespace == "" {
@@ -95,6 +99,9 @@ func newCaptureCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 					return fmt.Errorf("history capture is limited to %d Pods; use --namespace or --pod to narrow the bundle", maxCaptureHistoryPods)
 				}
 				for _, pod := range pods {
+					if !api.PodIsMeasured(pod) {
+						continue // dropped from the file below, and it has no history
+					}
 					history, historyErr := reader.PodHistory(cmd.Context(), pod.Namespace, pod.PodName)
 					if historyErr != nil {
 						return collectorUnavailableError(opts, description, historyErr)

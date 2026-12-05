@@ -76,6 +76,9 @@ func CollectVolume(ctx context.Context, reader VolumeCaptureReader, namespace, n
 }
 
 func NewVolume(pod api.PodSnapshot, volumes api.PodVolumeContext, history *api.PodHistory, version string, at time.Time, sensitive bool) (VolumeBundle, error) {
+	if !api.PodIsMeasured(pod) {
+		return VolumeBundle{}, ErrNothingMeasured
+	}
 	if pod.PodUID == "" || string(volumes.UID) != pod.PodUID || volumes.Namespace != pod.Namespace || volumes.Name != pod.PodName {
 		return VolumeBundle{}, fmt.Errorf("volume capture requires matching authorised Pod instances")
 	}

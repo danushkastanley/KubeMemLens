@@ -148,8 +148,14 @@ func printWorkloadExplanation(w interface{ Write([]byte) (int, error) }, workloa
 
 func printPodExplanation(w interface{ Write([]byte) (int, error) }, pod api.PodSnapshot, clock evidenceClock) {
 	result := explain.AnalyzePodAt(pod, clock.at)
-	printMemoryExplanationWith(w, fmt.Sprintf("Pod: %s/%s", pod.Namespace, pod.PodName), pod.Memory, hardLimitText(podLimitMemory(pod)), podCgroupTextLines(pod), result)
+	title := fmt.Sprintf("Pod: %s/%s", pod.Namespace, pod.PodName)
+	if !api.PodIsMeasured(pod) {
+		printUnmeasuredPod(w, title, pod, result, clock)
+		return
+	}
+	printMemoryExplanationWith(w, title, pod.Memory, hardLimitText(podLimitMemory(pod)), podCgroupTextLines(pod), result)
 	printPodContext(w, pod, clock)
+	printNotRunning(w, pod, clock)
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Containers:")
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -168,6 +174,10 @@ func printPodExplanation(w interface{ Write([]byte) (int, error) }, pod api.PodS
 		)
 	}
 	_ = tw.Flush()
+	printNextCommands(w, pod)
+}
+
+func printNextCommands(w interface{ Write([]byte) (int, error) }, pod api.PodSnapshot) {
 	fmt.Fprintln(w)
 	commands := podNextCommands(pod)
 	if len(commands) == 0 {

@@ -61,8 +61,18 @@ always the diagnosis `explain pod` gives for the same Pod at the same moment.
 | `oom-risk` | critical | yes |
 | `memory-pressure` | high | yes |
 | `limit-risk` | medium | yes |
+| `not-running` | medium | yes |
 | `cache-heavy`, `rss-heavy`, `tmpfs-heavy`, `dirty-writeback-heavy`, `slab-heavy`, `mixed` | info | no; counted |
 | `normal` | info | never; counted |
+
+`not-running` is a Pod with a container that Kubernetes reports as waiting,
+such as in `CrashLoopBackOff`, or as terminated with a non-zero exit code, and
+that has no cgroup to measure. Its row shows `notRunning=<container>:<reason>/<exit code>`
+for each such container. When none of the Pod's containers is running, the row
+shows its restarts and no byte values: nothing was measured, which is not zero.
+In JSON, the finding carries the same `notRunning` list as
+[`explain pod`](explanation-schema.md#containers-that-are-not-running-in-version-7).
+A crash loop straight after an OOM kill is `oom-risk`, not `not-running`.
 
 The info diagnoses describe what memory is made of. They do not say anything
 is wrong, so a cache-heavy Pod never sits in a list of problems unless you ask

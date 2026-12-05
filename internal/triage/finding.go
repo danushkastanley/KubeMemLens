@@ -51,28 +51,33 @@ type Numbers struct {
 
 // Finding is one ranked problem, shown through its worst Pod.
 type Finding struct {
-	Rank             int                   `json:"rank"`
-	Target           Target                `json:"target"`
-	Workload         *Workload             `json:"workload,omitempty"`
-	Node             string                `json:"node,omitempty"`
-	Affected         *Affected             `json:"affected,omitempty"`
-	Diagnosis        explain.Diagnosis     `json:"diagnosis"`
-	Severity         explain.Severity      `json:"severity"`
-	Confidence       explain.Confidence    `json:"confidence"`
-	Summary          string                `json:"summary"`
-	Reasons          []string              `json:"reasons"`
-	Caveats          []string              `json:"caveats,omitempty"`
-	Numbers          Numbers               `json:"numbers"`
-	ClosestContainer *ClosestContainer     `json:"closestContainer,omitempty"`
-	Freshness        api.EvidenceFreshness `json:"freshness"`
-	NextCommands     []string              `json:"nextCommands"`
+	Rank             int                `json:"rank"`
+	Target           Target             `json:"target"`
+	Workload         *Workload          `json:"workload,omitempty"`
+	Node             string             `json:"node,omitempty"`
+	Affected         *Affected          `json:"affected,omitempty"`
+	Diagnosis        explain.Diagnosis  `json:"diagnosis"`
+	Severity         explain.Severity   `json:"severity"`
+	Confidence       explain.Confidence `json:"confidence"`
+	Summary          string             `json:"summary"`
+	Reasons          []string           `json:"reasons"`
+	Caveats          []string           `json:"caveats,omitempty"`
+	Numbers          Numbers            `json:"numbers"`
+	ClosestContainer *ClosestContainer  `json:"closestContainer,omitempty"`
+	// NotRunning lists the Pod's containers that are not running (ADR 0037).
+	NotRunning   []explain.NotRunningContainer `json:"notRunning,omitempty"`
+	Freshness    api.EvidenceFreshness         `json:"freshness"`
+	NextCommands []string                      `json:"nextCommands"`
 	// Explanation is the full explanation document, added for --detail full.
 	Explanation any `json:"explanation,omitempty"`
 
 	worst  assessed
 	pods   int
-	hidden []string
+	hidden []hiddenValue
 }
+
+// hiddenValue is a field left empty because its value failed its shape.
+type hiddenValue struct{ field, what string }
 
 // Pod is the snapshot the finding is shown through, for callers that add
 // detail such as the full explanation.
@@ -95,6 +100,7 @@ func newFinding(members []assessed, workloadSize int, opts Options) Finding {
 	finding.setWorkload(pod)
 	finding.setNode(pod)
 	finding.setClosestContainer(worst.closest)
+	finding.setNotRunning(pod)
 	if opts.GroupBy != GroupByPod && finding.Workload != nil {
 		finding.Affected = &Affected{Pods: len(members), Of: workloadSize, Examples: examples(members)}
 	}
@@ -110,11 +116,11 @@ func newFinding(members []assessed, workloadSize int, opts Options) Finding {
 func (f *Finding) setTarget(pod api.PodSnapshot) {
 	if !nextcommand.SafeNames(pod.Namespace) {
 		f.Target.Namespace = ""
-		f.hidden = append(f.hidden, "target.namespace")
+		f.hide("target.namespace", nameShape)
 	}
 	if !nextcommand.SafeNames(pod.PodName) {
 		f.Target.Name = ""
-		f.hidden = append(f.hidden, "target.name")
+		f.hide("target.name", nameShape)
 	}
 }
 
@@ -123,7 +129,7 @@ func (f *Finding) setWorkload(pod api.PodSnapshot) {
 		return
 	}
 	if !nextcommand.SafeKind(pod.Context.WorkloadKind) || !nextcommand.SafeNames(pod.Context.WorkloadName) {
-		f.hidden = append(f.hidden, "workload")
+		f.hide("workload", nameShape)
 		return
 	}
 	f.Workload = &Workload{Kind: pod.Context.WorkloadKind, Name: pod.Context.WorkloadName}
@@ -134,7 +140,7 @@ func (f *Finding) setNode(pod api.PodSnapshot) {
 		return
 	}
 	if !nextcommand.SafeNames(pod.NodeName) {
-		f.hidden = append(f.hidden, "node")
+		f.hide("node", nameShape)
 		return
 	}
 	f.Node = pod.NodeName
@@ -145,7 +151,7 @@ func (f *Finding) setClosestContainer(usage *explain.ContainerLimitUsage) {
 		return
 	}
 	if !nextcommand.SafeNames(usage.ContainerName) {
-		f.hidden = append(f.hidden, "closestContainer")
+		f.hide("closestContainer", nameShape)
 		return
 	}
 	f.ClosestContainer = &ClosestContainer{Name: usage.ContainerName, LimitUsedPercent: usage.Percent}
@@ -229,7 +235,7 @@ func numbersFor(pod api.PodSnapshot, result explain.Result) Numbers {
 	}
 	var numbers Numbers
 	chosen := 0
-	for _, name := range numberOrder(diagnosis) {
+	for _, name := range numberOrder(pod, diagnosis) {
 		if chosen >= 4 && name == "psi" {
 			continue
 		}
@@ -241,8 +247,15 @@ func numbersFor(pod api.PodSnapshot, result explain.Result) Numbers {
 	return numbers
 }
 
-func numberOrder(diagnosis explain.Diagnosis) []string {
+func numberOrder(pod api.PodSnapshot, diagnosis explain.Diagnosis) []string {
+	if !api.PodIsMeasured(pod) {
+		// Nothing was measured: a byte count or limit percentage would read
+		// as zero. Restarts and the Pod cgroup's own OOM kills remain.
+		return []string{"restarts", "kills", "pressure"}
+	}
 	switch diagnosis {
+	case explain.DiagnosisNotRunning:
+		return []string{"restarts", "total", "anon", "cache", "limit"}
 	case explain.DiagnosisOOMRisk:
 		return []string{"kills", "limit", "restarts", "max", "anon", "total"}
 	case explain.DiagnosisPressure:

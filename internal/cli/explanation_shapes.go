@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 
+	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 )
 
@@ -46,23 +47,19 @@ func (c *shapeCheck) owner(path string, kind, name *string) {
 // reason checks a termination or state reason: a letter followed by letters
 // or digits, at most 64 bytes, as OOMKilled and ContainerCannotRun are.
 func (c *shapeCheck) reason(path string, value *string) {
-	if *value != "" && !safeReason(*value) {
+	if *value != "" && !nextcommand.SafeReason(*value) {
 		c.leaveOut(path, "reason", value)
 	}
 }
 
-func safeReason(value string) bool {
-	if len(value) > 64 {
-		return false
+// notRunning checks each not-running container's name and reasons.
+func (c *shapeCheck) notRunning(items []explain.NotRunningContainer) {
+	for index := range items {
+		item := &items[index]
+		c.name(fmt.Sprintf("notRunning[%d].name", index), &item.Name)
+		c.reason(fmt.Sprintf("notRunning[%d].reason", index), &item.Reason)
+		c.reason(fmt.Sprintf("notRunning[%d].lastTerminationReason", index), &item.LastTerminationReason)
 	}
-	for index := range len(value) {
-		char := value[index]
-		letter := (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z')
-		if !letter && (index == 0 || char < '0' || char > '9') {
-			return false
-		}
-	}
-	return true
 }
 
 func (c *shapeCheck) target(target *explanationTarget, kindIsOurs bool) {
@@ -87,6 +84,7 @@ func checkExplanationShapes(document *explanationDocument, podTarget bool) {
 		check.name("kubernetes.runtimeClassName", &kubernetes.RuntimeClassName)
 		check.reason("kubernetes.lastTerminationReason", &kubernetes.LastTerminationReason)
 	}
+	check.notRunning(document.NotRunning)
 	for index := range document.Containers {
 		check.name(fmt.Sprintf("containers[%d].name", index), &document.Containers[index].Name)
 	}

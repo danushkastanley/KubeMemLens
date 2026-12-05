@@ -38,6 +38,9 @@ func Pod(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) Assessmen
 	if pod.Context.NodeMemoryPressure == "True" {
 		risk = withScoredReason(risk, 25, "node MemoryPressure is true")
 	}
+	if len(pod.NotRunning) > 0 {
+		risk = withScoredReason(risk, 15, "a container is not running")
+	}
 	if pod.Context.LastTerminationKnown {
 		risk = withScoredReason(risk, 10, "a recent container termination is reported")
 	}
@@ -45,7 +48,8 @@ func Pod(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) Assessmen
 		risk.Stale = true
 		risk.Reasons = append(risk.Reasons, "snapshot is stale")
 	}
-	if !result.EvidenceWindow.DeltaKnown {
+	// A Pod with no measured container has no counters, so no window is missing.
+	if api.PodIsMeasured(pod) && !result.EvidenceWindow.DeltaKnown {
 		risk.Reasons = append(risk.Reasons, "counter delta window is unavailable")
 	}
 	return risk

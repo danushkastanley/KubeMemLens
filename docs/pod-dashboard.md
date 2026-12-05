@@ -7,6 +7,13 @@ filter, sort, selection and scroll position retained. If a refresh reorders the
 rows, the selected Pod is restored by namespace/name. If it has disappeared,
 the nearest remaining row is selected.
 
+A Pod none of whose containers is running has nothing measured: its row in the
+Pods table says `not running` instead of a byte count, sorts after measured Pods
+on every byte column, and Enter opens its detail instead of this dashboard. The
+detail lists each container's state, reason, exit code, restarts and last
+termination. A measured Pod with a container that is not running lists that
+container the same way.
+
 At 150 columns × 40 rows and above, the dashboard shows:
 
 - Pod charge, configured limit, headroom, current signals and finding;

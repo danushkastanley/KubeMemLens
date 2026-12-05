@@ -35,6 +35,23 @@ var kubernetesEntries = map[string]Entry{
 		Source:       "Kubernetes Node status",
 	},
 
+	// Containers that are not running (ADR 0037).
+	"notRunning.restarts": {
+		Definition:   "Restarts Kubernetes reports for this container, which is not running.",
+		DoesNotProve: "That memory caused the restarts.",
+		Source:       sourcePodStatus,
+	},
+	"notRunning.exitCode": {
+		Definition:   "Exit code of the current terminated state. Absent while waiting.",
+		DoesNotProve: "An OOM kill: 137 is any SIGKILL. Read the reason.",
+		Source:       sourcePodStatus,
+	},
+	"notRunning.lastTerminationExitCode": {
+		Definition:   "Exit code of the container's previous run.",
+		DoesNotProve: "An OOM kill: 137 is any SIGKILL. Read lastTerminationReason.",
+		Source:       sourcePodStatus,
+	},
+
 	// Kubernetes context in an explanation.
 	"restartCount": {
 		Definition:   "Container restarts that Kubernetes reports for the Pod.",

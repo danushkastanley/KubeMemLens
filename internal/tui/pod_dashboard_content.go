@@ -94,7 +94,7 @@ func podDashboardContext(pod api.PodSnapshot) []string {
 		"Phase: " + tuiValue(pod.Context.Phase), "QoS: " + tuiValue(pod.Context.QoSClass),
 		fmt.Sprintf("Containers: %d · restarts: %d", len(pod.Containers), pod.Context.RestartCount),
 		"Owner: " + owner, "Node: " + pod.NodeName,
-		"Request: " + tuiResourceCoverage(pod.Context.MemoryRequestBytes, pod.Context.MemoryRequestContainers, len(pod.Containers)),
+		"Request: " + tuiResourceCoverage(pod.Context.MemoryRequestBytes, pod.Context.MemoryRequestContainers, podContainerCount(pod)),
 		"Limit: " + podLimit(pod) + podLimitSource(pod), "Node MemoryPressure: " + tuiValue(pod.Context.NodeMemoryPressure),
 	}
 }

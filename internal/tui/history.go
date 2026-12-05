@@ -10,6 +10,9 @@ import (
 
 func renderHistoryTrend(pod api.PodSnapshot, histories []api.PodHistory, width int) []string {
 	series := selectHistorySeries(pod, histories)
+	if len(series.Points) == 0 && !api.PodIsMeasured(pod) {
+		return []string{notRunningHistoryText}
+	}
 	if len(series.Points) == 0 {
 		return []string{"No recent points retained."}
 	}

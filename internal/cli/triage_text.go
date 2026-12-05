@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"sort"
@@ -9,6 +10,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/danushkastanley/kube-memlens/internal/api"
+	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 	"github.com/danushkastanley/kube-memlens/internal/triage"
@@ -104,10 +107,23 @@ func triageNumbersCell(finding triage.Finding) string {
 			add(bytes.label, model.FormatCompactBytes(*bytes.value))
 		}
 	}
+	for _, item := range finding.NotRunning {
+		add("notRunning", notRunningCell(item))
+	}
 	if finding.ClosestContainer != nil {
 		add("container", fmt.Sprintf("%s %d%%", finding.ClosestContainer.Name, finding.ClosestContainer.LimitUsedPercent))
 	}
 	return strings.Join(parts, " ")
+}
+
+// notRunningCell is "name:reason/exit", or the state when no reason is shown,
+// with a dash for a name the document left out.
+func notRunningCell(item explain.NotRunningContainer) string {
+	cell := cmp.Or(item.Name, "-") + ":" + cmp.Or(item.Reason, item.State)
+	if item.State == api.ContainerStateTerminated {
+		cell += "/" + strconv.Itoa(int(item.ExitCode))
+	}
+	return cell
 }
 
 func countsText(counts map[string]int) string {

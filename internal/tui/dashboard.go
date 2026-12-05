@@ -147,7 +147,7 @@ func (m appModel) dashboardPods(width, rows int) string {
 		presentation := presentPod(pod, widths[4], false)
 		risk := podRisk(pod, m.riskNow(), m.staleAfter())
 		row := tableRow([]string{
-			pod.PodName, pod.NodeName, memmodel.FormatCompactBytes(pod.Memory.TotalBytes),
+			pod.PodName, pod.NodeName, podTotalCell(pod),
 			podLimitCell(pod, widths[3], false), presentation.composition, presentation.signal,
 			risk.label + trendLabel(m.podTrends[podKey(pod.Namespace, pod.PodName)]), formatPodAge(pod),
 		}, widths, numericIndexes(2))
