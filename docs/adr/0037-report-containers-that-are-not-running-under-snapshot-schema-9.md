@@ -157,8 +157,12 @@ is unchanged.
 ### 5. Validation and bounds
 
 The collector refuses `notRunning` below schema 9, an entry whose container ID
-also appears in `containers` or twice in `notRunning`, and entries of one Pod
-that disagree on its UID or Node. Entries count towards the post's existing
+also appears in `containers` or twice in `notRunning`, an entry whose Node is
+not the posting Node, and records of one Pod, measured or not, that disagree
+on its Pod resources or Pod cgroup. A Pod is identified by namespace, name and
+UID, as the `containers` checks identify it, so an old and a new Pod of one
+name, as a StatefulSet replacement reports them, are two Pods and are both
+accepted. Entries count towards the post's existing
 size limit and, together with `containers`, towards the same per-snapshot
 container bound (`MaxContainers`, `internal/collector/server.go:299`). Each
 field has the length limit its `containers` counterpart has, and text fields
