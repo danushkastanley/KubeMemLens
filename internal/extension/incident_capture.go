@@ -45,7 +45,9 @@ func (s *sessionCaptureSource) CapturePod(ctx context.Context, p incidentsession
 		return nil, err
 	}
 	now := s.reads.now()
-	pod, found, err := s.reads.store.GetPodBounded(p.Namespace, name, now, s.reads.opts.SnapshotTTL, min(s.reads.nestedReadBudget(), incidentsession.MaxCaptureBytes))
+	// Incident files keep no not-running containers (ADR 0037), so the capture
+	// reads the Pod as schema 8 does.
+	pod, found, err := s.reads.store.GetPodBounded(p.Namespace, name, now, s.reads.opts.SnapshotTTL, min(s.reads.nestedReadBudget(), incidentsession.MaxCaptureBytes), api.PodCgroupSnapshotSchemaVersion)
 	if err != nil || !found {
 		return nil, incidentsession.ErrUnavailable
 	}

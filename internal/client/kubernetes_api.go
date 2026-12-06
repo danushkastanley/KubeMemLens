@@ -240,7 +240,7 @@ func (c *KubernetesAPIClient) getBounded(ctx context.Context, operation, path st
 	if err != nil {
 		return readTransportError(operation, err)
 	}
-	request.Header.Set(api.SnapshotSchemaHeader, fmt.Sprint(api.CurrentSnapshotSchemaVersion))
+	request.Header.Set(api.SnapshotSchemaHeader, fmt.Sprint(api.ReaderSnapshotSchemaVersion))
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		return readTransportError(operation, err)

@@ -34,6 +34,9 @@ func podForSchema(pod PodSnapshot, version int) PodSnapshot {
 		pod.Memory = memoryWithoutSchema8Evidence(pod.Memory)
 		pod.Containers = containersForSchema(pod.Containers, version)
 	}
+	if version < NotRunningSnapshotSchemaVersion {
+		pod.NotRunning = nil
+	}
 	return pod
 }
 

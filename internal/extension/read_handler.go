@@ -153,9 +153,9 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 		}
 		var page collector.ScopedPodPage
 		if summary {
-			page, err = h.store.PagePodSummariesScoped(scope, h.now(), h.opts.SnapshotTTL, r.URL.Query(), h.generationScope(readScopeKey("pod-summaries", scope)))
+			page, err = h.store.PagePodSummariesScoped(scope, h.now(), h.opts.SnapshotTTL, r.URL.Query(), h.generationScope(readScopeKey("pod-summaries", scope)), h.nestedReadBudget(), schema)
 		} else {
-			page, err = h.store.PagePodsScoped(scope, h.now(), h.opts.SnapshotTTL, r.URL.Query(), h.generationScope(readScopeKey("pods", scope)), h.nestedReadBudget())
+			page, err = h.store.PagePodsScoped(scope, h.now(), h.opts.SnapshotTTL, r.URL.Query(), h.generationScope(readScopeKey("pods", scope)), h.nestedReadBudget(), schema)
 		}
 		if writeReadPageError(w, err) {
 			return
@@ -173,7 +173,7 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
-	pod, found, err := h.store.GetPodBounded(info.Namespace, info.Name, h.now(), h.opts.SnapshotTTL, h.nestedReadBudget())
+	pod, found, err := h.store.GetPodBounded(info.Namespace, info.Name, h.now(), h.opts.SnapshotTTL, h.nestedReadBudget(), schema)
 	if writeReadPageError(w, err) {
 		return
 	}
@@ -201,7 +201,7 @@ func (h *ReadHandler) serveContainers(w http.ResponseWriter, r *http.Request, in
 		return
 	}
 	scope := collector.ReadScope{Namespace: info.Namespace}
-	page, err := h.store.PageContainersScoped(scope, h.now(), h.opts.SnapshotTTL, r.URL.Query(), h.generationScope(readScopeKey("containers", scope)))
+	page, err := h.store.PageContainersScoped(scope, h.now(), h.opts.SnapshotTTL, r.URL.Query(), h.generationScope(readScopeKey("containers", scope)), schema)
 	if writeReadPageError(w, err) {
 		return
 	}
@@ -211,7 +211,7 @@ func (h *ReadHandler) serveContainers(w http.ResponseWriter, r *http.Request, in
 	}
 	writeSnapshotReadJSON(w, schema, api.ContainerMemoryList{
 		TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "ContainerMemoryList"},
-		ListMeta: metav1.ListMeta{Continue: page.Continue}, Items: items,
+		ListMeta: metav1.ListMeta{Continue: page.Continue}, Items: items, NotRunning: page.NotRunning,
 	}, h.opts.MaxResponseBytes)
 }
 

@@ -37,7 +37,7 @@ func pageEverything(store *Store, scope ReadScope, now time.Time) (map[string]in
 	query := url.Values{"limit": {"4"}}
 	tokenScope := "containers:" + scope.Namespace + ":" + store.Generation()
 	for {
-		page, err := store.PageContainersScoped(scope, now, time.Hour, query, tokenScope)
+		page, err := store.PageContainersScoped(scope, now, time.Hour, query, tokenScope, api.CurrentSnapshotSchemaVersion)
 		if err != nil {
 			return nil, err
 		}

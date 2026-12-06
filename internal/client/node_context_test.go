@@ -17,8 +17,8 @@ func TestNodeContextClientUsesBoundedClusterResources(t *testing.T) {
 	denied := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Header.Get(api.SnapshotSchemaHeader) != strconv.Itoa(api.CurrentSnapshotSchemaVersion) || r.Method != http.MethodGet {
-			t.Error("Node read did not negotiate the current schema")
+		if r.Header.Get(api.SnapshotSchemaHeader) != strconv.Itoa(api.ReaderSnapshotSchemaVersion) || r.Method != http.MethodGet {
+			t.Error("Node read did not negotiate the reader schema")
 		}
 		if denied {
 			w.WriteHeader(http.StatusForbidden)

@@ -215,3 +215,23 @@ schema 7 and earlier readers, agents and collectors see what they saw before.
 Incident schemas 1, 2 and 5 never contain it. Per-Pod HugeTLB is not
 collected. No permission, host mount or chart value changes. See
 [ADR 0032](adr/0032-observe-the-pod-cgroup-under-snapshot-schema-8.md).
+
+### Containers that are not running
+
+Snapshot schema 9 adds `notRunning`: the containers Kubernetes places on the
+Node that are waiting, such as in `CrashLoopBackOff`, or that terminated with
+a non-zero exit code, such as `OOMKilled`, and that had no cgroup to measure.
+Each entry carries the container's state, its Kubernetes context and, when the
+agent could read it, the Pod's own cgroup. It carries no memory, so nothing
+that sums, ranks, stores or exports memory reads it as zero. A Pod whose
+containers are all in that list is listed at schema 9 with no measured memory.
+
+Older snapshot schemas project all of it out: a schema 8 or earlier reader sees
+exactly what it saw before, and a Pod with no measured container is not listed.
+An agent at schema 9 posting to an older collector negotiates down and leaves
+the list out; an older agent posting to a newer collector sends none. Metrics,
+history, incident captures, workloads and namespaces do not include these
+containers. The CLI still asks for schema 8 until every reader can show a Pod
+with no measured memory. Only cgroup v2 Nodes report the list. No permission,
+host mount or chart value changes. See
+[ADR 0037](adr/0037-report-containers-that-are-not-running-under-snapshot-schema-9.md).

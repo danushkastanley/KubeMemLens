@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-const CurrentSnapshotSchemaVersion = PodCgroupSnapshotSchemaVersion
+const CurrentSnapshotSchemaVersion = NotRunningSnapshotSchemaVersion
 const CurrentIncidentSchemaVersion = 2
 const CurrentExplanationSchemaVersion = 3
 const CurrentRecommendationSchemaVersion = 1
@@ -29,6 +29,9 @@ type AgentSnapshot struct {
 	// responses and history use NodeContext and never include this batch.
 	VolumeBatch json.RawMessage `json:"volumeBatch,omitempty"`
 	Topology    json.RawMessage `json:"topology,omitempty"`
+	// NotRunning lists containers Kubernetes reports on the Node that have no
+	// cgroup in this scan; schema 9 only. They never appear in Containers.
+	NotRunning []NotRunningContainer `json:"notRunning,omitempty"`
 }
 
 type NodeEnvironment struct {
@@ -70,6 +73,10 @@ type ContainerSnapshot struct {
 type ContainerPage struct {
 	Items    []ContainerSnapshot `json:"items"`
 	Continue string              `json:"continue,omitempty"`
+	// NotRunning holds the not-running containers whose page key falls in this
+	// page's range, so reading every page reads each one once; schema 9 only.
+	// Pages are cut on Items alone.
+	NotRunning []NotRunningContainer `json:"notRunning,omitempty"`
 }
 
 type ContainerContext struct {
@@ -115,6 +122,11 @@ type PodSnapshot struct {
 	// PodCgroup is the Pod's own cgroup, taken from its containers; schema 8
 	// only. Use EffectiveLimit for the Pod-level limit.
 	PodCgroup model.PodCgroupMemory `json:"podCgroup,omitzero"`
+	// NotRunning lists the Pod's containers that are not running and were not
+	// measured; schema 9 only. A Pod with NotRunning and no Containers has no
+	// measured memory, and a summary carries NotRunning only for such a Pod:
+	// see PodIsMeasured.
+	NotRunning []NotRunningContainer `json:"notRunning,omitempty"`
 }
 
 type PodContext struct {
@@ -302,6 +314,9 @@ type ContainerMemoryList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata"`
 	Items           []ContainerMemory `json:"items"`
+	// NotRunning is paged with Items as ContainerPage.NotRunning is; schema 9
+	// only.
+	NotRunning []NotRunningContainer `json:"notRunning,omitempty"`
 }
 
 type WorkloadMemory struct {

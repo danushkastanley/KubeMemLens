@@ -39,9 +39,13 @@ func GenerationScope(scope, generation string) string {
 	return scope + generationSeparator + generation
 }
 
+// keyedContainer is one record of a direct container page. At schema 9 a
+// not-running container is a record too: notRunning is set and item is zero,
+// so both lists share one ordering, one limit and one cursor (ADR 0037).
 type keyedContainer struct {
-	key  string
-	item api.ContainerSnapshot
+	key        string
+	item       api.ContainerSnapshot
+	notRunning *api.NotRunningContainer
 }
 
 type PageSelection struct {
@@ -70,20 +74,23 @@ func writeContainerPage(w http.ResponseWriter, r *http.Request, store *Store, op
 		return
 	}
 
-	containers := store.ListContainers(time.Now().UTC(), opts.SnapshotTTL)
+	now := time.Now().UTC()
+	containers := store.ListContainers(now, opts.SnapshotTTL)
 	items := make([]keyedContainer, len(containers))
 	for index, item := range containers {
 		items[index] = keyedContainer{key: containerSortKey(item), item: item}
+	}
+	if schema >= api.NotRunningSnapshotSchemaVersion {
+		items = append(items, keyNotRunning(store.ListNotRunningScoped(ReadScope{}, now, opts.SnapshotTTL))...)
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].key < items[j].key })
 	start := sort.Search(len(items), func(index int) bool {
 		return items[index].key > after
 	})
 	end := min(start+limit, len(items))
-	pageItems := pageContainerItems(items[start:end])
 	for {
-		page := api.ContainerPage{Items: pageItems}
-		if end < len(items) && len(pageItems) > 0 {
+		page := pageContainerItems(items[start:end])
+		if end < len(items) && end > start {
 			page.Continue = encodeScopedContainerCursor(tokenScope, items[end-1].key)
 		}
 		body, encodeErr := encodeBoundedJSON(api.SnapshotView(page, schema), opts.MaxResponseBytes)
@@ -91,12 +98,11 @@ func writeContainerPage(w http.ResponseWriter, r *http.Request, store *Store, op
 			writeJSONBody(w, http.StatusOK, body)
 			return
 		}
-		if len(pageItems) <= 1 {
+		if end-start <= 1 {
 			writeError(w, http.StatusInsufficientStorage, "one container exceeds the configured maximum response size")
 			return
 		}
-		pageItems = pageItems[:len(pageItems)/2]
-		end = start + len(pageItems)
+		end = start + (end-start)/2
 	}
 }
 
@@ -118,10 +124,16 @@ func containerSortKey(item api.ContainerSnapshot) string {
 	return hex.EncodeToString(digest[:])
 }
 
-func pageContainerItems(items []keyedContainer) []api.ContainerSnapshot {
-	page := make([]api.ContainerSnapshot, len(items))
+// pageContainerItems splits the page's records into its containers and, at
+// schema 9, its not-running containers, each in key order.
+func pageContainerItems(items []keyedContainer) api.ContainerPage {
+	page := api.ContainerPage{Items: make([]api.ContainerSnapshot, 0, len(items))}
 	for index := range items {
-		page[index] = items[index].item
+		if items[index].notRunning != nil {
+			page.NotRunning = append(page.NotRunning, *items[index].notRunning)
+			continue
+		}
+		page.Items = append(page.Items, items[index].item)
 	}
 	return page
 }
@@ -212,4 +224,17 @@ func decodeScopedContainerCursor(token, scope string) (string, error) {
 		return "", ErrContinueExpired
 	}
 	return parts[3], nil
+}
+
+// keyNotRunning keys each not-running container as writeContainerPage keys a
+// container, so both share one ordering and one cursor.
+func keyNotRunning(entries []api.NotRunningContainer) []keyedContainer {
+	items := make([]keyedContainer, len(entries))
+	for index := range entries {
+		entry := entries[index]
+		identity := strings.Join([]string{entry.Namespace, entry.PodName, entry.ContainerName, entry.ContainerID, entry.NodeName}, "\x00")
+		digest := sha256.Sum256([]byte(identity))
+		items[index] = keyedContainer{key: hex.EncodeToString(digest[:]), notRunning: &entry}
+	}
+	return items
 }

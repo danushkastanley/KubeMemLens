@@ -59,30 +59,41 @@ func validatePodCgroupAgreement(containers []api.ContainerSnapshot) error {
 
 // withPodCgroupDeltas sets the Pod cgroup's local event deltas from the
 // previous stored snapshot of the same node, matched by Pod identity, and
-// applies one result to every container of the Pod so they still agree. A Pod
-// not in the previous snapshot is a first sample. Every delta is overwritten.
-func withPodCgroupDeltas(current, previous []api.ContainerSnapshot) {
+// applies one result to every record of the Pod, measured or not, so they still
+// agree. A Pod not in the previous snapshot is a first sample. Every delta is
+// overwritten.
+func withPodCgroupDeltas(containers []api.ContainerSnapshot, notRunning []api.NotRunningContainer, previous nodeSnapshot) {
 	before := map[podResourceKey]model.PodCgroupMemory{}
-	for _, container := range previous {
-		key := podResourceKey{container.Namespace, container.PodName, container.PodUID}
-		if _, found := before[key]; found || container.PodCgroup == (model.PodCgroupMemory{}) {
-			continue
+	remember := func(key podResourceKey, value model.PodCgroupMemory) {
+		if _, found := before[key]; !found && value != (model.PodCgroupMemory{}) {
+			before[key] = value
 		}
-		before[key] = container.PodCgroup
+	}
+	for _, container := range previous.containers {
+		remember(podResourceKey{container.Namespace, container.PodName, container.PodUID}, container.PodCgroup)
+	}
+	for _, entry := range previous.notRunning {
+		remember(podResourceKey{entry.Namespace, entry.PodName, entry.PodUID}, entry.PodCgroup)
 	}
 	after := map[podResourceKey]model.PodCgroupMemory{}
-	for index := range current {
-		container := &current[index]
-		if container.PodCgroup == (model.PodCgroupMemory{}) {
-			continue
+	withDeltas := func(key podResourceKey, value model.PodCgroupMemory) model.PodCgroupMemory {
+		if value == (model.PodCgroupMemory{}) {
+			return value
 		}
-		key := podResourceKey{container.Namespace, container.PodName, container.PodUID}
-		value, computed := after[key]
-		if !computed {
+		computed, done := after[key]
+		if !done {
 			last, hasPrevious := before[key]
-			value = model.WithPodCgroupDeltas(container.PodCgroup, last, hasPrevious)
-			after[key] = value
+			computed = model.WithPodCgroupDeltas(value, last, hasPrevious)
+			after[key] = computed
 		}
-		container.PodCgroup = value
+		return computed
+	}
+	for index := range containers {
+		container := &containers[index]
+		container.PodCgroup = withDeltas(podResourceKey{container.Namespace, container.PodName, container.PodUID}, container.PodCgroup)
+	}
+	for index := range notRunning {
+		entry := &notRunning[index]
+		entry.PodCgroup = withDeltas(podResourceKey{entry.Namespace, entry.PodName, entry.PodUID}, entry.PodCgroup)
 	}
 }

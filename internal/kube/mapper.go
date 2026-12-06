@@ -75,6 +75,7 @@ func BuildPodIndexFromPods(pods []corev1.Pod) PodIndex {
 				ContainerID:    containerID,
 				Runtime:        ContainerRuntime(status.ContainerID),
 				Running:        status.State.Running != nil,
+				State:          containerState(status.State),
 				Context:        context,
 				ContextReduced: reduced,
 			}
@@ -84,6 +85,25 @@ func BuildPodIndexFromPods(pods []corev1.Pod) PodIndex {
 	}
 
 	return idx
+}
+
+// containerState keeps the current state of a container that is waiting or
+// has terminated. A reason the collector would refuse is dropped, as context
+// text is.
+func containerState(state corev1.ContainerState) api.ContainerState {
+	switch {
+	case state.Waiting != nil:
+		return api.ContainerState{Kind: api.ContainerStateWaiting, Reason: boundedText(state.Waiting.Reason, maxContextKindBytes)}
+	case state.Terminated != nil:
+		return api.ContainerState{
+			Kind:       api.ContainerStateTerminated,
+			Reason:     boundedText(state.Terminated.Reason, maxContextKindBytes),
+			ExitCode:   state.Terminated.ExitCode,
+			FinishedAt: state.Terminated.FinishedAt.Time,
+		}
+	default:
+		return api.ContainerState{}
+	}
 }
 
 func containerContext(pod corev1.Pod, status corev1.ContainerStatus) api.ContainerContext {

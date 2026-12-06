@@ -62,6 +62,14 @@ type nodeSnapshot struct {
 	receivedAt  time.Time
 	environment api.NodeEnvironment
 	containers  []api.ContainerSnapshot
+	// notRunning is the schema 9 list of containers that are not running and
+	// were not measured. It is never summed, stored in history or exported.
+	notRunning []api.NotRunningContainer
+}
+
+// records is what the node holds against the store's container capacity.
+func (n nodeSnapshot) records() int {
+	return len(n.containers) + len(n.notRunning)
 }
 
 func NewStore() *Store {
@@ -117,7 +125,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 	if previousNode.capturedAt.IsZero() && s.nodeRecordCountLocked(snapshot.NodeName) >= s.limits.MaxNodes {
 		return 0, ErrStoreCapacity
 	}
-	projectedContainers := s.containerCount - len(previousNode.containers) + len(snapshot.Containers)
+	projectedContainers := s.containerCount - previousNode.records() + len(snapshot.Containers) + len(snapshot.NotRunning)
 	if projectedContainers > s.limits.MaxContainers {
 		return 0, ErrStoreCapacity
 	}
@@ -151,13 +159,20 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 		}
 		containers = append(containers, container)
 	}
-	withPodCgroupDeltas(containers, previousNode.containers)
+	notRunning := make([]api.NotRunningContainer, len(snapshot.NotRunning))
+	for index, entry := range snapshot.NotRunning {
+		entry.CapturedAt, entry.NodeName = snapshot.CapturedAt, snapshot.NodeName
+		entry.Freshness, entry.Completeness = "", ""
+		notRunning[index] = entry
+	}
+	withPodCgroupDeltas(containers, notRunning, previousNode)
 	s.nodes[snapshot.NodeName] = nodeSnapshot{
 		uid:         uid,
 		capturedAt:  snapshot.CapturedAt,
 		receivedAt:  s.now(),
 		environment: snapshot.Environment,
 		containers:  containers,
+		notRunning:  notRunning,
 	}
 	s.containerCount = projectedContainers
 	if s.firstSnapshotAt.IsZero() || snapshot.CapturedAt.Before(s.firstSnapshotAt) {
@@ -378,6 +393,22 @@ func sortContainers(items []api.ContainerSnapshot) {
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i]
 		right := items[j]
+		if left.Namespace != right.Namespace {
+			return left.Namespace < right.Namespace
+		}
+		if left.PodName != right.PodName {
+			return left.PodName < right.PodName
+		}
+		if left.ContainerName != right.ContainerName {
+			return left.ContainerName < right.ContainerName
+		}
+		return left.ContainerID < right.ContainerID
+	})
+}
+
+func sortNotRunning(items []api.NotRunningContainer) {
+	sort.Slice(items, func(i, j int) bool {
+		left, right := items[i], items[j]
 		if left.Namespace != right.Namespace {
 			return left.Namespace < right.Namespace
 		}

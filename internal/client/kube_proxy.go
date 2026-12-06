@@ -204,7 +204,7 @@ func (c *KubeProxyCollectorClient) doRaw(ctx context.Context, serviceName string
 	if c.timeout > 0 {
 		req.Timeout(c.timeout)
 	}
-	req.SetHeader(api.SnapshotSchemaHeader, strconv.Itoa(api.CurrentSnapshotSchemaVersion))
+	req.SetHeader(api.SnapshotSchemaHeader, strconv.Itoa(api.ReaderSnapshotSchemaVersion))
 	stream, err := req.Stream(ctx)
 	if err != nil {
 		return nil, err
