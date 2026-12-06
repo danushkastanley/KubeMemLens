@@ -106,6 +106,28 @@ while IFS= read -r action; do
   fi
 done < <(grep -Eo 'uses: [^[:space:]]+' "$codeql_workflow")
 
+# Workflows that report checks main requires must run for every pull request.
+# A branch or path filter skips some PRs, and a stacked PR retargeted to main
+# starts no new run, so the required check never reports (#495, #498). Keep
+# this list in step with the required checks in
+# hack/community/check_repository_settings.sh.
+for workflow in "$codeql_workflow" .github/workflows/ci.yml; do
+  pull_request_block=$(awk '
+    /^  pull_request:/ { inside = 1; print; next }
+    inside && /^  [^ #]/ { exit }
+    inside { print }
+  ' "$workflow")
+  if [[ -z "$pull_request_block" ]]; then
+    echo "$workflow reports a check main requires but has no pull_request trigger" >&2
+    exit 1
+  fi
+  if grep -Eq '^ +(branches|branches-ignore|paths|paths-ignore):|^  pull_request: *[^ #]' <<<"$pull_request_block"; then
+    echo "$workflow reports a check main requires but filters its pull_request trigger, so some PRs never get the check:" >&2
+    echo "$pull_request_block" >&2
+    exit 1
+  fi
+done
+
 for ecosystem in gomod github-actions docker; do
   require_text .github/dependabot.yml "package-ecosystem: $ecosystem"
 done
