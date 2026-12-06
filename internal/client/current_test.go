@@ -48,7 +48,7 @@ func TestLoadContainerPagesRejectsRepeatedContinuation(t *testing.T) {
 		page.Continue = "same"
 		return nil
 	}
-	if _, err := loadContainerPages(context.Background(), get); err == nil {
+	if _, _, err := loadContainerPages(context.Background(), get); err == nil {
 		t.Fatal("loadContainerPages returned nil error")
 	}
 }

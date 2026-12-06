@@ -55,3 +55,29 @@ func TestPodDropsTheSeverityOnlyReasonOnceARealOneIsKnown(t *testing.T) {
 		}
 	}
 }
+
+// A crash-looping Pod with no measured container ranks above a quiet measured
+// Pod, says why, and does not claim a missing counter window: it has none.
+func TestPodRanksAContainerThatIsNotRunning(t *testing.T) {
+	captured := time.Date(2026, time.March, 2, 9, 30, 0, 0, time.UTC)
+	crashing := api.PodSnapshot{
+		Namespace: "payments", PodName: "worker-5d8f", CapturedAt: captured,
+		Context:    api.PodContext{RestartCount: 6},
+		NotRunning: []api.NotRunningContainer{{ContainerName: "worker", State: api.ContainerState{Kind: api.ContainerStateWaiting, Reason: "CrashLoopBackOff"}}},
+	}
+	quiet := api.PodSnapshot{
+		Namespace: "payments", PodName: "api-7f9c4", CapturedAt: captured,
+		Containers: []api.ContainerSnapshot{{ContainerName: "api", CapturedAt: captured, DeltaWindowKnown: true, DeltaStartedAt: captured.Add(-time.Minute)}},
+		Memory:     model.MemoryBreakdown{TotalBytes: 100 << 20, AnonBytes: 20 << 20},
+	}
+
+	got, baseline := Pod(crashing, captured, time.Minute), Pod(quiet, captured, time.Minute)
+
+	if got.Severity != explain.SeverityMedium || got.Score <= baseline.Score {
+		t.Fatalf("not-running Pod: %s score %d; quiet Pod: %s score %d", got.Severity, got.Score, baseline.Severity, baseline.Score)
+	}
+	want := []string{"a container is not running"}
+	if len(got.Reasons) != len(want) || got.Reasons[0] != want[0] {
+		t.Fatalf("reasons = %q, want %q", got.Reasons, want)
+	}
+}

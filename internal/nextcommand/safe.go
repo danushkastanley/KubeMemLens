@@ -39,3 +39,18 @@ func SafeKind(kind string) bool {
 func isLetter(c byte) bool {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
+
+// SafeReason reports whether value looks like a termination or state reason:
+// a letter followed by letters or digits, at most 64 bytes, as OOMKilled and
+// ContainerCannotRun are.
+func SafeReason(value string) bool {
+	if value == "" || len(value) > 64 || !isLetter(value[0]) {
+		return false
+	}
+	for index := 1; index < len(value); index++ {
+		if !isLetter(value[index]) && (value[index] < '0' || value[index] > '9') {
+			return false
+		}
+	}
+	return true
+}

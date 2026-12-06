@@ -52,8 +52,14 @@ func printPodContext(w interface{ Write([]byte) (int, error) }, pod api.PodSnaps
 		}
 		fmt.Fprintln(w, ")")
 	}
-	fmt.Fprintf(w, "  memory request: %s\n", resourceCoverage(context.MemoryRequestBytes, context.MemoryRequestContainers, len(pod.Containers), "without request"))
-	fmt.Fprintf(w, "  memory limit: %s\n", resourceCoverage(context.MemoryLimitBytes, context.MemoryLimitContainers, len(pod.Containers), "without limit"))
+	// A Pod with no measured container takes its requests and limits from its
+	// not-running containers (internal/aggregate), so it counts those.
+	containers := len(pod.Containers)
+	if !api.PodIsMeasured(pod) {
+		containers = len(pod.NotRunning)
+	}
+	fmt.Fprintf(w, "  memory request: %s\n", resourceCoverage(context.MemoryRequestBytes, context.MemoryRequestContainers, containers, "without request"))
+	fmt.Fprintf(w, "  memory limit: %s\n", resourceCoverage(context.MemoryLimitBytes, context.MemoryLimitContainers, containers, "without limit"))
 	for _, line := range append(resourceview.PodLines(pod), qosview.PodLines(pod)...) {
 		fmt.Fprintln(w, "  "+line)
 	}

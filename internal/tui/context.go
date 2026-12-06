@@ -31,8 +31,8 @@ func podContextLines(pod api.PodSnapshot) []string {
 		"Direct owner:          " + owner,
 		"Workload:              " + workload,
 		fmt.Sprintf("Restarts:              %d", context.RestartCount),
-		"Container requests:    " + tuiResourceCoverage(context.MemoryRequestBytes, context.MemoryRequestContainers, len(pod.Containers)),
-		"Container limits:      " + tuiResourceCoverage(context.MemoryLimitBytes, context.MemoryLimitContainers, len(pod.Containers)),
+		"Container requests:    " + tuiResourceCoverage(context.MemoryRequestBytes, context.MemoryRequestContainers, podContainerCount(pod)),
+		"Container limits:      " + tuiResourceCoverage(context.MemoryLimitBytes, context.MemoryLimitContainers, podContainerCount(pod)),
 	}
 	if !context.CreatedAt.IsZero() {
 		lines = append(lines, "Created:               "+context.CreatedAt.UTC().Format(time.RFC3339))

@@ -27,6 +27,15 @@ func presentPod(pod api.PodSnapshot, barWidth int, ascii bool) memoryPresentatio
 	presentation.limit = limitLabel(pod.LimitView(), 8, ascii)
 	presentation.signal = podIncidentLabel(pod)
 	presentation.severity = severityLabel(explain.AnalyzePodMemory(pod).Severity)
+	if len(pod.NotRunning) > 0 {
+		// A container that is not running is a diagnosis of its own, which
+		// memory composition alone cannot give.
+		presentation.severity = severityLabel(explain.AnalyzePod(pod).Severity)
+	}
+	if !api.PodIsMeasured(pod) {
+		// Nothing was measured, so there is no composition to draw.
+		presentation.composition, presentation.signal = "-", "not running"
+	}
 	return presentation
 }
 

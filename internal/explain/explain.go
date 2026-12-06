@@ -50,9 +50,12 @@ func AnalyzePod(pod api.PodSnapshot) Result {
 }
 
 func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
+	if entry, found := currentOOMKill(pod.NotRunning); found {
+		return finalisePod(currentOOMKillResult(entry, now), pod)
+	}
 	if recentOOMTermination(pod.Context, now) {
 		window := now.Sub(pod.Context.LastTerminationFinishedAt).Round(time.Second)
-		return attachPodEvidenceWindow(finaliseResult(Result{
+		return finalisePod(Result{
 			Diagnosis: DiagnosisOOMRisk,
 			Summary:   "A container in this Pod was recently terminated by the OOM killer.",
 			LikelyExplanation: "Kubernetes termination state provides recent OOM evidence even when the replacement container has a new cgroup and reset counters. " +
@@ -71,9 +74,9 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 			},
 			Confidence:       ConfidenceHigh,
 			ConfidenceReason: "Kubernetes recorded a recent OOMKilled termination for this Pod.",
-		}, pod.Memory), pod)
+		}, pod)
 	}
-	result := AnalyzePodMemory(pod)
+	result := podMemoryResult(pod)
 	if strings.EqualFold(pod.Context.NodeMemoryPressure, "True") {
 		result.Signals = append(result.Signals, "Kubernetes Node condition MemoryPressure=True")
 		if pod.Context.NodeMemoryAllocatableKnown {
@@ -82,7 +85,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 		if result.Diagnosis == DiagnosisNormal {
 			result.Diagnosis = DiagnosisPressure
 			result.Summary = "The node is reporting memory pressure."
-			result.LikelyExplanation = "The container cgroup does not show a stronger local diagnosis, but the Kubernetes Node condition indicates node-wide memory pressure that can cause reclaim or eviction impact."
+			result.LikelyExplanation = nodePressureExplanation(pod)
 			result.SuggestedChecks = []string{
 				"Inspect node allocatable memory, eviction events, and the largest neighbouring workloads.",
 				"Compare node MemoryPressure transition time with workload symptoms.",
@@ -95,6 +98,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 	if container, found := containerNearestLimit(pod.Containers); found && severityFor(result.Diagnosis) == SeverityInfo {
 		result = withConfidence(containerLimitRisk(container, pod), container.Memory)
 	}
+	result = withNotRunningDiagnosis(result, pod)
 	if pod.Context.MemoryLimitContainers == len(pod.Containers) && pod.Context.MemoryLimitBytes > 0 {
 		result.Signals = append(result.Signals, fmt.Sprintf("configured container limits total %s", model.FormatCompactBytes(pod.Context.MemoryLimitBytes)))
 	}
@@ -123,7 +127,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 			pod.Memory.RefaultAnonDelta+pod.Memory.RefaultFileDelta, pod.Memory.MajorPageFaultsDelta,
 		))
 	}
-	return attachPodEvidenceWindow(finaliseResult(result, pod.Memory), pod)
+	return finalisePod(result, pod)
 }
 
 func recentOOMTermination(context api.PodContext, now time.Time) bool {

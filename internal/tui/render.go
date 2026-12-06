@@ -400,7 +400,7 @@ func (m appModel) renderPods(width int) string {
 			}
 			lines = append(lines, prefix+tableRow([]string{
 				identity,
-				memmodel.FormatCompactBytes(item.Memory.TotalBytes),
+				podTotalCell(item),
 				podLimitCell(item, widths[2], false),
 				presentation.composition,
 				presentation.severity + " " + trend,

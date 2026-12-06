@@ -269,13 +269,16 @@ func (m *appModel) clearRevokedData() {
 func (m *appModel) updatePodTrends(next []api.PodSnapshot) {
 	previous := make(map[string]uint64, len(m.data.Pods))
 	for _, pod := range m.data.Pods {
-		previous[podKey(pod.Namespace, pod.PodName)] = pod.Memory.TotalBytes
+		// A Pod with nothing measured has no figure to compare later.
+		if api.PodIsMeasured(pod) {
+			previous[podKey(pod.Namespace, pod.PodName)] = pod.Memory.TotalBytes
+		}
 	}
 	trends := make(map[string]int8, len(next))
 	for _, pod := range next {
 		key := podKey(pod.Namespace, pod.PodName)
 		before, ok := previous[key]
-		if !ok || pod.Memory.TotalBytes == before {
+		if !ok || !api.PodIsMeasured(pod) || pod.Memory.TotalBytes == before {
 			trends[key] = 0
 		} else if pod.Memory.TotalBytes > before {
 			trends[key] = 1

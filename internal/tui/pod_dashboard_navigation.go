@@ -1,6 +1,10 @@
 package tui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/danushkastanley/kube-memlens/internal/api"
+)
 
 type podPanel int
 
@@ -34,7 +38,15 @@ type podDashboardState struct {
 }
 
 func (m appModel) isPodDashboard() bool {
-	return !m.restricted() && m.view == viewDetail && m.detail.kind == entityPod && m.detailSection == detailMemory && !m.podDashboard.raw
+	return !m.restricted() && m.view == viewDetail && m.detail.kind == entityPod && m.detailSection == detailMemory && !m.podDashboard.raw &&
+		m.detailPodIsMeasured()
+}
+
+// detailPodIsMeasured is false for a Pod with no measured container: the
+// dashboard's panels are byte figures, so its detail lines are shown instead.
+func (m appModel) detailPodIsMeasured() bool {
+	pod, found := m.findPod(m.detail.namespace, m.detail.podName)
+	return !found || api.PodIsMeasured(pod)
 }
 
 func (m *appModel) rememberPodDashboard(ref entityRef) {

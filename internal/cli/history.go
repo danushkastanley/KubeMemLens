@@ -37,6 +37,10 @@ func newHistoryCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 				return collectorUnavailableError(opts, description, err)
 			}
 			if len(series) == 0 {
+				if podNotRunning(cmd.Context(), reader, namespace, args[0]) {
+					return fmt.Errorf("no history for Pod %s/%s: none of its containers is running, so nothing is measured; run kubectl memlens explain pod %s -n %s for their state",
+						namespace, args[0], args[0], namespace)
+				}
 				return fmt.Errorf("no recent history for Pod %s/%s", namespace, args[0])
 			}
 			if since > 0 {

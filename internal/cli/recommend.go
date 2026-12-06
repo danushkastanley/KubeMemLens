@@ -17,13 +17,15 @@ import (
 )
 
 type recommendationDocument struct {
-	SchemaVersion     int                        `json:"schemaVersion"`
-	GeneratedAt       time.Time                  `json:"generatedAt"`
-	Target            explanationTarget          `json:"target"`
-	Finding           findingEvidence            `json:"finding"`
-	Recommendations   []recommend.Recommendation `json:"recommendations"`
-	ProfilerHandoffs  []profiler.Result          `json:"profilerHandoffs,omitempty"`
-	AutomaticMutation bool                       `json:"automaticMutation"`
+	SchemaVersion int               `json:"schemaVersion"`
+	GeneratedAt   time.Time         `json:"generatedAt"`
+	Target        explanationTarget `json:"target"`
+	Finding       findingEvidence   `json:"finding"`
+	// NotRunning lists the Pod's containers that are not running (ADR 0037).
+	NotRunning        []explain.NotRunningContainer `json:"notRunning,omitempty"`
+	Recommendations   []recommend.Recommendation    `json:"recommendations"`
+	ProfilerHandoffs  []profiler.Result             `json:"profilerHandoffs,omitempty"`
+	AutomaticMutation bool                          `json:"automaticMutation"`
 }
 
 func newRecommendCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
@@ -140,6 +142,12 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 func podRecommendation(target explanationTarget, pod api.PodSnapshot, now time.Time) recommendationDocument {
 	document := recommendationOutput(target, explain.AnalyzePodAt(pod, now), now)
 	document.Recommendations = append(document.Recommendations, recommend.ForPodMemoryQoS([]api.PodSnapshot{pod})...)
+	if len(pod.NotRunning) > 0 {
+		var check shapeCheck
+		document.NotRunning = explain.NotRunningContainers(pod)
+		check.notRunning(document.NotRunning)
+		document.Finding.Caveats = append(document.Finding.Caveats, check.notShown...)
+	}
 	return document
 }
 

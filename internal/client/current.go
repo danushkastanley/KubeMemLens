@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"github.com/danushkastanley/kube-memlens/internal/aggregate"
 	"github.com/danushkastanley/kube-memlens/internal/api"
@@ -42,41 +43,39 @@ func loadCurrentSnapshot(ctx context.Context, get pageGetter) (CurrentSnapshot, 
 }
 
 func loadCurrentSnapshotForScope(ctx context.Context, get pageGetter, scope ReadScope) (CurrentSnapshot, error) {
-	containers, err := loadContainerPages(ctx, get)
+	if err := scope.validate(); err != nil {
+		return CurrentSnapshot{}, err
+	}
+	containers, notRunning, err := loadContainerPages(ctx, get)
 	if err != nil {
 		return CurrentSnapshot{}, err
 	}
-	containers, err = filterContainersForScope(containers, scope)
-	if err != nil {
-		return CurrentSnapshot{}, err
+	if !scope.AllNamespaces {
+		containers = slices.DeleteFunc(containers, func(item api.ContainerSnapshot) bool { return item.Namespace != scope.Namespace })
+		notRunning = slices.DeleteFunc(notRunning, func(item api.NotRunningContainer) bool { return item.Namespace != scope.Namespace })
 	}
-	pods := aggregate.Pods(containers)
+	return currentSnapshot(containers, notRunning), nil
+}
+
+// currentSnapshot builds Pods from measured containers and attaches the
+// not-running containers of a schema 9 read (ADR 0037). Namespaces and
+// workloads sum measured Pods only.
+func currentSnapshot(containers []api.ContainerSnapshot, notRunning []api.NotRunningContainer) CurrentSnapshot {
+	pods := aggregate.WithNotRunning(aggregate.Pods(containers), notRunning)
 	return CurrentSnapshot{
 		Containers: containers,
 		Pods:       pods,
 		Namespaces: aggregate.Namespaces(pods),
 		Workloads:  aggregate.Workloads(pods),
-	}, nil
+	}
 }
 
-func filterContainersForScope(containers []api.ContainerSnapshot, scope ReadScope) ([]api.ContainerSnapshot, error) {
-	if err := scope.validate(); err != nil {
-		return nil, err
-	}
-	if scope.AllNamespaces {
-		return containers, nil
-	}
-	items := make([]api.ContainerSnapshot, 0, len(containers))
-	for _, container := range containers {
-		if container.Namespace == scope.Namespace {
-			items = append(items, container)
-		}
-	}
-	return items, nil
-}
-
-func loadContainerPages(ctx context.Context, get pageGetter) ([]api.ContainerSnapshot, error) {
+// loadContainerPages reads every container page. At schema 9 a page's
+// not-running containers are records of the page too: a page holding only
+// them is not empty, and they count towards the page and client maxima.
+func loadContainerPages(ctx context.Context, get pageGetter) ([]api.ContainerSnapshot, []api.NotRunningContainer, error) {
 	items := make([]api.ContainerSnapshot, 0, clientContainerPageSize)
+	var notRunning []api.NotRunningContainer
 	continuation := ""
 	seen := map[string]struct{}{}
 	for {
@@ -86,23 +85,25 @@ func loadContainerPages(ctx context.Context, get pageGetter) ([]api.ContainerSna
 		}
 		var page api.ContainerPage
 		if err := get(ctx, path, &page); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if len(page.Items) > clientContainerPageSize {
-			return nil, fmt.Errorf("collector returned %d containers in one page; maximum is %d", len(page.Items), clientContainerPageSize)
+		records := len(page.Items) + len(page.NotRunning)
+		if records > clientContainerPageSize {
+			return nil, nil, fmt.Errorf("collector returned %d containers in one page; maximum is %d", records, clientContainerPageSize)
 		}
-		if len(items)+len(page.Items) > clientMaxContainers {
-			return nil, fmt.Errorf("collector response exceeds client maximum of %d containers", clientMaxContainers)
+		if len(items)+len(notRunning)+records > clientMaxContainers {
+			return nil, nil, fmt.Errorf("collector response exceeds client maximum of %d containers", clientMaxContainers)
 		}
 		items = append(items, page.Items...)
+		notRunning = append(notRunning, page.NotRunning...)
 		if page.Continue == "" {
-			return items, nil
+			return items, notRunning, nil
 		}
-		if len(page.Items) == 0 {
-			return nil, fmt.Errorf("collector returned an empty page with a continuation token")
+		if records == 0 {
+			return nil, nil, fmt.Errorf("collector returned an empty page with a continuation token")
 		}
 		if _, duplicate := seen[page.Continue]; duplicate {
-			return nil, fmt.Errorf("collector repeated a continuation token")
+			return nil, nil, fmt.Errorf("collector repeated a continuation token")
 		}
 		seen[page.Continue] = struct{}{}
 		continuation = page.Continue

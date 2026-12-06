@@ -155,7 +155,17 @@ func registerReads(mux *http.ServeMux, store *Store, opts HandlerOptions) {
 		writeSnapshotJSON(w, r, store.ListContainers(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
 	}))
 	mux.HandleFunc("/api/v1/pods", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		writeSnapshotJSON(w, r, store.ListPodsWithNotRunning(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
+		schema, err := readSnapshotSchema(w, r)
+		if err != nil {
+			return
+		}
+		// Below schema 9 a Pod is built from its measured containers alone,
+		// so its context is exactly what an older reader saw before.
+		pods := store.ListPods(time.Now().UTC(), opts.SnapshotTTL)
+		if schema >= api.NotRunningSnapshotSchemaVersion {
+			pods = store.ListPodsWithNotRunning(time.Now().UTC(), opts.SnapshotTTL)
+		}
+		writeBoundedJSON(w, api.SnapshotView(pods, schema), opts.MaxResponseBytes)
 	}))
 	mux.HandleFunc("/api/v1/namespaces", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		writeSnapshotJSON(w, r, store.ListNamespaces(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)

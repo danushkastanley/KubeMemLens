@@ -23,7 +23,7 @@ corpora's headline scores. CI retains the paired reports for 14 days.
 
 ## Taxonomy and labels
 
-Corpus and taxonomy version 1 cover every ID in `internal/recommend`. The rule
+Corpus and taxonomy version 1 cover every ID in `internal/recommend`. Three synthetic cases added with ADR 0037 cover `investigate-container-restarts`: a Pod with nothing measured in `CrashLoopBackOff`, a measured Pod with a sidecar that exited with an error, and the boundary where a recent `OOMKilled` termination keeps `investigate-oom-evidence`. The rule
 inventory in `types.go` maps each ID to its evidence requirements. An AST-based
 test requires new production IDs to enter this inventory. Every non-safety rule
 needs positive and negative labels. The read-only guard needs positive coverage

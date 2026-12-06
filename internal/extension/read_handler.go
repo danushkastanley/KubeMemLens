@@ -126,11 +126,9 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 		}
 		now := h.now()
 		series, reliability := h.store.ListPodHistoryWithReliability(info.Namespace, info.Name, "", now)
-		if len(series) == 0 {
-			if _, found := h.store.GetPod(info.Namespace, info.Name, now, h.opts.SnapshotTTL); !found {
-				writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
-				return
-			}
+		if len(series) == 0 && !h.podExists(info.Namespace, info.Name, now, schema) {
+			writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
+			return
 		}
 		writeBoundedReadJSON(w, api.PodMemoryHistory{
 			TypeMeta:    metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "PodMemoryHistory"},
@@ -409,4 +407,16 @@ func writeReadError(w http.ResponseWriter, status int, reason metav1.StatusReaso
 
 func writeSnapshotReadJSON(w http.ResponseWriter, schema int, value any, maxBytes int) {
 	writeBoundedReadJSON(w, api.SnapshotView(value, schema), maxBytes)
+}
+
+// podExists reports whether the Pod is current. At schema 9 the store also
+// returns a Pod whose containers are all not running (ADR 0037): its history
+// is empty because nothing is measured, which is not an unknown Pod. Below
+// schema 9 the store never returns such a Pod, so older readers still get 404.
+func (h *ReadHandler) podExists(namespace, name string, now time.Time, schema int) bool {
+	if _, found := h.store.GetPod(namespace, name, now, h.opts.SnapshotTTL); found {
+		return true
+	}
+	_, found, err := h.store.GetPodBounded(namespace, name, now, h.opts.SnapshotTTL, h.nestedReadBudget(), schema)
+	return err == nil && found
 }

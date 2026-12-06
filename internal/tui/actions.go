@@ -183,6 +183,9 @@ func captureResult(request actionRequest) (actionResult, error) {
 	if !ok {
 		return actionResult{}, fmt.Errorf("capture currently requires a selected Pod or container")
 	}
+	if !api.PodIsMeasured(pod) {
+		return actionResult{}, fmt.Errorf("capture Pod %s/%s: %w", pod.Namespace, pod.PodName, incident.ErrNothingMeasured)
+	}
 	absolute, err := filepath.Abs(request.outputPath)
 	if err != nil {
 		return actionResult{}, fmt.Errorf("resolve capture path: %w", err)

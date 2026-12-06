@@ -15,9 +15,9 @@ import (
 const NotRunningSnapshotSchemaVersion = 9
 
 // ReaderSnapshotSchemaVersion is the schema the CLI asks the collector for.
-// It stays below NotRunningSnapshotSchemaVersion until every reader can show a
-// Pod with no measured memory without reading it as zero bytes.
-const ReaderSnapshotSchemaVersion = PodCgroupSnapshotSchemaVersion
+// Every reader shows a Pod with no measured memory as not running, never as
+// zero bytes, so the CLI reads schema 9 (ADR 0037 section 8).
+const ReaderSnapshotSchemaVersion = NotRunningSnapshotSchemaVersion
 
 // Container states a NotRunningContainer can report.
 const (

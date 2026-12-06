@@ -58,14 +58,15 @@ func (r *Result) FitWithin(fits func(Result) bool) {
 	}
 }
 
-// HiddenValueWarnings names each field left empty because its value was not a
-// plain Kubernetes name. Call it once the findings are final.
+// HiddenValueWarnings names each field left empty because its value did not
+// have the shape of a Kubernetes name or reason. Call it once the findings are
+// final.
 func (r Result) HiddenValueWarnings() []output.Warning {
 	warnings := []output.Warning{}
 	for index, finding := range r.Report.Findings {
-		for _, field := range finding.hidden {
+		for _, hidden := range finding.hidden {
 			warnings = append(warnings, output.Warning{Code: "value-not-shown",
-				Message: fmt.Sprintf("findings[%d].%s was not shown because it is not a plain Kubernetes name", index, field)})
+				Message: fmt.Sprintf("findings[%d].%s was not shown because it is not a plain %s", index, hidden.field, hidden.what)})
 		}
 	}
 	return warnings

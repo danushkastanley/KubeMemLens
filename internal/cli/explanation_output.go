@@ -14,16 +14,19 @@ import (
 )
 
 type explanationDocument struct {
-	SchemaVersion int                 `json:"schemaVersion"`
-	GeneratedAt   time.Time           `json:"generatedAt"`
-	Target        explanationTarget   `json:"target"`
-	Memory        memoryEvidence      `json:"memory"`
-	Finding       findingEvidence     `json:"finding"`
-	Kubernetes    *kubernetesEvidence `json:"kubernetes,omitempty"`
-	PodCgroup     *podCgroupEvidence  `json:"podCgroup,omitempty"`
-	Containers    []containerEvidence `json:"containers,omitempty"`
-	Replicas      []replicaEvidence   `json:"replicas,omitempty"`
-	NextCommands  []string            `json:"nextCommands"`
+	SchemaVersion int               `json:"schemaVersion"`
+	GeneratedAt   time.Time         `json:"generatedAt"`
+	Target        explanationTarget `json:"target"`
+	// Memory is absent for a Pod with no measured container (schema 7).
+	Memory     *memoryEvidence     `json:"memory,omitempty"`
+	Finding    findingEvidence     `json:"finding"`
+	Kubernetes *kubernetesEvidence `json:"kubernetes,omitempty"`
+	PodCgroup  *podCgroupEvidence  `json:"podCgroup,omitempty"`
+	// NotRunning lists the Pod's containers that are not running (ADR 0037).
+	NotRunning   []explain.NotRunningContainer `json:"notRunning,omitempty"`
+	Containers   []containerEvidence           `json:"containers,omitempty"`
+	Replicas     []replicaEvidence             `json:"replicas,omitempty"`
+	NextCommands []string                      `json:"nextCommands"`
 }
 
 type explanationTarget struct {
@@ -174,7 +177,6 @@ func podExplanationDocumentAt(pod api.PodSnapshot, at time.Time) explanationDocu
 		SchemaVersion: api.CurrentExplanationSchemaVersion,
 		GeneratedAt:   time.Now().UTC(),
 		Target:        explanationTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.PodName},
-		Memory:        memoryOutput(pod.Memory),
 		PodCgroup:     podCgroupOutput(pod),
 		Finding:       findingOutput(result),
 		Kubernetes: &kubernetesEvidence{
@@ -192,6 +194,13 @@ func podExplanationDocumentAt(pod api.PodSnapshot, at time.Time) explanationDocu
 			MemoryEmptyDirLimits:  pod.Context.MemoryEmptyDirLimitBytes,
 		},
 		NextCommands: podNextCommands(pod),
+	}
+	if api.PodIsMeasured(pod) {
+		memory := memoryOutput(pod.Memory)
+		document.Memory = &memory
+	}
+	if len(pod.NotRunning) > 0 {
+		document.NotRunning = explain.NotRunningContainers(pod)
 	}
 	for _, container := range pod.Containers {
 		entry := containerEvidence{MemoryQoS: explain.InterpretMemoryQoS(container), Name: container.ContainerName, Resources: container.Context.Resources, Memory: memoryOutput(container.Memory), Finding: findingOutput(explain.AnalyzeContainer(container))}
@@ -222,7 +231,7 @@ func workloadExplanationDocument(workload api.WorkloadSnapshot) explanationDocum
 		SchemaVersion: api.CurrentExplanationSchemaVersion,
 		GeneratedAt:   time.Now().UTC(),
 		Target:        explanationTarget{Kind: workload.Kind, Namespace: workload.Namespace, Name: workload.Name},
-		Memory:        memoryOutput(workload.Memory),
+		Memory:        new(memoryOutput(workload.Memory)),
 		Finding:       findingOutput(explain.AnalyzeWorkload(workload)),
 		NextCommands:  workloadNextCommands(workload),
 	}

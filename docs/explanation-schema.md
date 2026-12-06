@@ -1,6 +1,6 @@
 # Machine-readable Explanation Schema
 
-`kubectl memlens explain pod ... -o json|yaml` and `explain workload ... -o json|yaml` emit explanation schema version `3`, or version `6` when the document carries Pod cgroup, zswap or `oom_group_kill` evidence. Version 2 introduced Pod resources; version 3 adds per-container MemoryQoS interpretation; version 6 adds the Pod cgroup (see [below](#pod-cgroup-in-version-6)).
+`kubectl memlens explain pod ... -o json|yaml` and `explain workload ... -o json|yaml` emit explanation schema version `3`, version `6` when the document carries Pod cgroup, zswap or `oom_group_kill` evidence, or version `7` for a Pod with no measured memory. Version 2 introduced Pod resources; version 3 adds per-container MemoryQoS interpretation; version 6 adds the Pod cgroup (see [below](#pod-cgroup-in-version-6)); version 7 leaves `memory` out for a Pod none of whose containers is running (see [below](#containers-that-are-not-running-in-version-7)).
 
 The contract contains:
 
@@ -110,6 +110,37 @@ The Pod cgroup is a kernel measurement and stays separate from the Kubernetes
 API budget under `kubernetes.resources` and `kubernetes.effectiveResources`.
 MemoryQoS keeps `scope: container-cgroup`; the Pod cgroup's `memory.min`,
 `memory.low` and `memory.high` are not collected.
+
+## Containers that are not running in version 7
+
+Collectors of snapshot schema 9 report the containers that Kubernetes places on
+a Node but that are waiting, such as in `CrashLoopBackOff`, or that terminated
+with a non-zero exit code, and that have no cgroup to measure
+([ADR 0037](adr/0037-report-containers-that-are-not-running-under-snapshot-schema-9.md)).
+
+- `notRunning`, on a Pod document, lists each such container in the Pod's
+  order: `name`; `state`, `waiting` or `terminated`; `reason`; `exitCode` and
+  `finishedAt` for a terminated container; `restarts`; and
+  `lastTerminationReason`, `lastTerminationExitCode` and
+  `lastTerminationFinishedAt` when Kubernetes reports a last termination.
+  `name`, `reason` and `lastTerminationReason` are written as the empty string,
+  with a caveat, when they are not a plain Kubernetes name or reason. The field
+  is optional and additive: a measured Pod's document that carries it keeps
+  version 3 or 6.
+- A Pod whose containers are all not running has no measured memory. Its
+  document is version `7` and has no `memory` object, so a reader cannot take
+  the missing values as zero bytes. Version 7 is otherwise version 6: `podCgroup`
+  is present when the agent read the Pod's own cgroup through its sandbox. Its diagnosis comes from Kubernetes status,
+  and `finding.caveats` says nothing was measured.
+
+The `not-running` diagnosis is medium severity with high confidence, and
+applies only when no stronger diagnosis exists. A container whose current state
+is `terminated` with `OOMKilled`, however old, and a last termination with
+`OOMKilled` in the past 15 minutes still give `oom-risk`; memory pressure and
+limit risk also win. Workload documents never include a Pod with no measured
+memory. `kubectl memlens recommend pod` adds `investigate-container-restarts`
+for `not-running` and adds the same `notRunning` field, without changing the
+recommendation schema version.
 
 ## Restricted evidence
 

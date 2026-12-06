@@ -58,7 +58,7 @@ func (m appModel) renderPodDashboard() string {
 		return m.dashboardPanel(title, content, box.width, box.height, m.podDashboard.panel == id)
 	}
 	if !m.podDashboardWide() {
-		summary := fmt.Sprintf("%s · limit %s · %s", memmodel.FormatCompactBytes(pod.Memory.TotalBytes), podLimit(pod), explain.AnalyzePod(pod).Diagnosis)
+		summary := fmt.Sprintf("%s · limit %s · %s", podTotalCell(pod), podLimit(pod), explain.AnalyzePod(pod).Diagnosis)
 		return truncate(summary, m.layout().width) + "\n" +
 			styleHelp("Tab: next panel · e: all evidence") + "\n" + panel(m.podDashboard.panel)
 	}

@@ -57,10 +57,15 @@ func Pods(containers []api.ContainerSnapshot) []api.PodSnapshot {
 	return pods
 }
 
-// Namespaces rolls Pod snapshots up to namespace summaries.
+// Namespaces rolls Pod snapshots up to namespace summaries. A Pod with no
+// measured container has no memory to add, so it is left out, as the
+// collector leaves it out of its own namespace rollups (ADR 0037).
 func Namespaces(pods []api.PodSnapshot) []api.NamespaceSnapshot {
 	byNamespace := map[string]*api.NamespaceSnapshot{}
 	for _, pod := range pods {
+		if !api.PodIsMeasured(pod) {
+			continue
+		}
 		ns := byNamespace[pod.Namespace]
 		if ns == nil {
 			ns = &api.NamespaceSnapshot{Namespace: pod.Namespace}
@@ -88,6 +93,11 @@ func Workloads(pods []api.PodSnapshot) []api.WorkloadSnapshot {
 	byWorkload := map[string]*api.WorkloadSnapshot{}
 	keys := []string{}
 	for _, pod := range pods {
+		// A Pod with no measured container is left out, as it is of the
+		// collector's workload rollups: it has no memory to sum or rank.
+		if !api.PodIsMeasured(pod) {
+			continue
+		}
 		kind, name := podWorkload(pod)
 		key := strings.Join([]string{pod.Namespace, kind, name}, "\x00")
 		workload := byWorkload[key]
@@ -151,13 +161,7 @@ func addContainerContext(pod *api.PodContext, container api.ContainerContext) {
 		pod.MemoryLimitBytes += container.MemoryLimitBytes
 		pod.MemoryLimitContainers++
 	}
-	pod.RestartCount += container.RestartCount
-	if container.LastTerminationKnown && (!pod.LastTerminationKnown || container.LastTerminationFinishedAt.After(pod.LastTerminationFinishedAt)) {
-		pod.LastTerminationKnown = true
-		pod.LastTerminationReason = container.LastTerminationReason
-		pod.LastTerminationExitCode = container.LastTerminationExitCode
-		pod.LastTerminationFinishedAt = container.LastTerminationFinishedAt
-	}
+	addRestartContext(pod, container)
 	setFirst(&pod.QoSClass, container.QoSClass)
 	setFirst(&pod.Phase, container.PodPhase)
 	if pod.CreatedAt.IsZero() || (!container.PodCreatedAt.IsZero() && container.PodCreatedAt.Before(pod.CreatedAt)) {

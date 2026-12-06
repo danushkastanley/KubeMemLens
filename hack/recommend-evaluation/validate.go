@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const corpusFields = "|schemaVersion|cases|id|family|provenance|memory|volume|replica|expected|source|consent|sanitisation|receiptSHA256|charge|anon|file|shmem|slab|slabUnreclaimable|dirty|writeback|socket|pageTables|min|low|high|max|oom|oomKill|maxEvents|highEvents|deltasKnown|localEvents|psiSome|psiFull|terminationAgeSeconds|stale|capacity|used|available|inodes|inodesFree|memoryBacked|ageSeconds|health|charges|referenceState|changeHistory|diagnosis|confidence|checks|prohibited|abstain|evidence|safety|"
+const corpusFields = "|schemaVersion|cases|id|family|provenance|memory|volume|replica|expected|source|consent|sanitisation|receiptSHA256|charge|anon|file|shmem|slab|slabUnreclaimable|dirty|writeback|socket|pageTables|min|low|high|max|oom|oomKill|maxEvents|highEvents|deltasKnown|localEvents|psiSome|psiFull|terminationAgeSeconds|stale|notRunning|nothingMeasured|capacity|used|available|inodes|inodesFree|memoryBacked|ageSeconds|health|charges|referenceState|changeHistory|diagnosis|confidence|checks|prohibited|abstain|evidence|safety|"
 
 var errCorpus = errors.New("invalid or unbounded recommendation corpus")
 var fixtureID = regexp.MustCompile(`^(memory|volume|qos|replica)-[a-z0-9-]{1,64}$`)
@@ -155,6 +155,9 @@ func validateCase(c Case) error {
 		if (c.Memory.PSISome == nil) != (c.Memory.PSIFull == nil) {
 			return errCorpus
 		}
+		if !slices.Contains([]string{"", "waiting-crash-loop", "terminated-error"}, m.NotRunning) || (m.NothingMeasured && (m.NotRunning == "" || m.Charge != 0 || m.Max != nil)) {
+			return errCorpus
+		}
 	}
 	if v := c.Volume; v != nil {
 		if v.AgeSeconds < 0 || v.AgeSeconds > 600 || !slices.Contains([]string{"unreported", "healthy", "adverse", "conflicting"}, v.Health) {
@@ -184,7 +187,7 @@ func validateCase(c Case) error {
 
 func validateLabels(c Case) error {
 	diagnoses := map[string][]string{
-		"memory":  {"oom-risk", "memory-pressure", "limit-risk", "rss-heavy", "cache-heavy", "tmpfs-heavy", "slab-heavy", "dirty-writeback-heavy", "mixed", "normal"},
+		"memory":  {"oom-risk", "memory-pressure", "limit-risk", "rss-heavy", "cache-heavy", "tmpfs-heavy", "slab-heavy", "dirty-writeback-heavy", "mixed", "normal", "not-running"},
 		"volume":  {"storage-info", "storage-high"},
 		"qos":     {"observed", "unavailable", "stale", "resize-unsettled", "potentially-stale-or-inconsistent"},
 		"replica": {"replica-none", "replica-higher", "replica-lower", "replica-insufficient-peers"},

@@ -14,6 +14,11 @@ import (
 // reader of schema 3 keeps working for replays and older agents.
 const podCgroupExplanationSchemaVersion = 6
 
+// notRunningExplanationSchemaVersion is schema 6 for a Pod with no measured
+// container (ADR 0037): memory is absent rather than zero, and notRunning says
+// why. Any other document keeps its version; notRunning alone is additive.
+const notRunningExplanationSchemaVersion = 7
+
 // podCgroupEvidence is the Pod's own cgroup. Unknown values have known=false;
 // recentEvents.known=false means no delta was computed, so no count is recent.
 type podCgroupEvidence struct {
@@ -65,7 +70,10 @@ func oomGroupKillOutput(memory model.MemoryBreakdown) *uint64 {
 }
 
 func explanationSchemaVersion(document explanationDocument) int {
-	carries := document.PodCgroup != nil || memoryCarriesSchema6(document.Memory)
+	if document.Memory == nil {
+		return notRunningExplanationSchemaVersion
+	}
+	carries := document.PodCgroup != nil || memoryCarriesSchema6(*document.Memory)
 	for _, container := range document.Containers {
 		carries = carries || memoryCarriesSchema6(container.Memory)
 	}

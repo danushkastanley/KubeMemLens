@@ -160,6 +160,11 @@ error that says so.
 | `source` | `local` (the default) or `prometheus`, where the adapter is enabled. A container needs `prometheus` |
 | `metric` | For the adapter only: `cgroup-charge`, `working-set` or `rss`. `local` has `cgroup-charge` only |
 
+A Pod none of whose containers is running has no points, because nothing is
+measured. The result is then an error that says so and points to
+`memlens_explain`, which shows the containers' state, restarts and last
+termination.
+
 A result is bounded, because it goes into the agent's context:
 
 - A series has at most 30 points. A Pod's samples are thinned evenly, keeping

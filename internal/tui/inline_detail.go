@@ -89,9 +89,16 @@ func compactPodLines(pod api.PodSnapshot) []string {
 		"Severity    " + string(result.Severity),
 		"Confidence  " + string(result.Confidence),
 		"",
-		"Total       " + memmodel.FormatCompactBytes(pod.Memory.TotalBytes),
-		"Limit       " + presentation.limit + podLimitSource(pod),
 	}
+	if !api.PodIsMeasured(pod) {
+		lines = append(lines, "Total       not running", "Limit       "+presentation.limit+podLimitSource(pod))
+		lines = append(lines, notRunningDetailLines(pod)...)
+		return append(lines, "", "Likely explanation", result.LikelyExplanation)
+	}
+	lines = append(lines,
+		"Total       "+memmodel.FormatCompactBytes(pod.Memory.TotalBytes),
+		"Limit       "+presentation.limit+podLimitSource(pod),
+	)
 	if closest, ok := closestContainerLine(pod); ok {
 		lines = append(lines, "Closest container: "+closest)
 	}

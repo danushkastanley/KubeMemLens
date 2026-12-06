@@ -42,10 +42,10 @@ func podForSchema(pod PodSnapshot, version int) PodSnapshot {
 
 // WithoutIOIncident keeps existing incident schemas 1/2 readable by their
 // original strict readers. Volume schema 5 owns the new enrichment domain.
-// Schema 8 evidence is dropped first, with its own caveat, because no
-// incident schema keeps it.
+// Not-running containers and schema 8 evidence are dropped first, each with
+// its own caveat, because no incident schema keeps them.
 func WithoutIOIncident(bundle IncidentBundle) IncidentBundle {
-	bundle = withoutPodCgroupIncident(bundle)
+	bundle = withoutPodCgroupIncident(withoutNotRunningIncident(bundle))
 	omitted := false
 	for _, pod := range bundle.Pods {
 		omitted = omitted || pod.Memory.IOPressure.State != ""

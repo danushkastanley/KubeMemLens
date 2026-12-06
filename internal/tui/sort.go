@@ -49,6 +49,11 @@ func SortPodsAt(items []api.PodSnapshot, mode sortMode, now time.Time, staleAfte
 	sort.SliceStable(items, func(i, j int) bool {
 		left := items[i]
 		right := items[j]
+		if measured := api.PodIsMeasured(left); measured != api.PodIsMeasured(right) && mode != sortName {
+			// A Pod with nothing measured has no figure to rank, so it
+			// follows the measured Pods rather than ranking as zero.
+			return measured
+		}
 		switch mode {
 		case sortRSS:
 			return left.Memory.RSSBytes() > right.Memory.RSSBytes()

@@ -72,6 +72,10 @@ func podHistoryFor(ctx context.Context, opts client.Options, namespace, pod stri
 	if window > 0 {
 		series = filterHistorySince(series, now.Add(-window))
 	}
+	if len(series) == 0 && podNotRunning(ctx, reader, namespace, pod) {
+		return output.Document{}, &toolRefusal{code: output.CodeEvidenceUnavailable, message: "The collector records no history for this Pod while none of its containers is running: nothing is measured.",
+			remedy: "Call memlens_explain for this Pod to see its containers' state, restarts and last termination."}
+	}
 	if len(series) == 0 {
 		return output.Document{}, &toolRefusal{code: output.CodeEvidenceUnavailable, message: "The collector holds no recent history for this Pod in that window.",
 			remedy: "Check the name and namespace with memlens_triage, ask for a longer window, or wait for a few samples after the Pod starts."}

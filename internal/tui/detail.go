@@ -61,10 +61,15 @@ func (m appModel) podDetailLines(pod api.PodSnapshot, width int, historyTitle st
 		"Observation window: " + result.EvidenceWindow.ObservationDescription(),
 		"Counter window: " + result.EvidenceWindow.DeltaDescription(),
 		"",
-		"Memory composition (A/F/S/O): " + presentation.composition,
-		"Total charged memory: " + memmodel.FormatBytes(pod.Memory.TotalBytes),
-		"Limit:                " + presentation.limit + podLimitSource(pod),
 	}
+	if !api.PodIsMeasured(pod) {
+		return append(lines, m.unmeasuredPodDetailLines(pod, result, width, historyTitle)...)
+	}
+	lines = append(lines,
+		"Memory composition (A/F/S/O): "+presentation.composition,
+		"Total charged memory: "+memmodel.FormatBytes(pod.Memory.TotalBytes),
+		"Limit:                "+presentation.limit+podLimitSource(pod),
+	)
 	if closest, ok := closestContainerLine(pod); ok {
 		lines = append(lines, "Closest container:    "+closest)
 	}
@@ -76,20 +81,8 @@ func (m appModel) podDetailLines(pod api.PodSnapshot, width int, historyTitle st
 		"Residual / other:     " + memmodel.FormatBytes(pod.Memory.ResidualBytes()),
 		"",
 	}...)
-	lines = append(lines, historyTitle+":")
-	switch {
-	case m.selectedHistory.loading:
-		lines = append(lines, "Loading bounded history...")
-	case m.selectedHistory.err != nil:
-		age := "unknown age"
-		if !m.selectedHistory.updatedAt.IsZero() {
-			age = FormatAge(m.selectedHistory.updatedAt) + " ago"
-		}
-		lines = append(lines, "History refresh failed; showing last good data from "+age+": "+m.selectedHistory.err.Error())
-		lines = append(lines, renderHistoryTrend(pod, m.selectedHistory.series, width)...)
-	default:
-		lines = append(lines, renderHistoryTrend(pod, m.selectedHistory.series, width)...)
-	}
+	lines = append(lines, m.podHistoryLines(pod, width, historyTitle)...)
+	lines = append(lines, notRunningDetailLines(pod)...)
 	lines = append(lines, "")
 	lines = append(lines, podContextLines(pod)...)
 	lines = append(lines, m.volumeSummaryLines(pod, width)...)
@@ -118,7 +111,34 @@ func (m appModel) podDetailLines(pod api.PodSnapshot, width int, historyTitle st
 	)
 	lines = append(lines, oomGroupKillLine(pod.Memory)...)
 	lines = append(lines, podCgroupDetailLines(pod)...)
-	lines = append(lines, "", "Signals:")
+	lines = append(lines, findingTailLines(result)...)
+	lines = append(lines, "", "Containers:")
+	lines = append(lines, renderContainerSummary(pod.Containers)...)
+	return append(lines, podDetailCommands(pod)...)
+}
+
+// podHistoryLines is the bounded history section of the detail pane.
+func (m appModel) podHistoryLines(pod api.PodSnapshot, width int, historyTitle string) []string {
+	lines := []string{historyTitle + ":"}
+	switch {
+	case m.selectedHistory.loading:
+		lines = append(lines, "Loading bounded history...")
+	case m.selectedHistory.err != nil:
+		age := "unknown age"
+		if !m.selectedHistory.updatedAt.IsZero() {
+			age = FormatAge(m.selectedHistory.updatedAt) + " ago"
+		}
+		lines = append(lines, "History refresh failed; showing last good data from "+age+": "+m.selectedHistory.err.Error())
+		lines = append(lines, renderHistoryTrend(pod, m.selectedHistory.series, width)...)
+	default:
+		lines = append(lines, renderHistoryTrend(pod, m.selectedHistory.series, width)...)
+	}
+	return lines
+}
+
+// findingTailLines are the diagnosis's signals, checks and caveats.
+func findingTailLines(result explain.Result) []string {
+	lines := []string{"", "Signals:"}
 	for _, signal := range result.Signals {
 		lines = append(lines, "- "+signal)
 	}
@@ -130,13 +150,14 @@ func (m appModel) podDetailLines(pod api.PodSnapshot, width int, historyTitle st
 	for _, caveat := range result.Caveats {
 		lines = append(lines, "- "+caveat)
 	}
-	lines = append(lines, "", "Containers:")
-	lines = append(lines, renderContainerSummary(pod.Containers)...)
-	lines = append(lines, "", "Next commands:",
-		"kubectl memlens history pod "+pod.PodName+" -n "+pod.Namespace,
-		"kubectl describe pod/"+pod.PodName+" -n "+pod.Namespace,
-	)
 	return lines
+}
+
+func podDetailCommands(pod api.PodSnapshot) []string {
+	return []string{"", "Next commands:",
+		"kubectl memlens history pod " + pod.PodName + " -n " + pod.Namespace,
+		"kubectl describe pod/" + pod.PodName + " -n " + pod.Namespace,
+	}
 }
 
 func (m appModel) containerDetailLines(width int) []string {

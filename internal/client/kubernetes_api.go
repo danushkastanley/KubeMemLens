@@ -66,21 +66,48 @@ func (c *KubernetesAPIClient) Health(ctx context.Context) error {
 }
 
 func (c *KubernetesAPIClient) Containers(ctx context.Context) ([]api.ContainerSnapshot, error) {
+	containers, _, err := c.containerRecords(ctx)
+	return containers, err
+}
+
+// containerRecord is one record of a container page: a measured container, or
+// at schema 9 a container that is not running. Both count towards the page,
+// so a page of not-running containers alone is not an empty page.
+type containerRecord struct {
+	container  *api.ContainerSnapshot
+	notRunning *api.NotRunningContainer
+}
+
+func (c *KubernetesAPIClient) containerRecords(ctx context.Context) ([]api.ContainerSnapshot, []api.NotRunningContainer, error) {
 	path, err := c.scope.resourcePath("containers")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	items, err := loadAggregatedPages(ctx, c, "list containers", path,
+	records, err := loadAggregatedPages(ctx, c, "list containers", path,
 		func() *api.ContainerMemoryList { return &api.ContainerMemoryList{} },
-		func(list *api.ContainerMemoryList) ([]api.ContainerMemory, string) { return list.Items, list.Continue })
+		func(list *api.ContainerMemoryList) ([]containerRecord, string) {
+			page := make([]containerRecord, 0, len(list.Items)+len(list.NotRunning))
+			for index := range list.Items {
+				page = append(page, containerRecord{container: &list.Items[index].Snapshot})
+			}
+			for index := range list.NotRunning {
+				page = append(page, containerRecord{notRunning: &list.NotRunning[index]})
+			}
+			return page, list.Continue
+		})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	snapshots := make([]api.ContainerSnapshot, len(items))
-	for index := range items {
-		snapshots[index] = items[index].Snapshot
+	containers := make([]api.ContainerSnapshot, 0, len(records))
+	var notRunning []api.NotRunningContainer
+	for _, record := range records {
+		if record.notRunning != nil {
+			notRunning = append(notRunning, *record.notRunning)
+			continue
+		}
+		containers = append(containers, *record.container)
 	}
-	return snapshots, nil
+	return containers, notRunning, nil
 }
 
 func (c *KubernetesAPIClient) Pods(ctx context.Context) ([]api.PodSnapshot, error) {
@@ -198,17 +225,11 @@ func (c *KubernetesAPIClient) DebugStore(ctx context.Context) (api.DebugStore, e
 }
 
 func (c *KubernetesAPIClient) CurrentSnapshot(ctx context.Context) (CurrentSnapshot, error) {
-	containers, err := c.Containers(ctx)
+	containers, notRunning, err := c.containerRecords(ctx)
 	if err != nil {
 		return CurrentSnapshot{}, err
 	}
-	pods := aggregate.Pods(containers)
-	return CurrentSnapshot{
-		Containers: containers,
-		Pods:       pods,
-		Namespaces: aggregate.Namespaces(pods),
-		Workloads:  aggregate.Workloads(pods),
-	}, nil
+	return currentSnapshot(containers, notRunning), nil
 }
 
 func (c *KubernetesAPIClient) CurrentSummary(ctx context.Context) (CurrentSummary, error) {

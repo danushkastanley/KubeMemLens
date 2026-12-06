@@ -227,6 +227,12 @@ func printMemoryExplanationWith(w interface{ Write([]byte) (int, error) }, title
 		fmt.Fprintf(w, "Memory PSI avg10:     some %.2f%% / full %.2f%%\n", breakdown.PSISomeAvg10, breakdown.PSIFullAvg10)
 	}
 	fmt.Fprintln(w)
+	printDiagnosis(w, result)
+}
+
+// printDiagnosis is the diagnosis block of an explanation, after the memory
+// figures or, for a Pod with nothing measured, in their place.
+func printDiagnosis(w interface{ Write([]byte) (int, error) }, result explain.Result) {
 	fmt.Fprintln(w, "Diagnosis:")
 	fmt.Fprintf(w, "%s\n", result.Diagnosis)
 	fmt.Fprintf(w, "Severity: %s\n", result.Severity)

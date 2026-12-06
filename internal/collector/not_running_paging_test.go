@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -58,7 +59,8 @@ func newNotRunningFixture(t *testing.T, seed uint64) notRunningFixture {
 					snapshot.NotRunning = append(snapshot.NotRunning, api.NotRunningContainer{
 						Namespace: namespace, PodName: name, PodUID: "uid-" + name, ContainerName: fmt.Sprintf("n%d", container),
 						ContainerID: id, NodeName: node,
-						State: api.ContainerState{Kind: api.ContainerStateWaiting, Reason: "CrashLoopBackOff"},
+						State:   api.ContainerState{Kind: api.ContainerStateWaiting, Reason: "CrashLoopBackOff"},
+						Context: api.ContainerContext{RestartCount: 3},
 					})
 					fixture.notRunning[id] = true
 				}
@@ -239,6 +241,22 @@ func (f notRunningFixture) checkPodReads(t *testing.T, schema int) {
 		}
 		if found && api.PodIsMeasured(pod) {
 			t.Fatalf("schema %d: Pod %s with no measured container read as measured", schema, name)
+		}
+	}
+	if schema < api.NotRunningSnapshotSchemaVersion {
+		// An older reader's direct Pod list is what it was before schema 9:
+		// built from measured containers alone, so no restart of a container
+		// that is not running reaches a measured Pod's context.
+		want, err := json.Marshal(api.SnapshotView(f.store.ListPods(f.now, time.Minute), schema))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/pods", nil)
+		request.Header.Set(api.SnapshotSchemaHeader, strconv.Itoa(schema))
+		response := httptest.NewRecorder()
+		NewHandler(f.store, time.Hour, func(string, ...any) {}).ServeHTTP(response, request)
+		if got := bytes.TrimSpace(response.Body.Bytes()); !bytes.Equal(got, want) {
+			t.Fatalf("schema %d direct Pod list differs from the measured Pods:\n got %s\nwant %s", schema, got, want)
 		}
 	}
 	listed := api.SnapshotView(f.store.ListPodsWithNotRunning(f.now, time.Minute), schema).([]api.PodSnapshot)
