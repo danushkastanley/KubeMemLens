@@ -54,6 +54,26 @@ func currentOOMKillResult(entry api.NotRunningContainer, now time.Time) Result {
 	}
 }
 
+// podMemoryResult is the diagnosis from the Pod's measured memory. A Pod with
+// nothing measured has no composition, so it starts with no diagnosis and no
+// signal: an analysis of its empty memory would describe a cgroup never read.
+func podMemoryResult(pod api.PodSnapshot) Result {
+	if !api.PodIsMeasured(pod) {
+		return Result{Diagnosis: DiagnosisNormal, Confidence: ConfidenceLow}
+	}
+	return AnalyzePodMemory(pod)
+}
+
+// nodePressureExplanation says why node pressure is the diagnosis, without a
+// claim about a cgroup that was not read.
+func nodePressureExplanation(pod api.PodSnapshot) string {
+	const pressure = "the Kubernetes Node condition indicates node-wide memory pressure that can cause reclaim or eviction impact."
+	if !api.PodIsMeasured(pod) {
+		return "No container in this Pod is running, so there is no cgroup to read, but " + pressure
+	}
+	return "The container cgroup does not show a stronger local diagnosis, but " + pressure
+}
+
 // withNotRunningDiagnosis replaces an info-level result with not-running when
 // a container is not running, and otherwise adds the not-running signals. A
 // measured Pod keeps its composition signals after them.

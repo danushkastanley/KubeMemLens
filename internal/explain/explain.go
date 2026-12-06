@@ -76,7 +76,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 			ConfidenceReason: "Kubernetes recorded a recent OOMKilled termination for this Pod.",
 		}, pod)
 	}
-	result := AnalyzePodMemory(pod)
+	result := podMemoryResult(pod)
 	if strings.EqualFold(pod.Context.NodeMemoryPressure, "True") {
 		result.Signals = append(result.Signals, "Kubernetes Node condition MemoryPressure=True")
 		if pod.Context.NodeMemoryAllocatableKnown {
@@ -85,7 +85,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 		if result.Diagnosis == DiagnosisNormal {
 			result.Diagnosis = DiagnosisPressure
 			result.Summary = "The node is reporting memory pressure."
-			result.LikelyExplanation = "The container cgroup does not show a stronger local diagnosis, but the Kubernetes Node condition indicates node-wide memory pressure that can cause reclaim or eviction impact."
+			result.LikelyExplanation = nodePressureExplanation(pod)
 			result.SuggestedChecks = []string{
 				"Inspect node allocatable memory, eviction events, and the largest neighbouring workloads.",
 				"Compare node MemoryPressure transition time with workload symptoms.",

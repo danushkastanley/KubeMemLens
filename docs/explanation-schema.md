@@ -129,7 +129,8 @@ with a non-zero exit code, and that have no cgroup to measure
   version 3 or 6.
 - A Pod whose containers are all not running has no measured memory. Its
   document is version `7` and has no `memory` object, so a reader cannot take
-  the missing values as zero bytes. Its diagnosis comes from Kubernetes status,
+  the missing values as zero bytes. Version 7 is otherwise version 6: `podCgroup`
+  is present when the agent read the Pod's own cgroup through its sandbox. Its diagnosis comes from Kubernetes status,
   and `finding.caveats` says nothing was measured.
 
 The `not-running` diagnosis is medium severity with high confidence, and

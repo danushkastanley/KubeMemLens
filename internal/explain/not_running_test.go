@@ -62,6 +62,11 @@ func TestAnalyzePodDiagnosesContainersThatAreNotRunning(t *testing.T) {
 			if api.PodIsMeasured(tc.pod) {
 				return
 			}
+			for _, text := range append([]string{result.LikelyExplanation, result.Summary}, result.Signals...) {
+				if strings.Contains(text, "bucket") || strings.Contains(text, "container cgroup does not") {
+					t.Fatalf("a Pod with no measured memory is described by a cgroup reading: %q", text)
+				}
+			}
 			for _, caveat := range result.Caveats {
 				if strings.Contains(caveat, "Counter deltas") || strings.Contains(caveat, "Cgroup composition") {
 					t.Fatalf("a Pod with no measured memory has a caveat about measurements: %q", caveat)

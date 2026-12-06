@@ -54,3 +54,18 @@ func TestTUIShowsAPodWithNothingMeasuredAsNotRunning(t *testing.T) {
 		t.Errorf("detail shows byte figures for a Pod with none:\n%s", detail)
 	}
 }
+
+// A Pod that was not running at one refresh and runs at the next has no
+// earlier figure, so its trend is flat, not rising from zero.
+func TestTUITrendHasNoBaselineFromAPodThatWasNotRunning(t *testing.T) {
+	waiting := api.PodSnapshot{Namespace: "default", PodName: "worker-0",
+		NotRunning: []api.NotRunningContainer{{ContainerName: "worker", State: api.ContainerState{Kind: api.ContainerStateWaiting, Reason: "CrashLoopBackOff"}}}}
+	running := api.PodSnapshot{Namespace: "default", PodName: "worker-0", Containers: []api.ContainerSnapshot{{ContainerName: "worker"}}}
+	running.Memory.TotalBytes = 300 << 10
+	var m appModel
+	m.data.Pods = []api.PodSnapshot{waiting}
+	m.updatePodTrends([]api.PodSnapshot{running})
+	if trend := m.podTrends[podKey("default", "worker-0")]; trend != 0 {
+		t.Fatalf("trend after the Pod started running = %d, want 0", trend)
+	}
+}

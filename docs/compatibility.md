@@ -236,7 +236,9 @@ pod` says why. Incident files of every schema leave these containers out, and
 schemas 1 and 2 say so in a caveat; a capture of one Pod with nothing measured
 is refused. The CLI asks for schema 9: `top`, `triage`, `explain`, `recommend`,
 the terminal UI and the MCP tools show a Pod with no measured memory as not
-running, never as zero bytes. Against an older collector it negotiates down and
+running, never as zero bytes. A `top` row for such a Pod has no byte fields in
+JSON or YAML and empty byte cells in CSV; every row with a container that is not
+running carries `notRunning`. Against an older collector it negotiates down and
 shows what it showed before. Only cgroup v2 Nodes report the list. No permission,
 host mount or chart value changes. See
 [ADR 0037](adr/0037-report-containers-that-are-not-running-under-snapshot-schema-9.md).
