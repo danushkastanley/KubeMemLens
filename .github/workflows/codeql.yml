@@ -3,8 +3,10 @@ name: CodeQL
 on:
   push:
     branches: [main]
+  # Every pull request, whatever its base: "CodeQL analysis" is required on
+  # main, and a stacked PR retargeted to main gets no new run, so its check
+  # would never report.
   pull_request:
-    branches: [main]
   schedule:
     - cron: '15 2 * * 6'
 
