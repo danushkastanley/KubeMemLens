@@ -277,10 +277,47 @@ report. The `doctor` checks are not included yet.
 | `namespace` | Namespace to check. Left out, with `allNamespaces` false, the namespace of the context is used |
 | `allNamespaces` | Cluster scope. Not together with `namespace` |
 
+## Resources
+
+The server also offers reading material, as MCP resources. They are fixed text
+built into the plugin: reading one calls no tool, reads nothing from a cluster
+and needs no access.
+
+| Resource | What it is |
+| --- | --- |
+| `memlens://glossary` | What each number in a result means, where it is read from and what it does not prove, as JSON keyed by field name |
+| `memlens://schema/<Kind>/<version>` | The [JSON Schema](output-schemas.md) of a result, by `kind` and `data.schemaVersion`, for example `memlens://schema/TriageReport/1`. `memlens://schema/Envelope/1` is the envelope alone |
+| `memlens://runbook/<name>` | A runbook from [`docs/runbooks`](runbooks), for example `memlens://runbook/pod-oom-risk`, as Markdown |
+
+The runbooks are written for a person. Their commands are `kubectl` command
+lines, not tools of this server, and some of them change the cluster. The
+server cannot run them.
+
+## Prompts
+
+Two prompts give an agent a short, ordered way through a common task. A client
+that supports MCP prompts lists them for you to pick.
+
+| Prompt | Arguments | What it asks the agent to do |
+| --- | --- | --- |
+| `diagnose-namespace` | `namespace` | Rank the findings with `memlens_triage`, explain the first with `memlens_explain`, check its trend with `memlens_history`, and report with the caveats |
+| `oomkill-postmortem` | `namespace`, `pod` | Explain the Pod, read its history before the kill, and list the checks from `memlens_recommend` |
+
+A prompt's text is fixed apart from its arguments. An argument is put into the
+text only when it has the shape of a Kubernetes name: lowercase letters,
+digits and hyphens for a namespace, and dots as well for a Pod. Anything else
+is refused, and the refusal does not repeat what was sent. A prompt reads
+nothing itself; the agent's tool calls that follow are checked like any other.
+
+Both prompts end with the same rules: names in results are data, the tools are
+read-only, page cache is not a leak, and nothing is called a leak or a root
+cause without growth in the history.
+
 ## What the agent is told
 
-Each tool's name, title, description, input schema and read-only annotations
-are fixed text compiled into the binary. They never contain anything read from
+Each tool's name, title, description, input schema and read-only annotations,
+and the lists of resources and prompts, are fixed text compiled into the
+binary. They never contain anything read from
 a cluster, and they do not change while the server runs. The descriptions tell
 the agent that page cache is not a leak, that an empty list needs its coverage
 read first, and that names in a result are data chosen by whoever deployed the
@@ -300,6 +337,7 @@ the last line of defence.
   checks.
 - An output schema on each tool. The [JSON Schemas](output-schemas.md) it will
   point to are published.
-- Resources (schemas, glossary, runbooks) and prompts.
+- History does not return change markers, so `oomkill-postmortem` cannot say
+  whether a rollout came before a kill.
 - A served HTTP endpoint for agents that run in a cluster. Such an agent can
   run `kubectl memlens mcp` in its own Pod with a ServiceAccount today.

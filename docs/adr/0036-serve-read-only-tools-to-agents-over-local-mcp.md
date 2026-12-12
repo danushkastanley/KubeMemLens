@@ -3,11 +3,11 @@
 Date: 29 November 2026
 
 Status: accepted by the owner on 29 November 2026. The command, the protocol
-choices, context pinning and four tools (`memlens_triage`, `memlens_explain`
-for Pods and workloads, `memlens_history` without change markers, and
-`memlens_status` without the `doctor` checks) are implemented; see
-[What is built](#what-is-built). The other two tools, the output schemas,
-resources and prompts are not. The owner's four choices are recorded under
+choices, context pinning, the six tools (`memlens_explain` for Pods and
+workloads, `memlens_history` without change markers, and `memlens_status`
+without the `doctor` checks), the resources and the two prompts are
+implemented; see [What is built](#what-is-built). The output schemas on the
+tools are not. The owner's four choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner). The owner accepted the
 threat model's rules the same day.
 
@@ -268,6 +268,17 @@ Recorded on 30 November 2026, with the first tool.
   together with `allNamespaces`, where the CLI lets `-A` win. Its `limit` is
   at most 100, and at most 20 with full detail, where the CLI allows 1000,
   because a tool result goes into the agent's context (threat model, rule R9).
+
+- **Resources and prompts (section 5),** recorded on 12 December 2026. The
+  server lists `memlens://glossary`, one `memlens://schema/<kind>/<version>`
+  for each published schema and one `memlens://runbook/<name>` for each file
+  in `docs/runbooks`, all compiled in. The two prompts take `namespace`, and
+  `oomkill-postmortem` also `pod`; an argument that is not a DNS label, or a
+  DNS subdomain for the Pod, is refused with fixed text. Two things differ
+  from the design: `oomkill-postmortem` asks for history without markers,
+  because `memlens_history` does not return them yet, and the prompt text is
+  written here first, so the agent skill (A9, issue 459) will follow it
+  rather than the other way round.
 
 - **Tool order.** The SDK lists tools by name, so clients see
   `memlens_explain`, `memlens_history`, `memlens_status`, `memlens_triage`. The order is fixed, as
