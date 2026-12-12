@@ -31,6 +31,16 @@ func CanonicalVolumeWorkloadKind(kind string) (string, bool) {
 	r, ok := volumeWorkloadResource(kind)
 	return r.kind, ok
 }
+
+// VolumeWorkloadAccess names the workload object a volume read resolves first,
+// so a caller can be refused before any read is started on its behalf.
+func VolumeWorkloadAccess(kind, namespace, name string) (VolumeAccess, bool) {
+	r, ok := volumeWorkloadResource(kind)
+	return r.access(namespace, name), ok
+}
+func (r workloadResource) access(namespace, name string) VolumeAccess {
+	return VolumeAccess{Group: r.group, Resource: r.resource, Namespace: namespace, Name: name}
+}
 func volumeWorkloadResource(kind string) (workloadResource, bool) {
 	for _, r := range []workloadResource{{"Deployment", "apps", "apps/v1", "deployments"}, {"ReplicaSet", "apps", "apps/v1", "replicasets"}, {"StatefulSet", "apps", "apps/v1", "statefulsets"}, {"DaemonSet", "apps", "apps/v1", "daemonsets"}, {"ReplicationController", "", "v1", "replicationcontrollers"}, {"Job", "batch", "batch/v1", "jobs"}, {"CronJob", "batch", "batch/v1", "cronjobs"}} {
 		if strings.EqualFold(r.kind, kind) {
@@ -48,7 +58,7 @@ func (r workloadResource) path(namespace string) string {
 }
 func (q *volumeBindingQuery) workloadObject(ctx context.Context, r workloadResource, namespace, name string) (workloadObject, error) {
 	var object workloadObject
-	err := q.authorisedGet(ctx, VolumeAccess{Group: r.group, Resource: r.resource, Namespace: namespace, Name: name}, r.path(namespace)+"/"+name, &object)
+	err := q.authorisedGet(ctx, r.access(namespace, name), r.path(namespace)+"/"+name, &object)
 	if err != nil {
 		return object, err
 	}
