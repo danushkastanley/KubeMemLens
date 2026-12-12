@@ -74,6 +74,23 @@ vulnerability reporting is not a private support channel.
 
 ## Security update history
 
+### Unreleased
+
+The source uses Go 1.27.5 across all three modules and pinned builders, and
+`golang.org/x/net` 0.64.0, to address six advisories that govulncheck reports
+as reachable: [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037),
+[GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038),
+[GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039),
+[GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049),
+[GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and
+[GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052). They are excessive memory
+or CPU use in `encoding/json`, `mime/multipart`, `net/http` and IDNA
+processing, and an HTTP/2 connection pooling fault behind an HTTPS proxy. No
+exploit has been reproduced in KubeMemLens. Trace bundle validation requires
+the same compiler version. This change does not replace published binaries or
+previously signed engine bundles; deployment requires a separately verified
+release.
+
 ### v1.0.6
 
 A redacted incident capture of schema 1 or 2, the default for
