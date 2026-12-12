@@ -16,10 +16,7 @@ func ForFinding(finding explain.Result) []Recommendation {
 	case explain.DiagnosisOOMRisk:
 		primary = oomEvidence(finding)
 	case explain.DiagnosisPressure:
-		primary.ID = "investigate-reclaim-impact"
-		primary.Action = "Correlate PSI and memory.high events with latency, throughput, node pressure, and replica outliers."
-		primary.Rationale = "Pressure signals show direct reclaim impact; composition determines whether sizing, cache behaviour, or node contention is the safer next investigation."
-		primary.Conditions = []string{"Confirm the signal persists across multiple points.", "Do not change a Pod limit solely because the Node reports MemoryPressure."}
+		primary = reclaimImpact(finding)
 	case explain.DiagnosisLimitRisk:
 		primary.ID = "validate-limit-headroom"
 		primary.Action = "Compare current usage, peak, bounded growth, and the dominant bucket before considering additional limit headroom."
@@ -70,15 +67,41 @@ func ForFinding(finding explain.Result) []Recommendation {
 	}}
 }
 
-// oomEvidence is the next check after OOM evidence. With no running container
-// there is no usage, peak or composition, so the check names what Kubernetes
-// still holds instead of a reading that does not exist.
-func oomEvidence(finding explain.Result) Recommendation {
+// reclaimImpact is the next check after pressure evidence. A Pod with no
+// running container reaches it from the Node condition alone, so the check
+// names the Node and Kubernetes status, not PSI or events it does not have.
+func reclaimImpact(finding explain.Result) Recommendation {
 	if finding.NothingMeasured {
+		return Recommendation{
+			ID: "investigate-reclaim-impact", Priority: "investigate",
+			Action:    "Read the Node's MemoryPressure condition and eviction events, then this Pod's last termination and events.",
+			Rationale: "The Node reports memory pressure and no container in this Pod is running, so the Pod has no pressure readings of its own; the Node condition does not identify this Pod as the cause.",
+			Conditions: []string{"Check whether the container was evicted or stopped for its own reason before linking it to the Node.",
+				"Do not change a Pod limit solely because the Node reports MemoryPressure."},
+		}
+	}
+	return Recommendation{
+		ID: "investigate-reclaim-impact", Priority: "investigate",
+		Action:     "Correlate PSI and memory.high events with latency, throughput, node pressure, and replica outliers.",
+		Rationale:  "Pressure signals show direct reclaim impact; composition determines whether sizing, cache behaviour, or node contention is the safer next investigation.",
+		Conditions: []string{"Confirm the signal persists across multiple points.", "Do not change a Pod limit solely because the Node reports MemoryPressure."},
+	}
+}
+
+// oomEvidence is the next check after OOM evidence. A container that is not
+// running has no usage, peak or composition, so the check names what
+// Kubernetes still holds instead of a reading that does not exist, or one
+// that belongs to another container in the Pod.
+func oomEvidence(finding explain.Result) Recommendation {
+	if finding.NothingMeasured || finding.OOMKilledNotRunning {
+		rationale := "Kubernetes reports an OOM kill and no container is running, so there is no current usage, peak or composition to inspect until it runs again."
+		if !finding.NothingMeasured {
+			rationale = "Kubernetes reports an OOM kill for a container that is not running now; the usage, peak and composition measured in this Pod belong to its other containers."
+		}
 		return Recommendation{
 			ID: "investigate-oom-evidence", Priority: "investigate",
 			Action:    "Preserve the incident window, read the terminated container's logs and events, and compare its configured memory limit with the work it was doing.",
-			Rationale: "Kubernetes reports an OOM kill and no container is running, so there is no current usage, peak or composition to inspect until it runs again.",
+			Rationale: rationale,
 			Conditions: []string{"Use the termination reason, exit code, restart count, and workload history together.",
 				"Consider more headroom only after a later run shows whether the growth was anon, cache, shmem, or kernel memory."},
 		}

@@ -52,13 +52,15 @@ func fixturePod(in Memory) api.PodSnapshot {
 	}
 	pod := api.PodSnapshot{Namespace: "fixture", PodName: "fixture", PodUID: "fixture-pod", NodeName: "fixture-node",
 		CapturedAt: fixtureTime, Memory: m, Containers: []api.ContainerSnapshot{c}, Freshness: c.Freshness}
-	pod = withNotRunning(pod, in)
 	if in.TerminationAgeSeconds != nil {
 		pod.Context.LastTerminationKnown = true
 		pod.Context.LastTerminationReason = "OOMKilled"
 		pod.Context.LastTerminationFinishedAt = fixtureTime.Add(-time.Duration(*in.TerminationAgeSeconds) * time.Second)
 	}
-	return pod
+	if in.NodePressure {
+		pod.Context.NodeMemoryPressure = "True"
+	}
+	return withNotRunning(pod, in)
 }
 
 func predict(c Case) (Prediction, error) {
@@ -86,11 +88,18 @@ func withNotRunning(pod api.PodSnapshot, in Memory) api.PodSnapshot {
 		return pod
 	}
 	state := api.ContainerState{Kind: api.ContainerStateWaiting, Reason: "CrashLoopBackOff"}
-	if in.NotRunning == "terminated-error" {
+	var last api.ContainerContext
+	switch in.NotRunning {
+	case "terminated-error":
 		state = api.ContainerState{Kind: api.ContainerStateTerminated, Reason: "Error", ExitCode: 1, FinishedAt: fixtureTime.Add(-time.Minute)}
+	case "terminated-oom-killed":
+		state = api.ContainerState{Kind: api.ContainerStateTerminated, Reason: "OOMKilled", ExitCode: 137, FinishedAt: fixtureTime.Add(-time.Minute)}
+	case "waiting-after-oom":
+		last = api.ContainerContext{LastTerminationKnown: true, LastTerminationReason: pod.Context.LastTerminationReason,
+			LastTerminationFinishedAt: pod.Context.LastTerminationFinishedAt}
 	}
 	pod.NotRunning = []api.NotRunningContainer{{Namespace: pod.Namespace, PodName: pod.PodName, PodUID: pod.PodUID, ContainerName: "fixture-sidecar",
-		ContainerID: "fixture-sidecar-runtime", NodeName: pod.NodeName, State: state}}
+		ContainerID: "fixture-sidecar-runtime", NodeName: pod.NodeName, State: state, Context: last}}
 	if in.NothingMeasured {
 		pod.Containers, pod.Memory, pod.Freshness = nil, model.MemoryBreakdown{}, ""
 	}
