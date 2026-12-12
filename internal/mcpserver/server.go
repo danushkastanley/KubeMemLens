@@ -9,6 +9,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -88,10 +89,24 @@ func addTool[Input any](server *mcp.Server, name, title, description string, nar
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &notDestructive, OpenWorldHint: &closedWorld},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input Input) (*mcp.CallToolResult, any, error) {
 		document, failed := answer(ctx, input)
-		// The SDK fills structuredContent and a text copy of the same JSON
-		// from the document. A failed read is a tool result, not a protocol
-		// error, so the agent sees the Error document's code and remedy.
-		return &mcp.CallToolResult{IsError: failed}, document, nil
+		if !failed {
+			// The SDK fills structuredContent and a text copy of the same
+			// JSON from the document.
+			return &mcp.CallToolResult{}, document, nil
+		}
+		// A failed read is a tool result, not a protocol error, so the agent
+		// sees the Error document's code and remedy. The SDK drops the
+		// document of a result marked as an error (since v1.9.0), so both
+		// copies are set here.
+		encoded, err := json.Marshal(document)
+		if err != nil {
+			return nil, nil, fmt.Errorf("mcpserver: encoding the Error document of %s: %w", name, err)
+		}
+		return &mcp.CallToolResult{
+			IsError:           true,
+			StructuredContent: json.RawMessage(encoded),
+			Content:           []mcp.Content{&mcp.TextContent{Text: string(encoded)}},
+		}, nil, nil
 	})
 	return nil
 }
