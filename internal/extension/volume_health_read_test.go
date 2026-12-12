@@ -30,6 +30,7 @@ func TestVolumeHTTPHealthProjectionPreservesUsageAndCurrentSourceState(t *testin
 	h.now = func() time.Time { return now }
 	h.volumeStatsEnabled = true
 	h.volumeNamespaces = map[string]bool{"team-a": true}
+	h.podAuthorizer = allowVolumeObjects
 	h.volumeResolver = resolverFunc(func(context.Context, string, string) (kube.ResolvedVolumes, error) {
 		id := volumehealth.Identity{Namespace: "team-a", PodName: "app", PodUID: "workload-uid", NodeName: "node-a", VolumeName: "data", PVCName: "claim", PVCUID: "claim-uid", Driver: "fixture.csi.test"}
 		prior := volumehealth.Observation{Identity: id, Source: volumehealth.BackendSource, Scope: volumehealth.BackendScope, Availability: volumehealth.Reported, ObservedAt: now.Add(-time.Second), Conditions: []volumehealth.Condition{{Status: "StorageDegraded", Reason: "BackendReason", Message: "private-marker"}}}

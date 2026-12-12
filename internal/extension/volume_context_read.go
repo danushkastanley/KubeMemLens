@@ -57,11 +57,36 @@ func (h *ReadHandler) authoriseVolumeObject(ctx context.Context, a kube.VolumeAc
 	return nil
 }
 
+// takeVolumeRead claims the single volume read slot, or answers that one is in
+// progress. Volume metadata reads can wait on Kubernetes, so they run one at a
+// time and excess ones are rejected. Take the slot only after the request is
+// known to be supported and permitted: a refusal must not depend on, or
+// reveal, another caller's read.
+func (h *ReadHandler) takeVolumeRead(w http.ResponseWriter) (release func(), ok bool) {
+	select {
+	case h.volumeGate <- struct{}{}:
+		return func() { <-h.volumeGate }, true
+	default:
+		writeReadError(w, http.StatusTooManyRequests, metav1.StatusReasonTooManyRequests, "a volume read is already in progress")
+		return nil, false
+	}
+}
+
 func (h *ReadHandler) servePodVolumes(w http.ResponseWriter, r *http.Request, info *apirequest.RequestInfo, schema int) {
 	if schema < api.VolumeSnapshotSchemaVersion || h.volumeResolver == nil || !h.volumeNamespaces[info.Namespace] || info.Name == "" || info.Verb != "get" || len(info.Parts) != 3 {
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
+	// The resolver makes this check again before it reads the Pod.
+	if err := h.authoriseVolumeObject(r.Context(), kube.VolumeAccess{Resource: "pods", Namespace: info.Namespace, Name: info.Name}); err != nil {
+		writeVolumeReadError(w, err)
+		return
+	}
+	release, ok := h.takeVolumeRead(w)
+	if !ok {
+		return
+	}
+	defer release()
 	resolved, err := h.volumeResolver.Resolve(r.Context(), info.Namespace, info.Name)
 	if err != nil {
 		writeVolumeReadError(w, err)

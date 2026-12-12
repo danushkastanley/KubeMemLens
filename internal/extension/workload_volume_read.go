@@ -30,6 +30,17 @@ func (h *ReadHandler) serveWorkloadVolumes(w http.ResponseWriter, r *http.Reques
 		writeReadError(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, "a supported workload kind and name are required")
 		return
 	}
+	// The resolver makes this check again before it reads the workload.
+	access, _ := kube.VolumeWorkloadAccess(kind, info.Namespace, info.Name)
+	if err := h.authoriseVolumeObject(r.Context(), access); err != nil {
+		writeVolumeReadError(w, err)
+		return
+	}
+	release, ok := h.takeVolumeRead(w)
+	if !ok {
+		return
+	}
+	defer release()
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	resolved, err := resolver.ResolveWorkload(ctx, info.Namespace, kind, info.Name)

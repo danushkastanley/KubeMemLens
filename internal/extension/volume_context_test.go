@@ -83,6 +83,13 @@ func TestVolumeHTTPIngestionIsExplicitAndRoleBound(t *testing.T) {
 	}
 }
 
+// allowVolumeObjects stands in for the delegated authoriser every running
+// collector has. A fixture whose resolver is a fake still needs one, because
+// the handler itself asks whether the caller may read the Pod or workload.
+var allowVolumeObjects = authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
+	return authorizer.DecisionAllow, "", nil
+})
+
 type resolverFunc func(context.Context, string, string) (kube.ResolvedVolumes, error)
 
 func (f resolverFunc) Resolve(ctx context.Context, ns, pod string) (kube.ResolvedVolumes, error) {
@@ -103,6 +110,7 @@ func TestVolumeReadPreservesCallerScopeAndRevocation(t *testing.T) {
 	h.now = func() time.Time { return now }
 	h.volumeStatsEnabled = true
 	h.volumeNamespaces = map[string]bool{"team-a": true}
+	h.podAuthorizer = allowVolumeObjects
 	deny := false
 	calls := 0
 	h.volumeResolver = resolverFunc(func(ctx context.Context, ns, pod string) (kube.ResolvedVolumes, error) {

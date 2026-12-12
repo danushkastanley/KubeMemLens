@@ -78,15 +78,9 @@ func (h *ReadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if info.Subresource == "volumes" {
-		// Volume metadata reads can wait on Kubernetes. Keep memory reads independent
-		// and reject excess volume queries instead of occupying server read slots.
-		select {
-		case h.volumeGate <- struct{}{}:
-			defer func() { <-h.volumeGate }()
-		default:
-			writeReadError(w, http.StatusTooManyRequests, metav1.StatusReasonTooManyRequests, "a volume read is already in progress")
-			return
-		}
+		// Volume reads stay off the memory read slot. The Pod and workload
+		// handlers take the volume slot themselves, once the request is known
+		// to be supported and permitted.
 		h.serveResource(w, r, info, schema)
 		return
 	}

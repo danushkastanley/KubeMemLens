@@ -56,6 +56,10 @@ func TestWorkloadVolumeHTTPUsesLiveScopeAndDeduplicatesClaims(t *testing.T) {
 	deny := false
 	authorised := 0
 	h.podAuthorizer = authorizer.AuthorizerFunc(func(_ context.Context, a authorizer.Attributes) (authorizer.Decision, string, error) {
+		// The handler's own check on the workload object; the fake resolver has none.
+		if a.GetAPIGroup() == "apps" && a.GetResource() == "deployments" && a.GetVerb() == "get" && a.GetNamespace() == "team-a" && a.GetName() == "app" && a.GetUser().GetName() == "tenant-reader" {
+			return authorizer.DecisionAllow, "", nil
+		}
 		if a.GetAPIGroup() != api.MemoryAPIGroup || a.GetAPIVersion() != api.MemoryAPIVersion || a.GetResource() != "pods" || a.GetVerb() != "get" || a.GetNamespace() != "team-a" || a.GetUser().GetName() != "tenant-reader" {
 			t.Fatal("incorrect memory disclosure check")
 		}
