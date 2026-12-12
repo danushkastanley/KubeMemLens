@@ -76,6 +76,28 @@ func TestOOMCheckForAKilledSidecarDoesNotPointAtTheAppsReadings(t *testing.T) {
 			t.Fatalf("%s sidecar: diagnosis %s with check %q, want oom-risk with investigate-oom-evidence", name, finding.Diagnosis, check.ID)
 		}
 		refersTo(t, check, "the OOM-killed sidecar ("+name+") has no measured memory", "dominant bucket", "peak with", "peak,", "event deltas", "current usage can be low")
+		for _, text := range append([]string{finding.LikelyExplanation}, finding.SuggestedChecks...) {
+			for _, reading := range []string{"replacement container", "memory.peak", "dominant memory bucket", "current composition"} {
+				if strings.Contains(text, reading) {
+					t.Fatalf("the OOM-killed sidecar (%s) is not running, but explain refers to %q: %q", name, reading, text)
+				}
+			}
+		}
+	}
+}
+
+// A running app with OOM events of its own has readings that matter, so an
+// OOM-killed sidecar beside it must not send the operator away from them.
+func TestOOMCheckKeepsTheAppsReadingsWhenTheAppHasOOMEventsOfItsOwn(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0).UTC()
+	pod := measuredApp(now)
+	pod.Containers[0].Memory.EventDeltasKnown, pod.Containers[0].Memory.OOMKillEvents, pod.Containers[0].Memory.OOMKillEventsDelta = true, 1, 1
+	pod.Memory = pod.Containers[0].Memory
+	pod.NotRunning = []api.NotRunningContainer{{ContainerName: "sidecar",
+		State: api.ContainerState{Kind: api.ContainerStateTerminated, Reason: "OOMKilled", ExitCode: 137, FinishedAt: now.Add(-time.Minute)}}}
+	check := ForFinding(explain.AnalyzePodAt(pod, now))[0]
+	if !strings.Contains(check.Action, "dominant bucket") || strings.Contains(check.Rationale, "belong to its other containers") {
+		t.Fatalf("the app has OOM events of its own, but the check sets its readings aside: %q / %q", check.Action, check.Rationale)
 	}
 }
 

@@ -46,8 +46,8 @@ type Result struct {
 	// NothingMeasured is true for a Pod with no running container: the result
 	// rests on Kubernetes status alone, with no usage, peak or composition.
 	NothingMeasured bool
-	// OOMKilledNotRunning is true when the OOM-killed container is not running
-	// now: memory measured in the Pod belongs to its other containers.
+	// OOMKilledNotRunning is true when the OOM evidence is a container that is
+	// not running now, and no running container has OOM events of its own.
 	OOMKilledNotRunning bool
 }
 
@@ -57,7 +57,7 @@ func AnalyzePod(pod api.PodSnapshot) Result {
 
 func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 	if entry, found := currentOOMKill(pod.NotRunning); found {
-		return finalisePod(currentOOMKillResult(entry, now), pod)
+		return finalisePod(withCurrentOOMKillNotRunning(currentOOMKillResult(entry, now), pod), pod)
 	}
 	if recentOOMTermination(pod.Context, now) {
 		window := now.Sub(pod.Context.LastTerminationFinishedAt).Round(time.Second)

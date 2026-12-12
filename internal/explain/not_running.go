@@ -40,8 +40,8 @@ func currentOOMKillResult(entry api.NotRunningContainer, now time.Time) Result {
 		signals = append(signals, fmt.Sprintf("termination occurred %s ago", now.Sub(entry.State.FinishedAt).Round(time.Second)))
 	}
 	return Result{
-		Diagnosis: DiagnosisOOMRisk, OOMKilledNotRunning: true,
-		Summary: "A container in this Pod was terminated by the OOM killer and has not run since.",
+		Diagnosis: DiagnosisOOMRisk,
+		Summary:   "A container in this Pod was terminated by the OOM killer and has not run since.",
 		LikelyExplanation: "Kubernetes reports the container's current state as terminated by the OOM killer. " +
 			"It has no cgroup now, so the memory that reached the limit cannot be measured until it runs again.",
 		SuggestedChecks: []string{
@@ -55,11 +55,25 @@ func currentOOMKillResult(entry api.NotRunningContainer, now time.Time) Result {
 	}
 }
 
+// runningContainerHasOOMEvidence reports OOM events measured in a container
+// that is running. Its readings then matter to the check, whatever happened
+// to a container beside it.
+func runningContainerHasOOMEvidence(pod api.PodSnapshot) bool {
+	return slices.ContainsFunc(pod.Containers, func(container api.ContainerSnapshot) bool { return container.Memory.HasOOMRisk() })
+}
+
+// withCurrentOOMKillNotRunning marks a current OOM kill as the not-running
+// container's own evidence, unless a running container has OOM events too.
+func withCurrentOOMKillNotRunning(result Result, pod api.PodSnapshot) Result {
+	result.OOMKilledNotRunning = !runningContainerHasOOMEvidence(pod)
+	return result
+}
+
 // withKilledContainerNotRunning marks recent OOM evidence that belongs to a
 // container now waiting to restart. The Pod's last termination is that
 // container's own, so the replacement the result describes does not exist yet.
 func withKilledContainerNotRunning(result Result, pod api.PodSnapshot) Result {
-	if !slices.ContainsFunc(pod.NotRunning, func(entry api.NotRunningContainer) bool {
+	if runningContainerHasOOMEvidence(pod) || !slices.ContainsFunc(pod.NotRunning, func(entry api.NotRunningContainer) bool {
 		last := entry.Context
 		return last.LastTerminationKnown && strings.EqualFold(last.LastTerminationReason, "OOMKilled") &&
 			last.LastTerminationFinishedAt.Equal(pod.Context.LastTerminationFinishedAt)
