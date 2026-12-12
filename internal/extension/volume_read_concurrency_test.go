@@ -16,6 +16,7 @@ func TestVolumeReadDoesNotHoldMemoryGate(t *testing.T) {
 	h := NewReadHandler(collector.NewStore(), collector.DefaultHandlerOptions(time.Minute))
 	h.volumeWorkloadsEnabled = true
 	h.volumeNamespaces = map[string]bool{"team-a": true}
+	h.podAuthorizer = allowVolumeObjects
 	entered := make(chan struct{}, 2)
 	h.volumeResolver = workloadResolverFunc(func(ctx context.Context, _, _, _ string) (kube.ResolvedWorkloadVolumes, error) {
 		entered <- struct{}{}
