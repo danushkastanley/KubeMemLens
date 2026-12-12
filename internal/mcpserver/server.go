@@ -33,16 +33,18 @@ type Config struct {
 	Status    func(ctx context.Context, input StatusInput) (document any, failed bool)
 }
 
-// New builds the server with its fixed list of tools.
+// New builds the server with its fixed lists of tools, resources and prompts.
 func New(config Config) (*mcp.Server, error) {
 	if config.Triage == nil || config.Explain == nil || config.History == nil || config.Recommend == nil || config.Compare == nil ||
 		config.Status == nil {
 		return nil, fmt.Errorf("mcpserver: every tool needs its function")
 	}
 	// Empty capabilities switch off logging, which the protocol has
-	// deprecated, and say that the tool list never changes.
+	// deprecated, and say that the lists of tools, resources and prompts
+	// never change and that no resource can be subscribed to.
 	server := mcp.NewServer(&mcp.Implementation{Name: ServerName, Title: "KubeMemLens", Version: config.Version},
-		&mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
+		&mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{},
+			Resources: &mcp.ResourceCapabilities{}, Prompts: &mcp.PromptCapabilities{}}})
 	for _, add := range []func(*mcp.Server) error{
 		func(s *mcp.Server) error {
 			return addTool(s, TriageTool, "Rank memory findings", triageDescription, narrowTriageInput, config.Triage)
@@ -67,6 +69,10 @@ func New(config Config) (*mcp.Server, error) {
 			return nil, err
 		}
 	}
+	if err := addResources(server); err != nil {
+		return nil, err
+	}
+	addPrompts(server)
 	return server, nil
 }
 
