@@ -1,0 +1,552 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kubememlens:output:v1:Recommendation:1",
+  "title": "Recommendation, data schema version 1",
+  "description": "A KubeMemLens output document (apiVersion output.kubememlens.io/v1). Consumers select a decoder by kind and data.schemaVersion together, and ignore fields they do not know.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "const": "output.kubememlens.io/v1"
+    },
+    "kind": {
+      "const": "Recommendation"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "deep",
+        "restricted",
+        "replay",
+        "sample"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "allNamespaces": {
+          "type": "boolean"
+        },
+        "node": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "completeness": {
+          "type": "string"
+        },
+        "freshness": {
+          "type": "string"
+        },
+        "nodesExpected": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesReporting": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesStale": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "reasons": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "completeness",
+        "freshness"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "truncation": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "nextCommands": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "reason",
+          "returned",
+          "limit",
+          "nextCommands"
+        ]
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "generatedAt": {
+          "type": "string"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "namespace": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "namespace",
+            "name"
+          ]
+        },
+        "finding": {
+          "type": "object",
+          "properties": {
+            "diagnosis": {
+              "type": "string"
+            },
+            "severity": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "string"
+            },
+            "confidenceReason": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "likelyExplanation": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "suggestedChecks": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "caveats": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidenceWindow": {
+              "type": "object",
+              "properties": {
+                "observationStart": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "observationEnd": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "counterDeltaStart": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "counterDeltaEnd": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "counterDeltaKnown": {
+                  "type": "boolean"
+                },
+                "counterDeltaComplete": {
+                  "type": "boolean"
+                },
+                "counterDeltaUniform": {
+                  "type": "boolean"
+                },
+                "counterDeltaWindowCount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "counterDeltaKnown",
+                "counterDeltaComplete",
+                "counterDeltaUniform",
+                "counterDeltaWindowCount"
+              ]
+            }
+          },
+          "required": [
+            "diagnosis",
+            "severity",
+            "confidence",
+            "confidenceReason",
+            "summary",
+            "likelyExplanation",
+            "evidence",
+            "suggestedChecks",
+            "caveats",
+            "evidenceWindow"
+          ]
+        },
+        "notRunning": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "exitCode": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "finishedAt": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "restarts": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "lastTerminationReason": {
+                "type": "string"
+              },
+              "lastTerminationExitCode": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "lastTerminationFinishedAt": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "state",
+              "restarts"
+            ]
+          }
+        },
+        "recommendations": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "conditions": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "priority",
+              "action",
+              "rationale",
+              "conditions"
+            ]
+          }
+        },
+        "profilerHandoffs": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "namespace": {
+                "type": "string"
+              },
+              "pod": {
+                "type": "string"
+              },
+              "container": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "handoff": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "profile": {
+                    "type": "string"
+                  },
+                  "runtime": {
+                    "type": "string"
+                  },
+                  "basis": {
+                    "type": "string"
+                  },
+                  "prerequisites": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "risks": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "commands": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "verification": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "references": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "profile",
+                  "runtime",
+                  "basis",
+                  "prerequisites",
+                  "risks",
+                  "commands",
+                  "verification",
+                  "references"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ]
+          }
+        },
+        "automaticMutation": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "generatedAt",
+        "target",
+        "finding",
+        "recommendations",
+        "automaticMutation"
+      ]
+    },
+    "glossary": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "doesNotProve": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "otel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "source"
+        ]
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "generatedAt",
+    "source",
+    "scope",
+    "coverage",
+    "warnings",
+    "truncated",
+    "data"
+  ]
+}

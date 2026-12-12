@@ -2,7 +2,8 @@
 .github
 charts
 deploy
-docs
+docs/*
+!docs/runbooks
 examples/*
 !examples/embed.go
 !examples/cgroup-v2

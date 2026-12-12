@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kubememlens:output:v1:MemoryTrendReport:1",
+  "title": "MemoryTrendReport, data schema version 1",
+  "description": "A KubeMemLens output document (apiVersion output.kubememlens.io/v1). Consumers select a decoder by kind and data.schemaVersion together, and ignore fields they do not know.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "const": "output.kubememlens.io/v1"
+    },
+    "kind": {
+      "const": "MemoryTrendReport"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "deep",
+        "restricted",
+        "replay",
+        "sample"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "allNamespaces": {
+          "type": "boolean"
+        },
+        "node": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "completeness": {
+          "type": "string"
+        },
+        "freshness": {
+          "type": "string"
+        },
+        "nodesExpected": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesReporting": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesStale": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "reasons": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "completeness",
+        "freshness"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "truncation": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "nextCommands": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "reason",
+          "returned",
+          "limit",
+          "nextCommands"
+        ]
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": "string"
+                },
+                "namespace": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "container": {
+                  "type": "string"
+                },
+                "workloadKind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scope",
+                "name"
+              ]
+            },
+            "uid": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "resolvedAt": {
+              "type": "string"
+            },
+            "targets": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "pod": {
+                    "type": "string"
+                  },
+                  "podUID": {
+                    "type": "string"
+                  },
+                  "container": {
+                    "type": "string"
+                  },
+                  "containerID": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string"
+                  },
+                  "nodeUID": {
+                    "type": "string"
+                  },
+                  "podCreatedAt": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "node",
+                  "nodeUID",
+                  "startedAt"
+                ]
+              }
+            }
+          },
+          "required": [
+            "request",
+            "uid",
+            "resolvedAt",
+            "targets"
+          ]
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "metric": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "stepNanos": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "source",
+            "metric",
+            "start",
+            "end",
+            "stepNanos"
+          ]
+        },
+        "receivedAt": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "completeness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "series": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "freshForNanos": {
+                "type": "integer"
+              },
+              "origin": {
+                "type": "string"
+              },
+              "sampleClock": {
+                "type": "string"
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "pod": {
+                    "type": "string"
+                  },
+                  "podUID": {
+                    "type": "string"
+                  },
+                  "container": {
+                    "type": "string"
+                  },
+                  "containerID": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string"
+                  },
+                  "nodeUID": {
+                    "type": "string"
+                  },
+                  "podCreatedAt": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "node",
+                  "nodeUID",
+                  "startedAt"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "metric": {
+                "type": "string"
+              },
+              "resolutionNanos": {
+                "type": "integer"
+              },
+              "freshness": {
+                "type": "string"
+              },
+              "completeness": {
+                "type": "string"
+              },
+              "points": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "sampledAt": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": 0
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "bytes",
+                    "state"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "freshForNanos",
+              "origin",
+              "sampleClock",
+              "target",
+              "source",
+              "metric",
+              "resolutionNanos",
+              "freshness",
+              "completeness",
+              "points"
+            ]
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "selection",
+        "query",
+        "receivedAt",
+        "state",
+        "completeness",
+        "series"
+      ]
+    },
+    "glossary": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "doesNotProve": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "otel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "source"
+        ]
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "generatedAt",
+    "source",
+    "scope",
+    "coverage",
+    "warnings",
+    "truncated",
+    "data"
+  ]
+}

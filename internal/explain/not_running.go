@@ -2,6 +2,7 @@ package explain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +53,47 @@ func currentOOMKillResult(entry api.NotRunningContainer, now time.Time) Result {
 		Confidence:       ConfidenceHigh,
 		ConfidenceReason: "Kubernetes reports a container in this Pod as terminated with OOMKilled.",
 	}
+}
+
+// runningContainerHasOOMEvidence reports OOM events measured in a container
+// that is running. Its readings then matter to the check, whatever happened
+// to a container beside it.
+func runningContainerHasOOMEvidence(pod api.PodSnapshot) bool {
+	return slices.ContainsFunc(pod.Containers, func(container api.ContainerSnapshot) bool { return container.Memory.HasOOMRisk() })
+}
+
+// withCurrentOOMKillNotRunning marks a current OOM kill as the not-running
+// container's own evidence, unless a running container has OOM events too.
+func withCurrentOOMKillNotRunning(result Result, pod api.PodSnapshot) Result {
+	result.OOMKilledNotRunning = !runningContainerHasOOMEvidence(pod)
+	return result
+}
+
+// withKilledContainerNotRunning marks recent OOM evidence that belongs to a
+// container now waiting to restart. The Pod's last termination is that
+// container's own, so the replacement the result describes does not exist yet.
+func withKilledContainerNotRunning(result Result, pod api.PodSnapshot) Result {
+	if runningContainerHasOOMEvidence(pod) || !slices.ContainsFunc(pod.NotRunning, func(entry api.NotRunningContainer) bool {
+		last := entry.Context
+		return last.LastTerminationKnown && strings.EqualFold(last.LastTerminationReason, "OOMKilled") &&
+			last.LastTerminationFinishedAt.Equal(pod.Context.LastTerminationFinishedAt)
+	}) {
+		return result
+	}
+	result.OOMKilledNotRunning = true
+	result.LikelyExplanation = "Kubernetes termination state provides recent OOM evidence. " +
+		"The container that was killed is not running now, so it has no cgroup to read until it runs again."
+	result.SuggestedChecks[1] = "Compare the killed container's configured memory limit with the work it was doing when it stopped."
+	return result
+}
+
+// nodePressureLimitCheck warns against a limit change from the Node condition
+// alone, and names only evidence the Pod has.
+func nodePressureLimitCheck(pod api.PodSnapshot) string {
+	if !api.PodIsMeasured(pod) {
+		return "Do not change this Pod's limit solely from the node condition; read its last termination and events first."
+	}
+	return "Do not change this Pod's limit solely from the node condition; inspect local composition and pressure first."
 }
 
 // podMemoryResult is the diagnosis from the Pod's measured memory. A Pod with

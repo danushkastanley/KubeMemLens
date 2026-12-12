@@ -3,11 +3,12 @@
 Date: 29 November 2026
 
 Status: accepted by the owner on 29 November 2026. The command, the protocol
-choices, context pinning and four tools (`memlens_triage`, `memlens_explain`
-for Pods and workloads, `memlens_history` without change markers, and
-`memlens_status` without the `doctor` checks) are implemented; see
-[What is built](#what-is-built). The other two tools, the output schemas,
-resources and prompts are not. The owner's four choices are recorded under
+choices, context pinning, the six tools (`memlens_explain` for Pods and
+workloads, `memlens_history` without change markers, and `memlens_status`
+without the `doctor` checks), the resources and the two prompts are
+implemented; see [What is built](#what-is-built). Each tool has an output
+schema, smaller than the one section 4 describes, as the owner chose on
+12 December 2026. The owner's four choices are recorded under
 [Decisions for the owner](#decisions-for-the-owner). The owner accepted the
 threat model's rules the same day.
 
@@ -263,11 +264,36 @@ Recorded on 30 November 2026, with the first tool.
   linked; `x/oauth2` was already a dependency.
 - **Binary size.** `kubectl-memlens` for darwin/arm64 grew from 45,423,202 to
   47,864,562 bytes (5.4%).
-- **Not yet as designed.** The tool has no `outputSchema` until the JSON
-  Schemas of A3 (issue 452) exist. `memlens_triage` refuses `namespace`
+- **Output schemas (section 4),** recorded on 12 December 2026. Section 4
+  says each `outputSchema` is the A3 schema for the kinds the tool can
+  return. Inlined, those come to about 523 KiB across the six tools, 332 KiB
+  of it for `memlens_explain`, and a client is sent all of it in `tools/list`
+  when it connects. The owner chose a smaller schema instead: each tool lists
+  the envelope schema with `kind` limited to the kinds it returns and
+  `Error`, about 2.3 KiB a tool, and names the
+  `memlens://schema/<kind>/<version>` resources that hold the schema of
+  `data`. `tools/list` grew from 12,083 to 26,017 bytes. The server checks
+  every document against the tool's schema before it sends it, so the
+  envelope and the kind are checked on every call; `data` is checked against
+  its own schema by the tests in `internal/cli`, not at run time. The server
+  writes `structuredContent` and the text block itself: given an output
+  schema, SDK v1.8.0 decodes and encodes a result again, which sorts its keys
+  and takes numbers through a float64, so 2^53+1 bytes would be sent as 2^53.
+- **Not yet as designed.** `memlens_triage` refuses `namespace`
   together with `allNamespaces`, where the CLI lets `-A` win. Its `limit` is
   at most 100, and at most 20 with full detail, where the CLI allows 1000,
   because a tool result goes into the agent's context (threat model, rule R9).
+
+- **Resources and prompts (section 5),** recorded on 12 December 2026. The
+  server lists `memlens://glossary`, one `memlens://schema/<kind>/<version>`
+  for each published schema and one `memlens://runbook/<name>` for each file
+  in `docs/runbooks`, all compiled in. The two prompts take `namespace`, and
+  `oomkill-postmortem` also `pod`; an argument that is not a DNS label, or a
+  DNS subdomain for the Pod, is refused with fixed text. Two things differ
+  from the design: `oomkill-postmortem` asks for history without markers,
+  because `memlens_history` does not return them yet, and the prompt text is
+  written here first, so the agent skill (A9, issue 459) will follow it
+  rather than the other way round.
 
 - **Tool order.** The SDK lists tools by name, so clients see
   `memlens_explain`, `memlens_history`, `memlens_status`, `memlens_triage`. The order is fixed, as

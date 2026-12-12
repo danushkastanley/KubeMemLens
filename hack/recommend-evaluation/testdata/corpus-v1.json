@@ -1758,6 +1758,94 @@
       }
     },
     {
+      "id": "memory-sidecar-oom-killed",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "oom-risk",
+        "confidence": "high",
+        "checks": [
+          "investigate-oom-evidence",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "notRunning": "terminated-oom-killed"
+      }
+    },
+    {
+      "id": "memory-sidecar-waiting-after-oom",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "oom-risk",
+        "confidence": "high",
+        "checks": [
+          "investigate-oom-evidence",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "terminationAgeSeconds": 60,
+        "notRunning": "waiting-after-oom"
+      }
+    },
+    {
+      "id": "memory-not-running-node-pressure",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "memory-pressure",
+        "confidence": "medium",
+        "checks": [
+          "investigate-reclaim-impact",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts",
+          "observe-bounded-history"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 0,
+        "anon": 0,
+        "file": 0,
+        "slab": 0,
+        "notRunning": "waiting-crash-loop",
+        "nothingMeasured": true,
+        "nodePressure": true
+      }
+    },
+    {
       "id": "volume-local-tmpfs",
       "family": "volume",
       "provenance": {
