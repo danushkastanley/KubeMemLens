@@ -279,8 +279,8 @@ report. The `doctor` checks are not included yet.
 
 ## What a result looks like
 
-Every tool lists an output schema, and the server checks each result against
-it before sending it. The schema is the envelope every document is written in
+Every tool lists an output schema, and the server checks each document
+against it before sending it. The schema is the envelope every document is written in
 (`kind`, `coverage`, `warnings`, `truncated`, `data` and the rest), with
 `kind` limited to what that tool returns, and `Error` for a read that failed.
 
@@ -289,6 +289,12 @@ schema when it connects, and the six `data` schemas come to about 500 KiB;
 the envelopes add about 14 KiB. Each tool's schema names the
 `memlens://schema/<Kind>/<version>` resources that hold the rest, chosen by
 `kind` and `data.schemaVersion` together.
+
+Two results carry no document, only a text message and `isError: true`: a call
+whose input is outside the tool's input schema, which is refused before
+anything is read, and a document that fails the output schema, which is a
+fault in KubeMemLens and says so. A client should not expect
+`structuredContent` on every result that is marked as an error.
 
 ## Resources
 

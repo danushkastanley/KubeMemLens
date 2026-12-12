@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -41,8 +43,11 @@ func TestEachToolListsASmallOutputSchemaAndKeepsToIt(t *testing.T) {
 		if !reflect.DeepEqual(schema.Properties.Kind.Enum, want) {
 			t.Errorf("%s: its output schema allows the kinds %v, want %v", tool.Name, schema.Properties.Kind.Enum, want)
 		}
-		if len(schema.Required) < 9 {
-			t.Errorf("%s: its output schema requires only %v of the envelope", tool.Name, schema.Required)
+		// What an agent reads before it trusts data.
+		for _, field := range []string{"kind", "coverage", "warnings", "truncated", "data"} {
+			if !slices.Contains(schema.Required, field) {
+				t.Errorf("%s: its output schema does not require %s", tool.Name, field)
+			}
 		}
 		if len(encoded) > 4<<10 {
 			t.Errorf("%s: its output schema is %d bytes, over the 4 KiB each tool may add to the tool list", tool.Name, len(encoded))
@@ -52,15 +57,61 @@ func TestEachToolListsASmallOutputSchemaAndKeepsToIt(t *testing.T) {
 		t.Fatalf("%d tools listed with %d bytes of output schema, want %d tools", len(listed.Tools), total, len(ReturnedKinds))
 	}
 
+	// A result that does not match is a fault in the server. The agent is
+	// told so in a result marked as an error, and is not sent the document.
 	for name, document := range map[string]map[string]any{
-		"a document of another tool's kind": envelope("TriageReport", nil),
-		"a document without coverage":       withoutField(envelope("CollectorStatus", nil), "coverage"),
+		"a document of another tool's kind": envelope("TriageReport", map[string]any{"summary": "tenant-text"}),
+		"a document without coverage":       withoutField(envelope("CollectorStatus", map[string]any{"summary": "tenant-text"}), "coverage"),
 	} {
 		wrong := connect(t, answering(func(string) any { return document }, false, nil), "")
 		result, err := wrong.CallTool(context.Background(), &mcp.CallToolParams{Name: StatusTool, Arguments: map[string]any{}})
-		if err == nil && !result.IsError {
-			t.Errorf("%s was returned by %s as a valid result: %v", name, StatusTool, result.StructuredContent)
+		if err != nil {
+			t.Fatalf("%s became a protocol error: %v", name, err)
 		}
+		said, _ := json.Marshal(result.Content)
+		if !result.IsError || result.StructuredContent != nil || !strings.Contains(string(said), "does not match its output schema") ||
+			strings.Contains(string(said), "tenant-text") {
+			t.Errorf("%s: isError=%t, structured content %v, said %s; want an error that names the fault and sends none of the document",
+				name, result.IsError, result.StructuredContent, said)
+		}
+	}
+}
+
+// A result is sent as the server wrote it: fields in the order of the
+// document, with kind near the top, and every number as it was. An MCP SDK
+// given an output schema would otherwise decode and encode the document
+// again, which sorts the keys and takes numbers through a float64.
+func TestAResultIsSentAsItWasWritten(t *testing.T) {
+	type data struct {
+		SchemaVersion int    `json:"schemaVersion"`
+		LimitBytes    uint64 `json:"limitBytes"`
+		Message       string `json:"message"`
+	}
+	type document struct {
+		APIVersion  string         `json:"apiVersion"`
+		Kind        string         `json:"kind"`
+		GeneratedAt string         `json:"generatedAt"`
+		Source      string         `json:"source"`
+		Scope       map[string]any `json:"scope"`
+		Coverage    map[string]any `json:"coverage"`
+		Warnings    []string       `json:"warnings"`
+		Truncated   bool           `json:"truncated"`
+		Data        data           `json:"data"`
+	}
+	// 2^53+1 is the first whole number a float64 cannot hold.
+	written := document{"output.kubememlens.io/v1", "CollectorStatus", "2026-12-12T00:00:00Z", "deep", map[string]any{"namespace": "payments"},
+		map[string]any{"completeness": "complete", "freshness": "fresh"}, []string{}, false, data{1, 1<<53 + 1, "anon > cache"}}
+	want, err := json.Marshal(written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := connect(t, answering(func(string) any { return written }, false, nil), "")
+	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: StatusTool, Arguments: map[string]any{}})
+	if err != nil || result.IsError || len(result.Content) != 1 {
+		t.Fatalf("the call failed: %v, %+v", err, result)
+	}
+	if text, _ := result.Content[0].(*mcp.TextContent); text == nil || text.Text != string(want) {
+		t.Fatalf("the text block is not the document as written:\n got %s\nwant %s", result.Content[0], want)
 	}
 }
 

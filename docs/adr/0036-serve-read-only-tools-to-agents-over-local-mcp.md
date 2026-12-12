@@ -272,10 +272,13 @@ Recorded on 30 November 2026, with the first tool.
   the envelope schema with `kind` limited to the kinds it returns and
   `Error`, about 2.3 KiB a tool, and names the
   `memlens://schema/<kind>/<version>` resources that hold the schema of
-  `data`. `tools/list` grew from 12,083 to 26,017 bytes. The SDK checks every
-  result against the tool's schema, so the envelope and the kind are checked
-  on every call; `data` is checked against its own schema by the tests in
-  `internal/cli`, not at run time.
+  `data`. `tools/list` grew from 12,083 to 26,017 bytes. The server checks
+  every document against the tool's schema before it sends it, so the
+  envelope and the kind are checked on every call; `data` is checked against
+  its own schema by the tests in `internal/cli`, not at run time. The server
+  writes `structuredContent` and the text block itself: given an output
+  schema, SDK v1.8.0 decodes and encodes a result again, which sorts its keys
+  and takes numbers through a float64, so 2^53+1 bytes would be sent as 2^53.
 - **Not yet as designed.** `memlens_triage` refuses `namespace`
   together with `allNamespaces`, where the CLI lets `-A` win. Its `limit` is
   at most 100, and at most 20 with full detail, where the CLI allows 1000,

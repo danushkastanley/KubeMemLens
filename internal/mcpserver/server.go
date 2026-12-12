@@ -9,6 +9,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -88,11 +89,13 @@ func addTool[Input any](server *mcp.Server, name, title, description string, nar
 	if narrow != nil {
 		narrow(schema)
 	}
-	// The SDK checks every result against the output schema, a failed read's
-	// Error document included.
 	result, err := outputSchema(name)
 	if err != nil {
 		return err
+	}
+	resolved, err := result.Resolve(nil)
+	if err != nil {
+		return fmt.Errorf("mcpserver: output schema of %s: %w", name, err)
 	}
 	notDestructive, closedWorld := false, false
 	mcp.AddTool(server, &mcp.Tool{
@@ -100,10 +103,12 @@ func addTool[Input any](server *mcp.Server, name, title, description string, nar
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &notDestructive, OpenWorldHint: &closedWorld},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input Input) (*mcp.CallToolResult, any, error) {
 		document, failed := answer(ctx, input)
-		// The SDK fills structuredContent and a text copy of the same JSON
-		// from the document. A failed read is a tool result, not a protocol
-		// error, so the agent sees the Error document's code and remedy.
-		return &mcp.CallToolResult{IsError: failed}, document, nil
+		if document == nil {
+			return &mcp.CallToolResult{IsError: failed}, nil, nil
+		}
+		// A failed read is a tool result, not a protocol error, so the agent
+		// sees the Error document's code and remedy.
+		return documentResult(name, resolved, document, failed)
 	})
 	return nil
 }
@@ -117,4 +122,24 @@ func ServeStdio(ctx context.Context, config Config) error {
 		return err
 	}
 	return server.Run(ctx, &mcp.StdioTransport{})
+}
+
+// documentResult writes the document once, as structuredContent and as the
+// text block, after checking it against the tool's output schema. The SDK is
+// handed no output of its own: given one and an output schema it decodes the
+// document into a map and encodes it again, which sorts the keys, so kind is
+// no longer near the top, and takes every number through a float64.
+func documentResult(tool string, schema *jsonschema.Resolved, document any, failed bool) (*mcp.CallToolResult, any, error) {
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s could not write its result; this is a fault in KubeMemLens", tool)
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil || schema.Validate(decoded) != nil {
+		// The validator's message can quote the document, so it is not
+		// passed on. The SDK turns this into a result marked as an error.
+		return nil, nil, fmt.Errorf("%s built a result that does not match its output schema, so it was not sent; this is a fault in KubeMemLens, not in the request", tool)
+	}
+	return &mcp.CallToolResult{IsError: failed, StructuredContent: json.RawMessage(encoded),
+		Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}}}, nil, nil
 }
