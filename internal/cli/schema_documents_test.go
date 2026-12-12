@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
+
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
@@ -23,22 +25,64 @@ import (
 	"github.com/danushkastanley/kube-memlens/schemas"
 )
 
-// writtenDocument is one document as a command or tool wrote it.
+// writtenDocument is one document as a command or tool wrote it, and the
+// kind it was run to write: a call that fails writes an Error, which would
+// otherwise pass as one.
 type writtenDocument struct {
-	from    string
-	encoded []byte
+	from, kind string
+	encoded    []byte
 }
 
-func toolDocument(t *testing.T, from string, document any) writtenDocument {
+func toolDocument(t *testing.T, from, kind string, document any) writtenDocument {
 	t.Helper()
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		t.Fatalf("%s: %v", from, err)
 	}
-	return writtenDocument{from, encoded}
+	return writtenDocument{from, kind, encoded}
 }
 
-func commandDocument(t *testing.T, kubeconfig string, args ...string) writtenDocument {
+// againstSchema checks a JSON document against one published schema. The
+// error names the path that did not match.
+func againstSchema(kind string, version int, document []byte) error {
+	content, found := schemas.Read(kind, version)
+	if !found {
+		return fmt.Errorf("no schema is published for kind %s with data.schemaVersion %d", kind, version)
+	}
+	var schema jsonschema.Schema
+	if err := json.Unmarshal(content, &schema); err != nil {
+		return fmt.Errorf("published schema %s is not valid: %w", schemas.FileName(kind, version), err)
+	}
+	resolved, err := schema.Resolve(nil)
+	if err != nil {
+		return fmt.Errorf("published schema %s does not resolve: %w", schemas.FileName(kind, version), err)
+	}
+	var instance any
+	if err := json.Unmarshal(document, &instance); err != nil {
+		return fmt.Errorf("not a JSON document: %w", err)
+	}
+	return resolved.Validate(instance)
+}
+
+// againstItsSchema chooses the schema as a consumer does, by kind and
+// data.schemaVersion together, and returns both.
+func againstItsSchema(document []byte) (string, int, error) {
+	var head struct {
+		Kind string `json:"kind"`
+		Data struct {
+			SchemaVersion *int `json:"schemaVersion"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(document, &head); err != nil {
+		return "", 0, fmt.Errorf("not a JSON document: %w", err)
+	}
+	if head.Kind == "" || head.Kind == schemas.Envelope || head.Data.SchemaVersion == nil {
+		return "", 0, fmt.Errorf("an output document needs a kind and data.schemaVersion")
+	}
+	return head.Kind, *head.Data.SchemaVersion, againstSchema(head.Kind, *head.Data.SchemaVersion, document)
+}
+
+func commandDocument(t *testing.T, kind, kubeconfig string, args ...string) writtenDocument {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	root := NewRootCommand(&stdout, &stderr)
@@ -47,7 +91,7 @@ func commandDocument(t *testing.T, kubeconfig string, args ...string) writtenDoc
 	}
 	root.SetArgs(append(args, "-o", "json"))
 	_ = root.Execute() // A refused request still writes a document: the Error.
-	return writtenDocument{"kubectl memlens " + strings.Join(args, " "), stdout.Bytes()}
+	return writtenDocument{"kubectl memlens " + strings.Join(args, " "), kind, stdout.Bytes()}
 }
 
 // writtenDocuments runs every command and tool that writes an ADR 0034
@@ -105,28 +149,28 @@ func writtenDocuments(t *testing.T) []writtenDocument {
 			Context: api.ContainerContext{RestartCount: 5}}}}
 
 	documents := []writtenDocument{
-		commandDocument(t, kubeconfig, "triage", "-n", "payments", "--min-severity", "info"),
-		commandDocument(t, kubeconfig, "triage", "-n", "payments", "--workload", "not-a-kind-and-name"),
-		commandDocument(t, "", "triage", "--from", capture, "--detail", "full"),
-		toolDocument(t, "restricted triage", restrictedTriageOutcome.document),
-		toolDocument(t, "memlens_explain for a Pod without deep access", restrictedExplanationDoc),
-		toolDocument(t, "memlens_recommend for a Pod without deep access", restrictedRecommendation),
-		toolDocument(t, "memlens_compare", comparisonDocument(generatedReplicaReport(t, 1), memoryhistory.Request{}, scope)),
+		commandDocument(t, triage.Kind, kubeconfig, "triage", "-n", "payments", "--min-severity", "info"),
+		commandDocument(t, output.KindError, kubeconfig, "triage", "-n", "payments", "--workload", "not-a-kind-and-name"),
+		commandDocument(t, triage.Kind, "", "triage", "--from", capture, "--detail", "full"),
+		toolDocument(t, "restricted triage", triage.Kind, restrictedTriageOutcome.document),
+		toolDocument(t, "memlens_explain for a Pod without deep access", kindExplanation, restrictedExplanationDoc),
+		toolDocument(t, "memlens_recommend for a Pod without deep access", kindRecommendation, restrictedRecommendation),
+		toolDocument(t, "memlens_compare", kindReplicaComparison, comparisonDocument(generatedReplicaReport(t, 1), memoryhistory.Request{}, scope)),
 	}
 	for _, pod := range []api.PodSnapshot{plain, zswapped, crashing} {
 		explanation := podExplanationDocument(pod)
-		documents = append(documents, toolDocument(t, "memlens_explain for Pod "+pod.PodName, deepDocument(kindExplanation, now, scope, explanation, []api.PodSnapshot{pod})))
+		documents = append(documents, toolDocument(t, "memlens_explain for Pod "+pod.PodName, kindExplanation, deepDocument(kindExplanation, now, scope, explanation, []api.PodSnapshot{pod})))
 	}
 	documents = append(documents,
-		toolDocument(t, "memlens_triage", first(session.triage(ctx, mcpserver.TriageInput{Namespace: "payments", MinSeverity: "info", Detail: "full"}))),
-		toolDocument(t, "memlens_explain for a Pod", first(session.explain(ctx, mcpserver.ExplainInput{Kind: "pod", Name: "api-7f9c4"}))),
-		toolDocument(t, "memlens_explain for a workload", first(session.explain(ctx, mcpserver.ExplainInput{Kind: "workload", Name: "deployment/api", Namespace: "payments"}))),
-		toolDocument(t, "memlens_explain for a Pod that is not there", first(session.explain(ctx, mcpserver.ExplainInput{Kind: "pod", Name: "gone-1234"}))),
-		toolDocument(t, "memlens_recommend for a Pod", first(session.recommend(ctx, mcpserver.RecommendInput{Kind: "pod", Name: "api-7f9c4"}))),
-		toolDocument(t, "memlens_recommend for a workload", first(session.recommend(ctx, mcpserver.RecommendInput{Kind: "workload", Name: "deployment/api", Namespace: "payments"}))),
-		toolDocument(t, "memlens_status", first(session.status(ctx, mcpserver.StatusInput{Namespace: "payments"}))),
-		toolDocument(t, "memlens_history for a Pod", first(session.history(ctx, mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4"}))),
-		toolDocument(t, "memlens_history from Prometheus", first(session.history(ctx, mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", Source: "prometheus"}))),
+		toolDocument(t, "memlens_triage", triage.Kind, first(session.triage(ctx, mcpserver.TriageInput{Namespace: "payments", MinSeverity: "info", Detail: "full"}))),
+		toolDocument(t, "memlens_explain for a Pod", kindExplanation, first(session.explain(ctx, mcpserver.ExplainInput{Kind: "pod", Name: "api-7f9c4"}))),
+		toolDocument(t, "memlens_explain for a workload", kindExplanation, first(session.explain(ctx, mcpserver.ExplainInput{Kind: "workload", Name: "deployment/api", Namespace: "payments"}))),
+		toolDocument(t, "memlens_explain for a Pod that is not there", output.KindError, first(session.explain(ctx, mcpserver.ExplainInput{Kind: "pod", Name: "gone-1234"}))),
+		toolDocument(t, "memlens_recommend for a Pod", kindRecommendation, first(session.recommend(ctx, mcpserver.RecommendInput{Kind: "pod", Name: "api-7f9c4"}))),
+		toolDocument(t, "memlens_recommend for a workload", kindRecommendation, first(session.recommend(ctx, mcpserver.RecommendInput{Kind: "workload", Name: "deployment/api", Namespace: "payments"}))),
+		toolDocument(t, "memlens_status", kindCollectorStatus, first(session.status(ctx, mcpserver.StatusInput{Namespace: "payments"}))),
+		toolDocument(t, "memlens_history for a Pod", kindPodMemoryHistory, first(session.history(ctx, mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4"}))),
+		toolDocument(t, "memlens_history from Prometheus", kindMemoryTrendReport, first(session.history(ctx, mcpserver.HistoryInput{Kind: "pod", Name: "api-7f9c4", Source: "prometheus"}))),
 	)
 	return documents
 }
@@ -139,24 +183,19 @@ func first(document any, _ bool) any { return document }
 func TestEveryWrittenDocumentMatchesItsPublishedSchema(t *testing.T) {
 	checked := map[string]string{}
 	for _, document := range writtenDocuments(t) {
-		if err := schemas.Validate(document.encoded); err != nil {
-			t.Errorf("%s wrote a document that does not match its published schema: %v", document.from, err)
+		kind, version, err := againstItsSchema(document.encoded)
+		if err != nil {
+			t.Errorf("%s wrote a document that does not match its published schema (%s, data.schemaVersion %d): %v", document.from, kind, version, err)
 			continue
 		}
-		if err := schemas.ValidateEnvelope(document.encoded); err != nil {
+		if kind != document.kind {
+			t.Errorf("%s wrote %s, want %s: the call no longer checks the document it is here for", document.from, kind, document.kind)
+		}
+		if err := againstSchema(schemas.Envelope, schemas.EnvelopeVersion, document.encoded); err != nil {
 			t.Errorf("%s wrote a document whose envelope does not match the published envelope: %v", document.from, err)
 			continue
 		}
-		var head struct {
-			Kind string `json:"kind"`
-			Data struct {
-				SchemaVersion int `json:"schemaVersion"`
-			} `json:"data"`
-		}
-		if err := json.Unmarshal(document.encoded, &head); err != nil {
-			t.Fatal(err)
-		}
-		checked[schemas.FileName(head.Kind, head.Data.SchemaVersion)] = document.from
+		checked[schemas.FileName(kind, version)] = document.from
 		checked[schemas.FileName(schemas.Envelope, schemas.EnvelopeVersion)] = document.from
 	}
 	for _, entry := range schemas.List() {
@@ -176,7 +215,7 @@ func TestAWrongDocumentFailsWithThePathThatIsWrong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := schemas.Validate(encoded); err != nil {
+	if _, _, err := againstItsSchema(encoded); err != nil {
 		t.Fatalf("the unbroken document does not validate, so the breaks below prove nothing: %v", err)
 	}
 	for name, broken := range map[string]struct {
@@ -187,6 +226,7 @@ func TestAWrongDocumentFailsWithThePathThatIsWrong(t *testing.T) {
 		"a required field left out":    {func(d map[string]any) { delete(d["data"].(map[string]any), "findings") }, "findings"},
 		"a source the contract lacks":  {func(d map[string]any) { d["source"] = "guess" }, "source"},
 		"warnings written as one text": {func(d map[string]any) { d["warnings"] = "none" }, "warnings"},
+		"warnings written as null":     {func(d map[string]any) { d["warnings"] = nil }, "warnings"},
 	} {
 		var document map[string]any
 		if err := json.Unmarshal(encoded, &document); err != nil {
@@ -197,19 +237,19 @@ func TestAWrongDocumentFailsWithThePathThatIsWrong(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := schemas.Validate(changed); err == nil || !strings.Contains(err.Error(), broken.path) {
+		if _, _, err := againstItsSchema(changed); err == nil || !strings.Contains(err.Error(), broken.path) {
 			t.Errorf("%s: got %v, want an error naming %s", name, err, broken.path)
 		}
 	}
 	unknown := fmt.Sprintf(`{"apiVersion":%q,"kind":"TriageReport","data":{"schemaVersion":99}}`, output.APIVersion)
-	if err := schemas.Validate([]byte(unknown)); err == nil || !strings.Contains(err.Error(), "TriageReport") || !strings.Contains(err.Error(), "99") {
+	if _, _, err := againstItsSchema([]byte(unknown)); err == nil || !strings.Contains(err.Error(), "TriageReport") || !strings.Contains(err.Error(), "99") {
 		t.Errorf("a version with no published schema: got %v, want an error naming the kind and version", err)
 	}
 	// A consumer that does not know a kind can still check its envelope.
 	for coverage, wanted := range map[string]bool{`"coverage":{"completeness":"unknown","freshness":"unknown"},`: true, ``: false} {
 		later := fmt.Sprintf(`{"apiVersion":%q,"kind":"AddedLater","generatedAt":"2026-12-12T00:00:00Z","source":"deep","scope":{},%s"warnings":[],"truncated":false,"data":{"schemaVersion":1}}`,
 			output.APIVersion, coverage)
-		if err := schemas.ValidateEnvelope([]byte(later)); (err == nil) != wanted || !wanted && !strings.Contains(err.Error(), "coverage") {
+		if err := againstSchema(schemas.Envelope, schemas.EnvelopeVersion, []byte(later)); (err == nil) != wanted || !wanted && !strings.Contains(err.Error(), "coverage") {
 			t.Errorf("the envelope of a kind added later, with coverage %t: got %v", wanted, err)
 		}
 	}
@@ -221,7 +261,21 @@ func TestAWrongDocumentFailsWithThePathThatIsWrong(t *testing.T) {
 	}
 	document["addedLater"], document["data"].(map[string]any)["addedLater"] = true, true
 	added, _ := json.Marshal(document)
-	if err := schemas.Validate(added); err != nil {
+	if _, _, err := againstItsSchema(added); err != nil {
 		t.Errorf("a document with fields added later must still validate: %v", err)
+	}
+	// Explanation versions 3 and 6 always carry memory; only version 7 may
+	// leave it out, for a Pod with nothing measured.
+	for version, wanted := range map[int]bool{3: false, podCgroupExplanationSchemaVersion: false, notRunningExplanationSchemaVersion: true} {
+		pod := api.PodSnapshot{Namespace: "payments", PodName: "crashing-0", NotRunning: []api.NotRunningContainer{{ContainerName: "app"}}}
+		explanation := podExplanationDocument(pod)
+		explanation.SchemaVersion = version
+		nothingMeasured, err := output.Encode(output.New(kindExplanation, time.Now(), output.SourceDeep, output.Scope{}, explanation), "json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := againstItsSchema(nothingMeasured); (err == nil) != wanted || !wanted && !strings.Contains(err.Error(), "memory") {
+			t.Errorf("an explanation without memory at version %d: got %v, want valid=%t", version, err, wanted)
+		}
 	}
 }

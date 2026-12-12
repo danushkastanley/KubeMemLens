@@ -13,8 +13,11 @@ it was built with. The command reads nothing from a cluster.
 # List the kinds and versions.
 kubectl memlens schema
 
-# Print the newest schema for a kind, or one version of it.
-kubectl memlens schema TriageReport
+# Print the schema for a kind with one version.
+kubectl memlens schema CollectorStatus
+
+# A kind with several versions needs the one your document carries.
+kubectl memlens schema TriageReport --schema-version 1
 kubectl memlens schema Explanation --schema-version 6
 
 # Print the schema of the envelope alone.
@@ -22,7 +25,10 @@ kubectl memlens schema Envelope
 ```
 
 A schema is always printed as JSON, and the list as a table. An unknown kind
-or version is a usage error with exit status 2.
+or version is a usage error with exit status 2. So is a kind with several
+versions and no `--schema-version`: the numbers are not one history, because
+a kind can have one version for deep evidence and another for restricted, so
+no version is the right default.
 
 ## What is published
 
@@ -66,7 +72,11 @@ envelope. Their kinds are added here when they move to it in 2.0.0.
   know. A removed, renamed or retyped field gets a new version.
 - Explanation versions 3, 6 and 7 share one shape and differ in which optional
   fields a document carries; see [the explanation schema](explanation-schema.md)
-  for what each version added.
+  for what each version added. Versions 3 and 6 always carry `memory`; only
+  version 7 may leave it out, for a Pod or workload with nothing measured.
+- `findings[].explanation` in a `TriageReport`, added by `--detail full`, is
+  not described: any value passes. It is the `data` of an `Explanation`
+  document, so check it against that schema's `data` if you need to.
 - A schema says what shape a document has. It says nothing about what a value
   means; `--detail full` adds a glossary for that.
 
@@ -79,7 +89,8 @@ two tests run with `go test ./internal/cli/`:
   until the schemas are regenerated with `make schemas`, so the change to the
   contract is visible in review.
 - Every document the commands and tools write in tests is checked against its
-  schema and against the envelope's, and every published schema must have a
+  schema and against the envelope's, with the Go library the MCP server
+  already uses, and every published schema must have a
   document checked against it.
   A failure names the command or tool and the path that did not match.
 

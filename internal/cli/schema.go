@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -20,7 +22,7 @@ func newSchemaCommand() *cobra.Command {
 		Long: "List the JSON Schema (draft 2020-12) published for each output document kind and data schema version, " +
 			"or print the schema for one kind. " + schemas.Envelope + " is the envelope every document is written in. " +
 			"The schemas are the ones this binary was built with; nothing is read from a cluster.",
-		Example: "  kubectl memlens schema\n  kubectl memlens schema TriageReport\n  kubectl memlens schema Explanation --schema-version 6",
+		Example: "  kubectl memlens schema\n  kubectl memlens schema CollectorStatus\n  kubectl memlens schema TriageReport --schema-version 1",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				return schemaUsage("schema takes one kind, or none to list them")
@@ -38,7 +40,7 @@ func newSchemaCommand() *cobra.Command {
 			return printSchema(cmd, args[0], version, versionSet)
 		},
 	}
-	cmd.Flags().IntVar(&version, "schema-version", 0, "data schema version to print; the highest published for the kind when not set")
+	cmd.Flags().IntVar(&version, "schema-version", 0, "data schema version to print; needed when the kind has more than one")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &output.ExitError{Code: output.ExitUsage, Err: err}
 	})
@@ -60,11 +62,23 @@ func listSchemas(cmd *cobra.Command) error {
 
 func printSchema(cmd *cobra.Command, kind string, version int, versionSet bool) error {
 	if !versionSet {
-		latest, found := schemas.Latest(kind)
-		if !found {
+		versions := schemas.Versions(kind)
+		switch len(versions) {
+		case 0:
 			return schemaUsage("no schema is published for that kind; run `kubectl memlens schema` to list the kinds")
+		case 1:
+			version = versions[0]
+		default:
+			// The numbers are not one history: a kind can have one version
+			// for deep evidence and another for restricted, so no version is
+			// the right default.
+			listed := make([]string, len(versions))
+			for index, published := range versions {
+				listed[index] = strconv.Itoa(published)
+			}
+			return schemaUsage("%s has data schema versions %s; choose the one your document carries in data.schemaVersion with --schema-version",
+				kind, strings.Join(listed, ", "))
 		}
-		version = latest
 	}
 	content, found := schemas.Read(kind, version)
 	if !found {

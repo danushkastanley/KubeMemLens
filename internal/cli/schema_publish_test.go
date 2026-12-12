@@ -23,6 +23,9 @@ type publishedDocument struct {
 	kind     string
 	versions []int
 	data     func() (*jsonschema.Schema, error)
+	// always names data fields these versions never leave out, although the
+	// type they share with another version lets them.
+	always []string
 }
 
 func dataOf[T any]() func() (*jsonschema.Schema, error) {
@@ -33,16 +36,18 @@ func dataOf[T any]() func() (*jsonschema.Schema, error) {
 // A kind or version added to a command belongs here, and its schema file in
 // schemas/ is regenerated with `make schemas`.
 var publishedDocuments = []publishedDocument{
-	{output.KindError, []int{1}, dataOf[output.ErrorData]()},
-	{triage.Kind, []int{triage.SchemaVersion, triage.RestrictedSchemaVersion}, dataOf[triage.Report]()},
-	{kindExplanation, []int{3, podCgroupExplanationSchemaVersion, notRunningExplanationSchemaVersion}, dataOf[explanationDocument]()},
-	{kindExplanation, []int{4}, dataOf[restrictedReport]()},
-	{kindRecommendation, []int{1}, dataOf[recommendationDocument]()},
-	{kindRecommendation, []int{2}, dataOf[restrictedReport]()},
-	{kindCollectorStatus, []int{1}, dataOf[collectorStatusData]()},
-	{kindPodMemoryHistory, []int{1}, dataOf[podMemoryHistory]()},
-	{kindMemoryTrendReport, []int{1}, dataOf[memoryhistory.Report]()},
-	{kindReplicaComparison, []int{1}, dataOf[replicaComparison]()},
+	{kind: output.KindError, versions: []int{1}, data: dataOf[output.ErrorData]()},
+	{kind: triage.Kind, versions: []int{triage.SchemaVersion, triage.RestrictedSchemaVersion}, data: dataOf[triage.Report]()},
+	// Only version 7 may describe a Pod or workload with nothing measured.
+	{kind: kindExplanation, versions: []int{3, podCgroupExplanationSchemaVersion}, data: dataOf[explanationDocument](), always: []string{"memory"}},
+	{kind: kindExplanation, versions: []int{notRunningExplanationSchemaVersion}, data: dataOf[explanationDocument]()},
+	{kind: kindExplanation, versions: []int{4}, data: dataOf[restrictedReport]()},
+	{kind: kindRecommendation, versions: []int{1}, data: dataOf[recommendationDocument]()},
+	{kind: kindRecommendation, versions: []int{2}, data: dataOf[restrictedReport]()},
+	{kind: kindCollectorStatus, versions: []int{1}, data: dataOf[collectorStatusData]()},
+	{kind: kindPodMemoryHistory, versions: []int{1}, data: dataOf[podMemoryHistory]()},
+	{kind: kindMemoryTrendReport, versions: []int{1}, data: dataOf[memoryhistory.Report]()},
+	{kind: kindReplicaComparison, versions: []int{1}, data: dataOf[replicaComparison]()},
 }
 
 // openObjects removes the closed-object rule the generator puts on every
@@ -96,12 +101,20 @@ func documentSchema(document publishedDocument, version int) ([]byte, error) {
 			return nil, fmt.Errorf("the data of %s has no schemaVersion", document.kind)
 		}
 		data.Properties["schemaVersion"] = &jsonschema.Schema{Const: jsonschema.Ptr[any](version)}
+		for _, field := range document.always {
+			if data.Properties[field] == nil {
+				return nil, fmt.Errorf("the data of %s has no %s to require", document.kind, field)
+			}
+			data.Required = append(data.Required, field)
+		}
 		envelope.ID = fmt.Sprintf("urn:kubememlens:output:v1:%s:%d", document.kind, version)
 		envelope.Title = fmt.Sprintf("%s, data schema version %d", document.kind, version)
 		envelope.Properties["kind"] = &jsonschema.Schema{Const: jsonschema.Ptr[any](document.kind)}
 	}
 	envelope.Properties["source"] = &jsonschema.Schema{Type: "string", Enum: []any{
 		string(output.SourceDeep), string(output.SourceRestricted), string(output.SourceReplay), string(output.SourceSample)}}
+	// The writer never leaves warnings out or null (output.Encode).
+	envelope.Properties["warnings"].Type, envelope.Properties["warnings"].Types = "array", nil
 	envelope.Properties["generatedAt"] = &jsonschema.Schema{Type: "string", Format: "date-time"}
 	envelope.Properties["data"] = data
 	openObjects(envelope)

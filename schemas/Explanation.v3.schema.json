@@ -102,10 +102,7 @@
       ]
     },
     "warnings": {
-      "type": [
-        "null",
-        "array"
-      ],
+      "type": "array",
       "items": {
         "type": "object",
         "properties": {
@@ -2714,7 +2711,8 @@
         "generatedAt",
         "target",
         "finding",
-        "nextCommands"
+        "nextCommands",
+        "memory"
       ]
     },
     "glossary": {

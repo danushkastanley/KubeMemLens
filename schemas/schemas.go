@@ -7,14 +7,9 @@ package schemas
 
 import (
 	"embed"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/google/jsonschema-go/jsonschema"
 )
 
 //go:embed *.schema.json
@@ -75,70 +70,15 @@ func Read(kind string, schemaVersion int) ([]byte, bool) {
 	return content, err == nil
 }
 
-// Latest returns the highest data schema version published for a kind.
-func Latest(kind string) (int, bool) {
-	latest, found := 0, false
+// Versions returns the data schema versions published for a kind, lowest
+// first. The numbers are not one history: a kind can have a version for deep
+// evidence and another for restricted evidence.
+func Versions(kind string) []int {
+	var versions []int
 	for _, entry := range List() {
-		if entry.Kind == kind && entry.SchemaVersion >= latest {
-			latest, found = entry.SchemaVersion, true
+		if entry.Kind == kind {
+			versions = append(versions, entry.SchemaVersion)
 		}
 	}
-	return latest, found
-}
-
-// ErrNoSchema says a document's kind and data schema version are not published.
-var ErrNoSchema = errors.New("no published schema")
-
-// Validate checks one JSON output document against the schema published for
-// its kind and data schema version. The error names the failing path.
-func Validate(document []byte) error {
-	var head struct {
-		Kind string `json:"kind"`
-		Data struct {
-			SchemaVersion *int `json:"schemaVersion"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(document, &head); err != nil {
-		return fmt.Errorf("not a JSON output document: %w", err)
-	}
-	if head.Kind == "" || head.Data.SchemaVersion == nil {
-		return errors.New("an output document needs kind and data.schemaVersion")
-	}
-	if _, found := Read(head.Kind, *head.Data.SchemaVersion); !found || head.Kind == Envelope {
-		return fmt.Errorf("%w for kind %s with data.schemaVersion %d", ErrNoSchema, head.Kind, *head.Data.SchemaVersion)
-	}
-	var instance any
-	if err := json.Unmarshal(document, &instance); err != nil {
-		return err
-	}
-	if err := validate(FileName(head.Kind, *head.Data.SchemaVersion), instance); err != nil {
-		return fmt.Errorf("%s v%d: %w", head.Kind, *head.Data.SchemaVersion, err)
-	}
-	return nil
-}
-
-// ValidateEnvelope checks the envelope of a JSON output document of any
-// kind, including a kind this binary does not know.
-func ValidateEnvelope(document []byte) error {
-	var instance any
-	if err := json.Unmarshal(document, &instance); err != nil {
-		return fmt.Errorf("not a JSON output document: %w", err)
-	}
-	return validate(FileName(Envelope, EnvelopeVersion), instance)
-}
-
-func validate(file string, instance any) error {
-	content, err := files.ReadFile(file)
-	if err != nil {
-		return fmt.Errorf("%w: %s", ErrNoSchema, file)
-	}
-	var schema jsonschema.Schema
-	if err := json.Unmarshal(content, &schema); err != nil {
-		return fmt.Errorf("published schema %s is not valid: %w", file, err)
-	}
-	resolved, err := schema.Resolve(nil)
-	if err != nil {
-		return fmt.Errorf("published schema %s does not resolve: %w", file, err)
-	}
-	return resolved.Validate(instance)
+	return versions
 }
