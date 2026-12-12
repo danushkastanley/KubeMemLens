@@ -1,0 +1,575 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kubememlens:output:v1:CollectorStatus:1",
+  "title": "CollectorStatus, data schema version 1",
+  "description": "A KubeMemLens output document (apiVersion output.kubememlens.io/v1). Consumers select a decoder by kind and data.schemaVersion together, and ignore fields they do not know.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "const": "output.kubememlens.io/v1"
+    },
+    "kind": {
+      "const": "CollectorStatus"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "deep",
+        "restricted",
+        "replay",
+        "sample"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "allNamespaces": {
+          "type": "boolean"
+        },
+        "node": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "completeness": {
+          "type": "string"
+        },
+        "freshness": {
+          "type": "string"
+        },
+        "nodesExpected": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesReporting": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesStale": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "reasons": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "completeness",
+        "freshness"
+      ]
+    },
+    "warnings": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "truncation": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "nextCommands": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "reason",
+          "returned",
+          "limit",
+          "nextCommands"
+        ]
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "evidence": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "freshness": {
+              "type": "string"
+            },
+            "completeness": {
+              "type": "string"
+            },
+            "sources": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "availability": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "apiVersion": {
+                    "type": "string"
+                  },
+                  "freshness": {
+                    "type": "string"
+                  },
+                  "completeness": {
+                    "type": "string"
+                  },
+                  "capability": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "availability",
+                  "freshness",
+                  "completeness",
+                  "capability"
+                ]
+              }
+            },
+            "queries": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "availability": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query",
+                  "availability"
+                ]
+              }
+            }
+          },
+          "required": [
+            "state",
+            "freshness",
+            "completeness",
+            "sources",
+            "queries"
+          ]
+        },
+        "connection": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "collector": {
+              "type": "string"
+            },
+            "healthy": {
+              "type": "boolean"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "collector",
+            "healthy",
+            "description"
+          ]
+        },
+        "store": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "nodeContext": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "sharedNodeRecords": {
+                  "type": "integer"
+                },
+                "records": {
+                  "type": "integer"
+                },
+                "freshRecords": {
+                  "type": "integer"
+                },
+                "staleRecords": {
+                  "type": "integer"
+                },
+                "failedRecords": {
+                  "type": "integer"
+                },
+                "maxRecords": {
+                  "type": "integer"
+                },
+                "historySeries": {
+                  "type": "integer"
+                },
+                "historyPoints": {
+                  "type": "integer"
+                },
+                "historyBytes": {
+                  "type": "integer"
+                },
+                "maxHistorySeries": {
+                  "type": "integer"
+                },
+                "maxHistoryPoints": {
+                  "type": "integer"
+                },
+                "maxHistoryBytes": {
+                  "type": "integer"
+                },
+                "coverageLost": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "sharedNodeRecords",
+                "records",
+                "freshRecords",
+                "staleRecords",
+                "failedRecords",
+                "maxRecords",
+                "historySeries",
+                "historyPoints",
+                "historyBytes",
+                "maxHistorySeries",
+                "maxHistoryPoints",
+                "maxHistoryBytes",
+                "coverageLost"
+              ]
+            },
+            "totalContainers": {
+              "type": "integer"
+            },
+            "staleContainers": {
+              "type": "integer"
+            },
+            "nodeRecords": {
+              "type": "integer"
+            },
+            "maxNodes": {
+              "type": "integer"
+            },
+            "maxContainers": {
+              "type": "integer"
+            },
+            "maxResponseBytes": {
+              "type": "integer"
+            },
+            "pods": {
+              "type": "integer"
+            },
+            "namespaces": {
+              "type": "integer"
+            },
+            "historySeries": {
+              "type": "integer"
+            },
+            "historyPoints": {
+              "type": "integer"
+            },
+            "reliability": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "generation": {
+                  "type": "string"
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "transitionedAt": {
+                  "type": "string"
+                },
+                "firstSnapshotAt": {
+                  "type": "string"
+                },
+                "lastSnapshotAt": {
+                  "type": "string"
+                },
+                "lastReceivedAt": {
+                  "type": "string"
+                },
+                "freshNodes": {
+                  "type": "integer"
+                },
+                "staleNodes": {
+                  "type": "integer"
+                },
+                "missingNodes": {
+                  "type": "integer"
+                },
+                "expectedNodes": {
+                  "type": "integer"
+                },
+                "inventoryUpdatedAt": {
+                  "type": "string"
+                },
+                "completeness": {
+                  "type": "string"
+                },
+                "snapshotTTLSeconds": {
+                  "type": "integer"
+                },
+                "history": {
+                  "type": "object",
+                  "properties": {
+                    "resetAt": {
+                      "type": "string"
+                    },
+                    "availableFrom": {
+                      "type": "string"
+                    },
+                    "completeness": {
+                      "type": "string"
+                    },
+                    "droppedSeries": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "evictedPoints": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "lastLossAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resetAt",
+                    "completeness",
+                    "droppedSeries",
+                    "evictedPoints"
+                  ]
+                }
+              },
+              "required": [
+                "state",
+                "generation",
+                "startedAt",
+                "transitionedAt",
+                "freshNodes",
+                "staleNodes",
+                "missingNodes",
+                "expectedNodes",
+                "completeness",
+                "snapshotTTLSeconds",
+                "history"
+              ]
+            }
+          },
+          "required": [
+            "totalContainers",
+            "staleContainers",
+            "nodeRecords",
+            "maxNodes",
+            "maxContainers",
+            "maxResponseBytes",
+            "pods",
+            "namespaces",
+            "historySeries",
+            "historyPoints",
+            "reliability"
+          ]
+        },
+        "metrics": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "endpoint",
+            "enabled",
+            "hint"
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "connection",
+        "data"
+      ]
+    },
+    "glossary": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "doesNotProve": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "otel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "source"
+        ]
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "generatedAt",
+    "source",
+    "scope",
+    "coverage",
+    "warnings",
+    "truncated",
+    "data"
+  ]
+}

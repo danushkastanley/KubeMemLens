@@ -1,0 +1,595 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kubememlens:output:v1:TriageReport:2",
+  "title": "TriageReport, data schema version 2",
+  "description": "A KubeMemLens output document (apiVersion output.kubememlens.io/v1). Consumers select a decoder by kind and data.schemaVersion together, and ignore fields they do not know.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "const": "output.kubememlens.io/v1"
+    },
+    "kind": {
+      "const": "TriageReport"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "deep",
+        "restricted",
+        "replay",
+        "sample"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "allNamespaces": {
+          "type": "boolean"
+        },
+        "node": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "completeness": {
+          "type": "string"
+        },
+        "freshness": {
+          "type": "string"
+        },
+        "nodesExpected": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesReporting": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesStale": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "reasons": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "completeness",
+        "freshness"
+      ]
+    },
+    "warnings": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "truncation": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "nextCommands": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "reason",
+          "returned",
+          "limit",
+          "nextCommands"
+        ]
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "podsSeen": {
+              "type": "integer"
+            },
+            "podsWithFindings": {
+              "type": "integer"
+            },
+            "podsStale": {
+              "type": "integer"
+            },
+            "podsPartial": {
+              "type": "integer"
+            },
+            "findingsBySeverity": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "notListedByDiagnosis": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            }
+          },
+          "required": [
+            "podsSeen",
+            "podsWithFindings",
+            "podsStale",
+            "podsPartial",
+            "findingsBySeverity",
+            "notListedByDiagnosis"
+          ]
+        },
+        "findings": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "rank": {
+                "type": "integer"
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "namespace",
+                  "name"
+                ]
+              },
+              "workload": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name"
+                ]
+              },
+              "node": {
+                "type": "string"
+              },
+              "affected": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pods": {
+                    "type": "integer"
+                  },
+                  "of": {
+                    "type": "integer"
+                  },
+                  "examples": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "pods",
+                  "of"
+                ]
+              },
+              "diagnosis": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "reasons": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "caveats": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "numbers": {
+                "type": "object",
+                "properties": {
+                  "limitUsedPercent": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "anonBytes": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "fileCacheBytes": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "shmemBytes": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "totalBytes": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "oomKills": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "memoryHighEvents": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "memoryMaxEvents": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "psiSomeAvg10": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  },
+                  "psiFullAvg10": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  },
+                  "restarts": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": -2147483648,
+                    "maximum": 2147483647
+                  },
+                  "workingSetBytes": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "nodeMemoryPressure": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  }
+                }
+              },
+              "closestContainer": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "limitUsedPercent": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "limitUsedPercent"
+                ]
+              },
+              "notRunning": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "exitCode": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "restarts": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "lastTerminationReason": {
+                      "type": "string"
+                    },
+                    "lastTerminationExitCode": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "lastTerminationFinishedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "state",
+                    "restarts"
+                  ]
+                }
+              },
+              "freshness": {
+                "type": "string"
+              },
+              "nextCommands": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "explanation": true
+            },
+            "required": [
+              "rank",
+              "target",
+              "diagnosis",
+              "severity",
+              "confidence",
+              "summary",
+              "reasons",
+              "numbers",
+              "freshness",
+              "nextCommands"
+            ]
+          }
+        },
+        "namespaces": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "namespace": {
+                "type": "string"
+              },
+              "findings": {
+                "type": "integer"
+              },
+              "worstSeverity": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "namespace",
+              "findings",
+              "worstSeverity"
+            ]
+          }
+        },
+        "nextCommands": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "summary",
+        "findings"
+      ]
+    },
+    "glossary": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "doesNotProve": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "otel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "source"
+        ]
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "generatedAt",
+    "source",
+    "scope",
+    "coverage",
+    "warnings",
+    "truncated",
+    "data"
+  ]
+}
