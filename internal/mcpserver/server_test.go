@@ -175,8 +175,16 @@ func checkResult(t *testing.T, session *mcp.ClientSession, call *mcp.CallToolPar
 		if result.IsError != failed {
 			t.Fatalf("isError = %t, want %t", result.IsError, failed)
 		}
-		if !reflect.DeepEqual(result.StructuredContent, any(document)) {
-			t.Fatalf("structured content = %#v, want %#v", result.StructuredContent, document)
+		// The contract is the JSON, so the structured content is compared as
+		// JSON: the SDK client chooses the Go type of a number (json.Number
+		// since v1.9.0, float64 before).
+		encoded, err := json.Marshal(result.StructuredContent)
+		if err != nil {
+			t.Fatalf("structured content %#v cannot be encoded: %v", result.StructuredContent, err)
+		}
+		var structured any
+		if err := json.Unmarshal(encoded, &structured); err != nil || !reflect.DeepEqual(structured, any(document)) {
+			t.Fatalf("structured content = %s, want %#v (%v)", encoded, document, err)
 		}
 		text, ok := result.Content[0].(*mcp.TextContent)
 		if len(result.Content) != 1 || !ok {
