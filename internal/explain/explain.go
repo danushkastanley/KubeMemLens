@@ -43,6 +43,9 @@ type Result struct {
 	ConfidenceReason  string
 	Caveats           []string
 	EvidenceWindow    EvidenceWindow
+	// NothingMeasured is true for a Pod with no running container: the result
+	// rests on Kubernetes status alone, with no usage, peak or composition.
+	NothingMeasured bool
 }
 
 func AnalyzePod(pod api.PodSnapshot) Result {

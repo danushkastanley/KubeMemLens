@@ -137,6 +137,7 @@ func finalisePod(result Result, pod api.PodSnapshot) Result {
 	if api.PodIsMeasured(pod) {
 		return attachPodEvidenceWindow(finaliseResult(result, pod.Memory), pod)
 	}
+	result.NothingMeasured = true
 	result.Severity = severityFor(result.Diagnosis)
 	result.Caveats = appendUnique(diagnosisCaveats(result.Diagnosis, pod.Memory), unmeasuredPodCaveat)
 	result.EvidenceWindow = evidenceWindow(nil, []time.Time{pod.CapturedAt})

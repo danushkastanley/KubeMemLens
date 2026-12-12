@@ -14,10 +14,7 @@ func ForFinding(finding explain.Result) []Recommendation {
 	primary := Recommendation{Priority: "investigate"}
 	switch finding.Diagnosis {
 	case explain.DiagnosisOOMRisk:
-		primary.ID = "investigate-oom-evidence"
-		primary.Action = "Preserve the incident window, inspect the dominant bucket, and compare peak with the configured limit."
-		primary.Rationale = "Recent OOM or hard-limit evidence is actionable, but current usage can be low after a restart and does not identify the cause by itself."
-		primary.Conditions = []string{"Use restart reason, peak, event deltas, and workload history together.", "Consider more headroom only after identifying whether the spike was anon, cache, shmem, or kernel memory."}
+		primary = oomEvidence(finding)
 	case explain.DiagnosisPressure:
 		primary.ID = "investigate-reclaim-impact"
 		primary.Action = "Correlate PSI and memory.high events with latency, throughput, node pressure, and replica outliers."
@@ -71,4 +68,26 @@ func ForFinding(finding explain.Result) []Recommendation {
 		Rationale:  "KubeMemLens explains evidence but does not know application SLOs, traffic forecasts, or deployment policy.",
 		Conditions: []string{"Validate on every replica and retain a rollback path."},
 	}}
+}
+
+// oomEvidence is the next check after OOM evidence. With no running container
+// there is no usage, peak or composition, so the check names what Kubernetes
+// still holds instead of a reading that does not exist.
+func oomEvidence(finding explain.Result) Recommendation {
+	if finding.NothingMeasured {
+		return Recommendation{
+			ID: "investigate-oom-evidence", Priority: "investigate",
+			Action:    "Preserve the incident window, read the terminated container's logs and events, and compare its configured memory limit with the work it was doing.",
+			Rationale: "Kubernetes reports an OOM kill and no container is running, so there is no current usage, peak or composition to inspect until it runs again.",
+			Conditions: []string{"Use the termination reason, exit code, restart count, and workload history together.",
+				"Consider more headroom only after a later run shows whether the growth was anon, cache, shmem, or kernel memory."},
+		}
+	}
+	return Recommendation{
+		ID: "investigate-oom-evidence", Priority: "investigate",
+		Action:    "Preserve the incident window, inspect the dominant bucket, and compare peak with the configured limit.",
+		Rationale: "Recent OOM or hard-limit evidence is actionable, but current usage can be low after a restart and does not identify the cause by itself.",
+		Conditions: []string{"Use restart reason, peak, event deltas, and workload history together.",
+			"Consider more headroom only after identifying whether the spike was anon, cache, shmem, or kernel memory."},
+	}
 }
