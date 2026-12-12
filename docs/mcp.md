@@ -289,9 +289,11 @@ and needs no access.
 | `memlens://schema/<Kind>/<version>` | The [JSON Schema](output-schemas.md) of a result, by `kind` and `data.schemaVersion`, for example `memlens://schema/TriageReport/1`. `memlens://schema/Envelope/1` is the envelope alone |
 | `memlens://runbook/<name>` | A runbook from [`docs/runbooks`](runbooks), for example `memlens://runbook/pod-oom-risk`, as Markdown |
 
-The runbooks are written for a person. Their commands are `kubectl` command
-lines, not tools of this server, and some of them change the cluster. The
-server cannot run them.
+The runbooks are written for a person. Their commands are command lines, not
+tools of this server, and some of them change the cluster or grant access.
+The server cannot run them. Each runbook's description tells the agent to show
+such a command to you and not to run it unless you ask; that is guidance, not
+a control, so an agent with a shell still needs your own approval settings.
 
 ## Prompts
 

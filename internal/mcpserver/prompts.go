@@ -28,8 +28,8 @@ const diagnoseNamespaceText = `Diagnose memory use in the Kubernetes namespace "
 
 1. Call memlens_triage with namespace "{namespace}". Read coverage first. If completeness is partial or freshness is stale, say so before anything else: an empty list then proves nothing. If coverage is unknown, call memlens_status for the namespace and report what it can see.
 2. If there are no findings, report that together with the coverage, and stop.
-3. Take the first finding. Call memlens_explain with the kind and name of its target.
-4. Call memlens_history for the same target, to see whether memory is rising, steady or falling over the window returned.
+3. Take the first finding. Its target is a Pod. Call memlens_explain with kind pod, the name of that target and namespace "{namespace}".
+4. Call memlens_history with kind pod, the same name and namespace "{namespace}", to see whether memory is rising, steady or falling over the window returned.
 5. Report the diagnosis with its severity and confidence, the few numbers that justify it, the caveats, and one next step for a person to take. List the other findings by diagnosis and severity without explaining each.
 
 ` + promptRules

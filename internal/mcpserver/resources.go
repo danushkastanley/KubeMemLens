@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/danushkastanley/kube-memlens/docs/runbooks"
 	"github.com/danushkastanley/kube-memlens/internal/glossary"
@@ -23,6 +24,13 @@ func SchemaURI(kind string, schemaVersion int) string {
 // RunbookURI is the resource for one runbook.
 func RunbookURI(name string) string { return "memlens://runbook/" + name }
 
+// A runbook is written for a person, and some of its commands change the
+// cluster or grant access. The server cannot run them, but an agent with a
+// shell could, so the description says whose decision that is.
+const runbookDescription = "Steps for a person to follow, written for the alert or task of the same name. " +
+	"Its commands are command lines for a person, not tools of this server. Some of them change the cluster or grant access: " +
+	"show those to the person and do not run them unless the person asks for that step."
+
 // staticResource is text compiled into the binary. None of it comes from a
 // cluster, so reading one needs no credentials and no tool call.
 type staticResource struct {
@@ -39,7 +47,8 @@ func staticResources() ([]staticResource, error) {
 		return nil, fmt.Errorf("mcpserver: glossary: %w", err)
 	}
 	resources := []staticResource{{uri: GlossaryURI, name: "glossary", title: "Glossary of memory numbers", mimeType: "application/json",
-		description: "What each number in a tool result means, where it is read from and what it does not prove, keyed by field name. " +
+		description: "What each number in a tool result means, where it is read from and what it does not prove. " +
+			"A key is the field's name, or a dotted path ending in it, such as limit.bytes, where the bare name would be ambiguous. " +
 			"Read it before drawing a conclusion from a number: page cache is not a leak, and working set is not RSS.",
 		text: definitions}}
 	for _, entry := range schemas.List() {
@@ -58,12 +67,17 @@ func staticResources() ([]staticResource, error) {
 			description: description, text: content})
 	}
 	for _, name := range runbooks.Names() {
+		// A file that is not named like a runbook, such as a README, is a
+		// mistake to find when the server is built, not something to serve.
+		if len(validation.IsDNS1123Label(name)) != 0 {
+			return nil, fmt.Errorf("mcpserver: docs/runbooks/%s.md cannot be served: a runbook's name is lowercase letters, digits and hyphens", name)
+		}
 		content, found := runbooks.Read(name)
 		if !found {
 			return nil, fmt.Errorf("mcpserver: runbook %s is listed but cannot be read", name)
 		}
 		resources = append(resources, staticResource{uri: RunbookURI(name), name: "runbook-" + name, title: "Runbook: " + name, mimeType: "text/markdown",
-			description: "Steps for a person to follow, written for the alert or task of the same name. Its commands are kubectl command lines for a person or a shell, not tools of this server.",
+			description: runbookDescription,
 			text:        content})
 	}
 	return resources, nil
