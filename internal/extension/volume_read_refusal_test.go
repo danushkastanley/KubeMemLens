@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,7 +29,13 @@ func TestVolumeReadRefusalDoesNotDependOnABusySlot(t *testing.T) {
 		return authorizer.DecisionAllow, "", nil
 	})
 	entered, release := make(chan struct{}, 1), make(chan struct{})
+	var resolverCalls atomic.Int32
 	h.volumeResolver = workloadResolverFunc(func(context.Context, string, string, string) (kube.ResolvedWorkloadVolumes, error) {
+		// Only the first, permitted read may get this far. Fail, not hang, on any other.
+		if resolverCalls.Add(1) > 1 {
+			t.Error("a request reached the resolver while another volume read held the slot")
+			return kube.ResolvedWorkloadVolumes{}, kube.ErrVolumeWorkloadNotFound
+		}
 		entered <- struct{}{}
 		<-release
 		return kube.ResolvedWorkloadVolumes{}, kube.ErrVolumeWorkloadNotFound
