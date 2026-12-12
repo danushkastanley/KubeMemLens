@@ -8,7 +8,7 @@ import (
 
 // pinnedGoVersion is the only compiler a release executable may record. It
 // moves with the toolchain in go.mod and the build images.
-const pinnedGoVersion = "go1.27.4"
+const pinnedGoVersion = "go1.27.5"
 
 // The owned bytes were size/hash checked before parsing. Binary metadata is an
 // integrity cross-check, not independent proof of reproducible compilation.
