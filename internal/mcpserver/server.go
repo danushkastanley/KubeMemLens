@@ -88,9 +88,15 @@ func addTool[Input any](server *mcp.Server, name, title, description string, nar
 	if narrow != nil {
 		narrow(schema)
 	}
+	// The SDK checks every result against the output schema, a failed read's
+	// Error document included.
+	result, err := outputSchema(name)
+	if err != nil {
+		return err
+	}
 	notDestructive, closedWorld := false, false
 	mcp.AddTool(server, &mcp.Tool{
-		Name: name, Title: title, Description: description, InputSchema: schema,
+		Name: name, Title: title, Description: description, InputSchema: schema, OutputSchema: result,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &notDestructive, OpenWorldHint: &closedWorld},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input Input) (*mcp.CallToolResult, any, error) {
 		document, failed := answer(ctx, input)

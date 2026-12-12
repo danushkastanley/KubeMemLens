@@ -277,6 +277,19 @@ report. The `doctor` checks are not included yet.
 | `namespace` | Namespace to check. Left out, with `allNamespaces` false, the namespace of the context is used |
 | `allNamespaces` | Cluster scope. Not together with `namespace` |
 
+## What a result looks like
+
+Every tool lists an output schema, and the server checks each result against
+it before sending it. The schema is the envelope every document is written in
+(`kind`, `coverage`, `warnings`, `truncated`, `data` and the rest), with
+`kind` limited to what that tool returns, and `Error` for a read that failed.
+
+The schema of `data` is not in the tool list. A client is sent every tool's
+schema when it connects, and the six `data` schemas come to about 500 KiB;
+the envelopes add about 14 KiB. Each tool's schema names the
+`memlens://schema/<Kind>/<version>` resources that hold the rest, chosen by
+`kind` and `data.schemaVersion` together.
+
 ## Resources
 
 The server also offers reading material, as MCP resources. They are fixed text
@@ -337,8 +350,6 @@ the last line of defence.
   `memlens_recommend` has no volume or profiler evidence, `memlens_explain` does not explain a Node yet, `memlens_history` does not
   return change markers, and `memlens_status` does not include the `doctor`
   checks.
-- An output schema on each tool. The [JSON Schemas](output-schemas.md) it will
-  point to are published.
 - History does not return change markers, so `oomkill-postmortem` cannot say
   whether a rollout came before a kill.
 - A served HTTP endpoint for agents that run in a cluster. Such an agent can
