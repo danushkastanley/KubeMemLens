@@ -23,7 +23,7 @@ func TestOOMCheckForAPodWithNothingMeasuredNamesNoReading(t *testing.T) {
 	if check.ID != "investigate-oom-evidence" {
 		t.Fatalf("check %q, want investigate-oom-evidence", check.ID)
 	}
-	for _, text := range append([]string{check.Action, check.Rationale}, check.Conditions[0]) {
+	for _, text := range append([]string{check.Action, check.Rationale}, check.Conditions...) {
 		for _, reading := range []string{"dominant bucket", "peak with", "peak,", "event deltas", "current usage can be low"} {
 			if strings.Contains(text, reading) {
 				t.Fatalf("nothing was measured, but the check refers to %q: %q", reading, text)

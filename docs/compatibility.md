@@ -239,7 +239,8 @@ the terminal UI and the MCP tools show a Pod with no measured memory as not
 running, never as zero bytes. A `top` row for such a Pod has no byte fields in
 JSON or YAML and empty byte cells in CSV; every row with a container that is not
 running carries `notRunning`. A Pod summary (`?summary=true`, which the terminal
-UI's table reads through the aggregated API) keeps no nested evidence: for a Pod
+UI's table reads when it uses the aggregated API; a direct collector connection
+reads full Pods) keeps no nested evidence: for a Pod
 with a measured container it leaves out the containers that are not running, so
 its restart count and last termination cover the measured containers only. The
 full Pod, which `top`, `triage`, `explain` and `recommend` read, counts both.
