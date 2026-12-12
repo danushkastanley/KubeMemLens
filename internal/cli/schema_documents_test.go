@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,13 @@ func toolDocument(t *testing.T, from, kind string, document any) writtenDocument
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		t.Fatalf("%s: %v", from, err)
+	}
+	// A tool's output schema lists the kinds it returns, and the server
+	// refuses a result of any other kind, so a kind a tool starts to return
+	// has to be added there too.
+	if tool, _, _ := strings.Cut(from, " "); strings.HasPrefix(tool, "memlens_") && kind != output.KindError &&
+		!slices.Contains(mcpserver.ReturnedKinds[tool], kind) {
+		t.Errorf("%s returns a %s, which mcpserver.ReturnedKinds does not list for %s: the server would refuse every such result", from, kind, tool)
 	}
 	return writtenDocument{from, kind, encoded}
 }

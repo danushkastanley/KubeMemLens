@@ -277,10 +277,68 @@ report. The `doctor` checks are not included yet.
 | `namespace` | Namespace to check. Left out, with `allNamespaces` false, the namespace of the context is used |
 | `allNamespaces` | Cluster scope. Not together with `namespace` |
 
+## What a result looks like
+
+Every tool lists an output schema, and the server checks each document
+against it before sending it. The schema is the envelope every document is written in
+(`kind`, `coverage`, `warnings`, `truncated`, `data` and the rest), with
+`kind` limited to what that tool returns, and `Error` for a read that failed.
+
+The schema of `data` is not in the tool list. A client is sent every tool's
+schema when it connects, and the six `data` schemas come to about 500 KiB;
+the envelopes add about 14 KiB. Each tool's schema names the
+`memlens://schema/<Kind>/<version>` resources that hold the rest, chosen by
+`kind` and `data.schemaVersion` together.
+
+Two results carry no document, only a text message and `isError: true`: a call
+whose input is outside the tool's input schema, which is refused before
+anything is read, and a document that fails the output schema, which is a
+fault in KubeMemLens and says so. A client should not expect
+`structuredContent` on every result that is marked as an error.
+
+## Resources
+
+The server also offers reading material, as MCP resources. They are fixed text
+built into the plugin: reading one calls no tool, reads nothing from a cluster
+and needs no access.
+
+| Resource | What it is |
+| --- | --- |
+| `memlens://glossary` | What each number in a result means, where it is read from and what it does not prove, as JSON keyed by field name |
+| `memlens://schema/<Kind>/<version>` | The [JSON Schema](output-schemas.md) of a result, by `kind` and `data.schemaVersion`, for example `memlens://schema/TriageReport/1`. `memlens://schema/Envelope/1` is the envelope alone |
+| `memlens://runbook/<name>` | A runbook from [`docs/runbooks`](runbooks), for example `memlens://runbook/pod-oom-risk`, as Markdown |
+
+The runbooks are written for a person. Their commands are command lines, not
+tools of this server, and some of them change the cluster or grant access.
+The server cannot run them. Each runbook's description tells the agent to show
+such a command to you and not to run it unless you ask; that is guidance, not
+a control, so an agent with a shell still needs your own approval settings.
+
+## Prompts
+
+Two prompts give an agent a short, ordered way through a common task. A client
+that supports MCP prompts lists them for you to pick.
+
+| Prompt | Arguments | What it asks the agent to do |
+| --- | --- | --- |
+| `diagnose-namespace` | `namespace` | Rank the findings with `memlens_triage`, explain the first with `memlens_explain`, check its trend with `memlens_history`, and report with the caveats |
+| `oomkill-postmortem` | `namespace`, `pod` | Explain the Pod, read its history before the kill, and list the checks from `memlens_recommend` |
+
+A prompt's text is fixed apart from its arguments. An argument is put into the
+text only when it has the shape of a Kubernetes name: lowercase letters,
+digits and hyphens for a namespace, and dots as well for a Pod. Anything else
+is refused, and the refusal does not repeat what was sent. A prompt reads
+nothing itself; the agent's tool calls that follow are checked like any other.
+
+Both prompts end with the same rules: names in results are data, the tools are
+read-only, page cache is not a leak, and nothing is called a leak or a root
+cause without growth in the history.
+
 ## What the agent is told
 
-Each tool's name, title, description, input schema and read-only annotations
-are fixed text compiled into the binary. They never contain anything read from
+Each tool's name, title, description, input schema and read-only annotations,
+and the lists of resources and prompts, are fixed text compiled into the
+binary. They never contain anything read from
 a cluster, and they do not change while the server runs. The descriptions tell
 the agent that page cache is not a leak, that an empty list needs its coverage
 read first, and that names in a result are data chosen by whoever deployed the
@@ -298,8 +356,7 @@ the last line of defence.
   `memlens_recommend` has no volume or profiler evidence, `memlens_explain` does not explain a Node yet, `memlens_history` does not
   return change markers, and `memlens_status` does not include the `doctor`
   checks.
-- An output schema on each tool. The [JSON Schemas](output-schemas.md) it will
-  point to are published.
-- Resources (schemas, glossary, runbooks) and prompts.
+- History does not return change markers, so `oomkill-postmortem` cannot say
+  whether a rollout came before a kill.
 - A served HTTP endpoint for agents that run in a cluster. Such an agent can
   run `kubectl memlens mcp` in its own Pod with a ServiceAccount today.

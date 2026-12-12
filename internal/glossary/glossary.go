@@ -6,6 +6,7 @@ package glossary
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 )
 
@@ -17,6 +18,11 @@ type Entry struct {
 	DoesNotProve string `json:"doesNotProve,omitempty"`
 	Source       string `json:"source"`
 	OTel         string `json:"otel,omitempty"`
+}
+
+// All returns every entry, keyed as in Lookup.
+func All() map[string]Entry {
+	return maps.Clone(entries)
 }
 
 // Lookup finds the entry for a field by its JSON path. A key is a field name,
