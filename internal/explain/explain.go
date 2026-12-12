@@ -46,6 +46,9 @@ type Result struct {
 	// NothingMeasured is true for a Pod with no running container: the result
 	// rests on Kubernetes status alone, with no usage, peak or composition.
 	NothingMeasured bool
+	// OOMKilledNotRunning is true when the OOM evidence is a container that is
+	// not running now, and no running container has OOM events of its own.
+	OOMKilledNotRunning bool
 }
 
 func AnalyzePod(pod api.PodSnapshot) Result {
@@ -54,11 +57,11 @@ func AnalyzePod(pod api.PodSnapshot) Result {
 
 func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 	if entry, found := currentOOMKill(pod.NotRunning); found {
-		return finalisePod(currentOOMKillResult(entry, now), pod)
+		return finalisePod(withCurrentOOMKillNotRunning(currentOOMKillResult(entry, now), pod), pod)
 	}
 	if recentOOMTermination(pod.Context, now) {
 		window := now.Sub(pod.Context.LastTerminationFinishedAt).Round(time.Second)
-		return finalisePod(Result{
+		return finalisePod(withKilledContainerNotRunning(Result{
 			Diagnosis: DiagnosisOOMRisk,
 			Summary:   "A container in this Pod was recently terminated by the OOM killer.",
 			LikelyExplanation: "Kubernetes termination state provides recent OOM evidence even when the replacement container has a new cgroup and reset counters. " +
@@ -77,7 +80,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 			},
 			Confidence:       ConfidenceHigh,
 			ConfidenceReason: "Kubernetes recorded a recent OOMKilled termination for this Pod.",
-		}, pod)
+		}, pod), pod)
 	}
 	result := podMemoryResult(pod)
 	if strings.EqualFold(pod.Context.NodeMemoryPressure, "True") {
@@ -92,7 +95,7 @@ func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
 			result.SuggestedChecks = []string{
 				"Inspect node allocatable memory, eviction events, and the largest neighbouring workloads.",
 				"Compare node MemoryPressure transition time with workload symptoms.",
-				"Do not change this Pod's limit solely from the node condition; inspect local composition and pressure first.",
+				nodePressureLimitCheck(pod),
 			}
 			result.Confidence = ConfidenceMedium
 			result.ConfidenceReason = "The Node condition is direct evidence, but it does not identify this Pod as the cause."

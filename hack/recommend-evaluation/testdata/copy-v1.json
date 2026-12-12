@@ -60,5 +60,8 @@
   "memory-not-running-crash-loop": "dbf7dd8c9391749a9aad49395f8fcb85985d33aef893ce8abec764fb6bd87651",
   "memory-not-running-sidecar": "dbf7dd8c9391749a9aad49395f8fcb85985d33aef893ce8abec764fb6bd87651",
   "memory-not-running-after-oom": "a510d174d026288ddf91a741b03cea0bbe17ea445c25884eabd1dbe10fc688c7",
-  "memory-sidecar-down-after-oom": "e5d30275157684be0a0792376c1f2acacddb832402bf9c7f6ccbf30c7bbf9083"
+  "memory-sidecar-down-after-oom": "e5d30275157684be0a0792376c1f2acacddb832402bf9c7f6ccbf30c7bbf9083",
+  "memory-sidecar-oom-killed": "bb937fd28c11d4c416308548870cb5abd6e87678d060c6f38c839b9e46acc10e",
+  "memory-sidecar-waiting-after-oom": "bb937fd28c11d4c416308548870cb5abd6e87678d060c6f38c839b9e46acc10e",
+  "memory-not-running-node-pressure": "c9acee1dfe12a6ad0e9a692d6c5b5df9bc9904149c034f0a2296d8ca0117c7e1"
 }
