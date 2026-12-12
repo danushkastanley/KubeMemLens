@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	charm.land/bubbletea/v2 v2.1.2
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/ansi v0.11.10
 	github.com/go-logr/logr v1.4.4
 	github.com/google/jsonschema-go v0.4.3
