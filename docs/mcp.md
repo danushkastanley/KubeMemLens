@@ -298,7 +298,8 @@ the last line of defence.
   `memlens_recommend` has no volume or profiler evidence, `memlens_explain` does not explain a Node yet, `memlens_history` does not
   return change markers, and `memlens_status` does not include the `doctor`
   checks.
-- An output schema on each tool, which waits for the published JSON Schemas.
+- An output schema on each tool. The [JSON Schemas](output-schemas.md) it will
+  point to are published.
 - Resources (schemas, glossary, runbooks) and prompts.
 - A served HTTP endpoint for agents that run in a cluster. Such an agent can
   run `kubectl memlens mcp` in its own Pod with a ServiceAccount today.

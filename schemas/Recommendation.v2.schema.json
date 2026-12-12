@@ -1,0 +1,2711 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kubememlens:output:v1:Recommendation:2",
+  "title": "Recommendation, data schema version 2",
+  "description": "A KubeMemLens output document (apiVersion output.kubememlens.io/v1). Consumers select a decoder by kind and data.schemaVersion together, and ignore fields they do not know.",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "const": "output.kubememlens.io/v1"
+    },
+    "kind": {
+      "const": "Recommendation"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "deep",
+        "restricted",
+        "replay",
+        "sample"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "allNamespaces": {
+          "type": "boolean"
+        },
+        "node": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "completeness": {
+          "type": "string"
+        },
+        "freshness": {
+          "type": "string"
+        },
+        "nodesExpected": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesReporting": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "nodesStale": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "reasons": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "completeness",
+        "freshness"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "truncation": {
+      "type": [
+        "null",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "nextCommands": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "reason",
+          "returned",
+          "limit",
+          "nextCommands"
+        ]
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "mode": {
+          "type": "string"
+        },
+        "generatedAt": {
+          "type": "string"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "namespace": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "namespace",
+            "name"
+          ]
+        },
+        "observation": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string"
+            },
+            "namespace": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "pod": {
+              "type": "string"
+            },
+            "node": {
+              "type": "string"
+            },
+            "workloadKind": {
+              "type": "string"
+            },
+            "workloadName": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "phase": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "workingSet": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "bytes": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ],
+                  "minimum": 0
+                },
+                "availability": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "apiVersion": {
+                      "type": "string"
+                    },
+                    "capturedAt": {
+                      "type": "string"
+                    },
+                    "receivedAt": {
+                      "type": "string"
+                    },
+                    "windowNanoseconds": {
+                      "type": "integer"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "freshness": {
+                      "type": "string"
+                    },
+                    "completeness": {
+                      "type": "string"
+                    },
+                    "capability": {
+                      "type": "string"
+                    },
+                    "caveats": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "scope",
+                    "freshness",
+                    "completeness",
+                    "capability"
+                  ]
+                },
+                "latestSampleAt": {
+                  "type": "string"
+                },
+                "coverage": {
+                  "type": "object",
+                  "properties": {
+                    "reported": {
+                      "type": "integer"
+                    },
+                    "expected": {
+                      "type": "integer"
+                    },
+                    "unit": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reported",
+                    "expected",
+                    "unit"
+                  ]
+                }
+              },
+              "required": [
+                "bytes",
+                "availability",
+                "evidence",
+                "coverage"
+              ]
+            },
+            "cgroup": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "memory": {
+                  "type": "object",
+                  "properties": {
+                    "Name": {
+                      "type": "string"
+                    },
+                    "ioPressure": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "some": {
+                          "type": "object",
+                          "properties": {
+                            "avg10": {
+                              "type": "number"
+                            },
+                            "avg60": {
+                              "type": "number"
+                            },
+                            "avg300": {
+                              "type": "number"
+                            },
+                            "totalMicros": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "avg10",
+                            "avg60",
+                            "avg300",
+                            "totalMicros"
+                          ]
+                        },
+                        "full": {
+                          "type": "object",
+                          "properties": {
+                            "avg10": {
+                              "type": "number"
+                            },
+                            "avg60": {
+                              "type": "number"
+                            },
+                            "avg300": {
+                              "type": "number"
+                            },
+                            "totalMicros": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "avg10",
+                            "avg60",
+                            "avg300",
+                            "totalMicros"
+                          ]
+                        },
+                        "counterReset": {
+                          "type": "boolean"
+                        },
+                        "deltaKnown": {
+                          "type": "boolean"
+                        },
+                        "someDeltaMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "fullDeltaMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ]
+                    },
+                    "zswap": {
+                      "type": "object",
+                      "properties": {
+                        "known": {
+                          "type": "boolean"
+                        },
+                        "poolBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "swappedBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "oomGroupKill": {
+                      "type": "object",
+                      "properties": {
+                        "known": {
+                          "type": "boolean"
+                        },
+                        "events": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "localKnown": {
+                          "type": "boolean"
+                        },
+                        "localEvents": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "deltasKnown": {
+                          "type": "boolean"
+                        },
+                        "eventsDelta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "localDeltasKnown": {
+                          "type": "boolean"
+                        },
+                        "localEventsDelta": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "TotalBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "AnonBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "FileBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ActiveFileBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "InactiveFileBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ShmemBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SlabBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SlabReclaimableBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SlabUnreclaimableBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "KernelBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SocketBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PageTableBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "FileMappedBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "AnonTHPBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "FileTHPBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ShmemTHPBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "DirtyBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "WritebackBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PeakBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PeakKnown": {
+                      "type": "boolean"
+                    },
+                    "MinBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "MinKnown": {
+                      "type": "boolean"
+                    },
+                    "MinUnlimited": {
+                      "type": "boolean"
+                    },
+                    "LowBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LowKnown": {
+                      "type": "boolean"
+                    },
+                    "LowUnlimited": {
+                      "type": "boolean"
+                    },
+                    "HighBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "HighKnown": {
+                      "type": "boolean"
+                    },
+                    "HighUnlimited": {
+                      "type": "boolean"
+                    },
+                    "MaxBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "MaxKnown": {
+                      "type": "boolean"
+                    },
+                    "MaxUnlimited": {
+                      "type": "boolean"
+                    },
+                    "SwapCurrentBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapCurrentKnown": {
+                      "type": "boolean"
+                    },
+                    "SwapPeakBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapPeakKnown": {
+                      "type": "boolean"
+                    },
+                    "SwapMaxBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapMaxKnown": {
+                      "type": "boolean"
+                    },
+                    "SwapMaxUnlimited": {
+                      "type": "boolean"
+                    },
+                    "PressureKnown": {
+                      "type": "boolean"
+                    },
+                    "PSISomeAvg10": {
+                      "type": "number"
+                    },
+                    "PSISomeAvg60": {
+                      "type": "number"
+                    },
+                    "PSISomeAvg300": {
+                      "type": "number"
+                    },
+                    "PSISomeTotalMicros": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PSIFullAvg10": {
+                      "type": "number"
+                    },
+                    "PSIFullAvg60": {
+                      "type": "number"
+                    },
+                    "PSIFullAvg300": {
+                      "type": "number"
+                    },
+                    "PSIFullTotalMicros": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "WorkingsetRefaultAnon": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "WorkingsetRefaultFile": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PageScan": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PageSteal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "MajorPageFaults": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ReclaimCountersKnown": {
+                      "type": "boolean"
+                    },
+                    "ReclaimDeltasKnown": {
+                      "type": "boolean"
+                    },
+                    "RefaultAnonDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "RefaultFileDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PageScanDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "PageStealDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "MajorPageFaultsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "OOMEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "OOMKillEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "HighEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "MaxEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalEventsKnown": {
+                      "type": "boolean"
+                    },
+                    "LocalOOMEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalOOMKillEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalHighEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalMaxEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapEventsKnown": {
+                      "type": "boolean"
+                    },
+                    "SwapHighEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapMaxEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapFailEvents": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "EventDeltasKnown": {
+                      "type": "boolean"
+                    },
+                    "OOMEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "OOMKillEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "HighEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "MaxEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalEventDeltasKnown": {
+                      "type": "boolean"
+                    },
+                    "LocalOOMEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalOOMKillEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalHighEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "LocalMaxEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapEventDeltasKnown": {
+                      "type": "boolean"
+                    },
+                    "SwapHighEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapMaxEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "SwapFailEventsDelta": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "Name",
+                    "TotalBytes",
+                    "AnonBytes",
+                    "FileBytes",
+                    "ActiveFileBytes",
+                    "InactiveFileBytes",
+                    "ShmemBytes",
+                    "SlabBytes",
+                    "SlabReclaimableBytes",
+                    "SlabUnreclaimableBytes",
+                    "KernelBytes",
+                    "SocketBytes",
+                    "PageTableBytes",
+                    "FileMappedBytes",
+                    "AnonTHPBytes",
+                    "FileTHPBytes",
+                    "ShmemTHPBytes",
+                    "DirtyBytes",
+                    "WritebackBytes",
+                    "PeakBytes",
+                    "PeakKnown",
+                    "MinBytes",
+                    "MinKnown",
+                    "MinUnlimited",
+                    "LowBytes",
+                    "LowKnown",
+                    "LowUnlimited",
+                    "HighBytes",
+                    "HighKnown",
+                    "HighUnlimited",
+                    "MaxBytes",
+                    "MaxKnown",
+                    "MaxUnlimited",
+                    "SwapCurrentBytes",
+                    "SwapCurrentKnown",
+                    "SwapPeakBytes",
+                    "SwapPeakKnown",
+                    "SwapMaxBytes",
+                    "SwapMaxKnown",
+                    "SwapMaxUnlimited",
+                    "PressureKnown",
+                    "PSISomeAvg10",
+                    "PSISomeAvg60",
+                    "PSISomeAvg300",
+                    "PSISomeTotalMicros",
+                    "PSIFullAvg10",
+                    "PSIFullAvg60",
+                    "PSIFullAvg300",
+                    "PSIFullTotalMicros",
+                    "WorkingsetRefaultAnon",
+                    "WorkingsetRefaultFile",
+                    "PageScan",
+                    "PageSteal",
+                    "MajorPageFaults",
+                    "ReclaimCountersKnown",
+                    "ReclaimDeltasKnown",
+                    "RefaultAnonDelta",
+                    "RefaultFileDelta",
+                    "PageScanDelta",
+                    "PageStealDelta",
+                    "MajorPageFaultsDelta",
+                    "OOMEvents",
+                    "OOMKillEvents",
+                    "HighEvents",
+                    "MaxEvents",
+                    "LocalEventsKnown",
+                    "LocalOOMEvents",
+                    "LocalOOMKillEvents",
+                    "LocalHighEvents",
+                    "LocalMaxEvents",
+                    "SwapEventsKnown",
+                    "SwapHighEvents",
+                    "SwapMaxEvents",
+                    "SwapFailEvents",
+                    "EventDeltasKnown",
+                    "OOMEventsDelta",
+                    "OOMKillEventsDelta",
+                    "HighEventsDelta",
+                    "MaxEventsDelta",
+                    "LocalEventDeltasKnown",
+                    "LocalOOMEventsDelta",
+                    "LocalOOMKillEventsDelta",
+                    "LocalHighEventsDelta",
+                    "LocalMaxEventsDelta",
+                    "SwapEventDeltasKnown",
+                    "SwapHighEventsDelta",
+                    "SwapMaxEventsDelta",
+                    "SwapFailEventsDelta"
+                  ]
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "apiVersion": {
+                      "type": "string"
+                    },
+                    "capturedAt": {
+                      "type": "string"
+                    },
+                    "receivedAt": {
+                      "type": "string"
+                    },
+                    "windowNanoseconds": {
+                      "type": "integer"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "freshness": {
+                      "type": "string"
+                    },
+                    "completeness": {
+                      "type": "string"
+                    },
+                    "capability": {
+                      "type": "string"
+                    },
+                    "caveats": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "scope",
+                    "freshness",
+                    "completeness",
+                    "capability"
+                  ]
+                },
+                "deltaStartedAt": {
+                  "type": "string"
+                },
+                "deltaWindowKnown": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "memory",
+                "evidence",
+                "deltaWindowKnown"
+              ]
+            },
+            "configuredResources": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "request": {
+                  "type": "object",
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "known": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "known"
+                  ]
+                },
+                "limit": {
+                  "type": "object",
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "known": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "known"
+                  ]
+                }
+              },
+              "required": [
+                "request",
+                "limit"
+              ]
+            },
+            "podResources": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "configured": {
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    },
+                    "limit": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "request",
+                    "limit"
+                  ]
+                },
+                "allocatedRequest": {
+                  "type": "object",
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "known": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "known"
+                  ]
+                },
+                "applied": {
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    },
+                    "limit": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "request",
+                    "limit"
+                  ]
+                },
+                "generation": {
+                  "type": "integer"
+                },
+                "observedGeneration": {
+                  "type": "integer"
+                },
+                "pending": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "observedGeneration": {
+                      "type": "integer"
+                    },
+                    "transitionAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ]
+                },
+                "applying": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "observedGeneration": {
+                      "type": "integer"
+                    },
+                    "transitionAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ]
+                }
+              },
+              "required": [
+                "configured",
+                "allocatedRequest",
+                "applied"
+              ]
+            },
+            "containerResources": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "pod": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "object",
+                      "properties": {
+                        "request": {
+                          "type": "object",
+                          "properties": {
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "known": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "bytes",
+                            "known"
+                          ]
+                        },
+                        "limit": {
+                          "type": "object",
+                          "properties": {
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "known": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "bytes",
+                            "known"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "request",
+                        "limit"
+                      ]
+                    },
+                    "allocatedRequest": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    },
+                    "applied": {
+                      "type": "object",
+                      "properties": {
+                        "request": {
+                          "type": "object",
+                          "properties": {
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "known": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "bytes",
+                            "known"
+                          ]
+                        },
+                        "limit": {
+                          "type": "object",
+                          "properties": {
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "known": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "bytes",
+                            "known"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "request",
+                        "limit"
+                      ]
+                    },
+                    "generation": {
+                      "type": "integer"
+                    },
+                    "observedGeneration": {
+                      "type": "integer"
+                    },
+                    "pending": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "observedGeneration": {
+                          "type": "integer"
+                        },
+                        "transitionAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ]
+                    },
+                    "applying": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "observedGeneration": {
+                          "type": "integer"
+                        },
+                        "transitionAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "allocatedRequest",
+                    "applied"
+                  ]
+                },
+                "allocatedRequest": {
+                  "type": "object",
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "known": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "known"
+                  ]
+                },
+                "applied": {
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    },
+                    "limit": {
+                      "type": "object",
+                      "properties": {
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "known": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bytes",
+                        "known"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "request",
+                    "limit"
+                  ]
+                }
+              },
+              "required": [
+                "pod",
+                "allocatedRequest",
+                "applied"
+              ]
+            },
+            "containerState": {
+              "type": "string"
+            },
+            "nodeMemoryPressure": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "scope",
+            "name",
+            "kind"
+          ]
+        },
+        "children": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "pod": {
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              },
+              "workloadKind": {
+                "type": "string"
+              },
+              "workloadName": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "phase": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "workingSet": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "bytes": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ],
+                    "minimum": 0
+                  },
+                  "availability": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string"
+                      },
+                      "apiVersion": {
+                        "type": "string"
+                      },
+                      "capturedAt": {
+                        "type": "string"
+                      },
+                      "receivedAt": {
+                        "type": "string"
+                      },
+                      "windowNanoseconds": {
+                        "type": "integer"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
+                      "freshness": {
+                        "type": "string"
+                      },
+                      "completeness": {
+                        "type": "string"
+                      },
+                      "capability": {
+                        "type": "string"
+                      },
+                      "caveats": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "scope",
+                      "freshness",
+                      "completeness",
+                      "capability"
+                    ]
+                  },
+                  "latestSampleAt": {
+                    "type": "string"
+                  },
+                  "coverage": {
+                    "type": "object",
+                    "properties": {
+                      "reported": {
+                        "type": "integer"
+                      },
+                      "expected": {
+                        "type": "integer"
+                      },
+                      "unit": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reported",
+                      "expected",
+                      "unit"
+                    ]
+                  }
+                },
+                "required": [
+                  "bytes",
+                  "availability",
+                  "evidence",
+                  "coverage"
+                ]
+              },
+              "cgroup": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "memory": {
+                    "type": "object",
+                    "properties": {
+                      "Name": {
+                        "type": "string"
+                      },
+                      "ioPressure": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "some": {
+                            "type": "object",
+                            "properties": {
+                              "avg10": {
+                                "type": "number"
+                              },
+                              "avg60": {
+                                "type": "number"
+                              },
+                              "avg300": {
+                                "type": "number"
+                              },
+                              "totalMicros": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "avg10",
+                              "avg60",
+                              "avg300",
+                              "totalMicros"
+                            ]
+                          },
+                          "full": {
+                            "type": "object",
+                            "properties": {
+                              "avg10": {
+                                "type": "number"
+                              },
+                              "avg60": {
+                                "type": "number"
+                              },
+                              "avg300": {
+                                "type": "number"
+                              },
+                              "totalMicros": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "avg10",
+                              "avg60",
+                              "avg300",
+                              "totalMicros"
+                            ]
+                          },
+                          "counterReset": {
+                            "type": "boolean"
+                          },
+                          "deltaKnown": {
+                            "type": "boolean"
+                          },
+                          "someDeltaMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "fullDeltaMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "state"
+                        ]
+                      },
+                      "zswap": {
+                        "type": "object",
+                        "properties": {
+                          "known": {
+                            "type": "boolean"
+                          },
+                          "poolBytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "swappedBytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      "oomGroupKill": {
+                        "type": "object",
+                        "properties": {
+                          "known": {
+                            "type": "boolean"
+                          },
+                          "events": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "localKnown": {
+                            "type": "boolean"
+                          },
+                          "localEvents": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "deltasKnown": {
+                            "type": "boolean"
+                          },
+                          "eventsDelta": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "localDeltasKnown": {
+                            "type": "boolean"
+                          },
+                          "localEventsDelta": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      "TotalBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "AnonBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "FileBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ActiveFileBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "InactiveFileBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ShmemBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SlabBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SlabReclaimableBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SlabUnreclaimableBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "KernelBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SocketBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PageTableBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "FileMappedBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "AnonTHPBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "FileTHPBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ShmemTHPBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "DirtyBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "WritebackBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PeakBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PeakKnown": {
+                        "type": "boolean"
+                      },
+                      "MinBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "MinKnown": {
+                        "type": "boolean"
+                      },
+                      "MinUnlimited": {
+                        "type": "boolean"
+                      },
+                      "LowBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LowKnown": {
+                        "type": "boolean"
+                      },
+                      "LowUnlimited": {
+                        "type": "boolean"
+                      },
+                      "HighBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "HighKnown": {
+                        "type": "boolean"
+                      },
+                      "HighUnlimited": {
+                        "type": "boolean"
+                      },
+                      "MaxBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "MaxKnown": {
+                        "type": "boolean"
+                      },
+                      "MaxUnlimited": {
+                        "type": "boolean"
+                      },
+                      "SwapCurrentBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapCurrentKnown": {
+                        "type": "boolean"
+                      },
+                      "SwapPeakBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapPeakKnown": {
+                        "type": "boolean"
+                      },
+                      "SwapMaxBytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapMaxKnown": {
+                        "type": "boolean"
+                      },
+                      "SwapMaxUnlimited": {
+                        "type": "boolean"
+                      },
+                      "PressureKnown": {
+                        "type": "boolean"
+                      },
+                      "PSISomeAvg10": {
+                        "type": "number"
+                      },
+                      "PSISomeAvg60": {
+                        "type": "number"
+                      },
+                      "PSISomeAvg300": {
+                        "type": "number"
+                      },
+                      "PSISomeTotalMicros": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PSIFullAvg10": {
+                        "type": "number"
+                      },
+                      "PSIFullAvg60": {
+                        "type": "number"
+                      },
+                      "PSIFullAvg300": {
+                        "type": "number"
+                      },
+                      "PSIFullTotalMicros": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "WorkingsetRefaultAnon": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "WorkingsetRefaultFile": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PageScan": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PageSteal": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "MajorPageFaults": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ReclaimCountersKnown": {
+                        "type": "boolean"
+                      },
+                      "ReclaimDeltasKnown": {
+                        "type": "boolean"
+                      },
+                      "RefaultAnonDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "RefaultFileDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PageScanDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "PageStealDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "MajorPageFaultsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "OOMEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "OOMKillEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "HighEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "MaxEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalEventsKnown": {
+                        "type": "boolean"
+                      },
+                      "LocalOOMEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalOOMKillEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalHighEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalMaxEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapEventsKnown": {
+                        "type": "boolean"
+                      },
+                      "SwapHighEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapMaxEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapFailEvents": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "EventDeltasKnown": {
+                        "type": "boolean"
+                      },
+                      "OOMEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "OOMKillEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "HighEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "MaxEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalEventDeltasKnown": {
+                        "type": "boolean"
+                      },
+                      "LocalOOMEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalOOMKillEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalHighEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "LocalMaxEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapEventDeltasKnown": {
+                        "type": "boolean"
+                      },
+                      "SwapHighEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapMaxEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "SwapFailEventsDelta": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "Name",
+                      "TotalBytes",
+                      "AnonBytes",
+                      "FileBytes",
+                      "ActiveFileBytes",
+                      "InactiveFileBytes",
+                      "ShmemBytes",
+                      "SlabBytes",
+                      "SlabReclaimableBytes",
+                      "SlabUnreclaimableBytes",
+                      "KernelBytes",
+                      "SocketBytes",
+                      "PageTableBytes",
+                      "FileMappedBytes",
+                      "AnonTHPBytes",
+                      "FileTHPBytes",
+                      "ShmemTHPBytes",
+                      "DirtyBytes",
+                      "WritebackBytes",
+                      "PeakBytes",
+                      "PeakKnown",
+                      "MinBytes",
+                      "MinKnown",
+                      "MinUnlimited",
+                      "LowBytes",
+                      "LowKnown",
+                      "LowUnlimited",
+                      "HighBytes",
+                      "HighKnown",
+                      "HighUnlimited",
+                      "MaxBytes",
+                      "MaxKnown",
+                      "MaxUnlimited",
+                      "SwapCurrentBytes",
+                      "SwapCurrentKnown",
+                      "SwapPeakBytes",
+                      "SwapPeakKnown",
+                      "SwapMaxBytes",
+                      "SwapMaxKnown",
+                      "SwapMaxUnlimited",
+                      "PressureKnown",
+                      "PSISomeAvg10",
+                      "PSISomeAvg60",
+                      "PSISomeAvg300",
+                      "PSISomeTotalMicros",
+                      "PSIFullAvg10",
+                      "PSIFullAvg60",
+                      "PSIFullAvg300",
+                      "PSIFullTotalMicros",
+                      "WorkingsetRefaultAnon",
+                      "WorkingsetRefaultFile",
+                      "PageScan",
+                      "PageSteal",
+                      "MajorPageFaults",
+                      "ReclaimCountersKnown",
+                      "ReclaimDeltasKnown",
+                      "RefaultAnonDelta",
+                      "RefaultFileDelta",
+                      "PageScanDelta",
+                      "PageStealDelta",
+                      "MajorPageFaultsDelta",
+                      "OOMEvents",
+                      "OOMKillEvents",
+                      "HighEvents",
+                      "MaxEvents",
+                      "LocalEventsKnown",
+                      "LocalOOMEvents",
+                      "LocalOOMKillEvents",
+                      "LocalHighEvents",
+                      "LocalMaxEvents",
+                      "SwapEventsKnown",
+                      "SwapHighEvents",
+                      "SwapMaxEvents",
+                      "SwapFailEvents",
+                      "EventDeltasKnown",
+                      "OOMEventsDelta",
+                      "OOMKillEventsDelta",
+                      "HighEventsDelta",
+                      "MaxEventsDelta",
+                      "LocalEventDeltasKnown",
+                      "LocalOOMEventsDelta",
+                      "LocalOOMKillEventsDelta",
+                      "LocalHighEventsDelta",
+                      "LocalMaxEventsDelta",
+                      "SwapEventDeltasKnown",
+                      "SwapHighEventsDelta",
+                      "SwapMaxEventsDelta",
+                      "SwapFailEventsDelta"
+                    ]
+                  },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string"
+                      },
+                      "apiVersion": {
+                        "type": "string"
+                      },
+                      "capturedAt": {
+                        "type": "string"
+                      },
+                      "receivedAt": {
+                        "type": "string"
+                      },
+                      "windowNanoseconds": {
+                        "type": "integer"
+                      },
+                      "scope": {
+                        "type": "string"
+                      },
+                      "freshness": {
+                        "type": "string"
+                      },
+                      "completeness": {
+                        "type": "string"
+                      },
+                      "capability": {
+                        "type": "string"
+                      },
+                      "caveats": {
+                        "type": [
+                          "null",
+                          "array"
+                        ],
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "scope",
+                      "freshness",
+                      "completeness",
+                      "capability"
+                    ]
+                  },
+                  "deltaStartedAt": {
+                    "type": "string"
+                  },
+                  "deltaWindowKnown": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "memory",
+                  "evidence",
+                  "deltaWindowKnown"
+                ]
+              },
+              "configuredResources": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "known": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "bytes",
+                      "known"
+                    ]
+                  },
+                  "limit": {
+                    "type": "object",
+                    "properties": {
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "known": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "bytes",
+                      "known"
+                    ]
+                  }
+                },
+                "required": [
+                  "request",
+                  "limit"
+                ]
+              },
+              "podResources": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "configured": {
+                    "type": "object",
+                    "properties": {
+                      "request": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      },
+                      "limit": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "request",
+                      "limit"
+                    ]
+                  },
+                  "allocatedRequest": {
+                    "type": "object",
+                    "properties": {
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "known": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "bytes",
+                      "known"
+                    ]
+                  },
+                  "applied": {
+                    "type": "object",
+                    "properties": {
+                      "request": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      },
+                      "limit": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "request",
+                      "limit"
+                    ]
+                  },
+                  "generation": {
+                    "type": "integer"
+                  },
+                  "observedGeneration": {
+                    "type": "integer"
+                  },
+                  "pending": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "observedGeneration": {
+                        "type": "integer"
+                      },
+                      "transitionAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ]
+                  },
+                  "applying": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "observedGeneration": {
+                        "type": "integer"
+                      },
+                      "transitionAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ]
+                  }
+                },
+                "required": [
+                  "configured",
+                  "allocatedRequest",
+                  "applied"
+                ]
+              },
+              "containerResources": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pod": {
+                    "type": "object",
+                    "properties": {
+                      "configured": {
+                        "type": "object",
+                        "properties": {
+                          "request": {
+                            "type": "object",
+                            "properties": {
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "known": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bytes",
+                              "known"
+                            ]
+                          },
+                          "limit": {
+                            "type": "object",
+                            "properties": {
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "known": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bytes",
+                              "known"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "request",
+                          "limit"
+                        ]
+                      },
+                      "allocatedRequest": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      },
+                      "applied": {
+                        "type": "object",
+                        "properties": {
+                          "request": {
+                            "type": "object",
+                            "properties": {
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "known": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bytes",
+                              "known"
+                            ]
+                          },
+                          "limit": {
+                            "type": "object",
+                            "properties": {
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "known": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bytes",
+                              "known"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "request",
+                          "limit"
+                        ]
+                      },
+                      "generation": {
+                        "type": "integer"
+                      },
+                      "observedGeneration": {
+                        "type": "integer"
+                      },
+                      "pending": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "type": "integer"
+                          },
+                          "transitionAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state"
+                        ]
+                      },
+                      "applying": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "type": "integer"
+                          },
+                          "transitionAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "configured",
+                      "allocatedRequest",
+                      "applied"
+                    ]
+                  },
+                  "allocatedRequest": {
+                    "type": "object",
+                    "properties": {
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "known": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "bytes",
+                      "known"
+                    ]
+                  },
+                  "applied": {
+                    "type": "object",
+                    "properties": {
+                      "request": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      },
+                      "limit": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "known": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "known"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "request",
+                      "limit"
+                    ]
+                  }
+                },
+                "required": [
+                  "pod",
+                  "allocatedRequest",
+                  "applied"
+                ]
+              },
+              "containerState": {
+                "type": "string"
+              },
+              "nodeMemoryPressure": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "scope",
+              "name",
+              "kind"
+            ]
+          }
+        },
+        "sources": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "availability": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "apiVersion": {
+                "type": "string"
+              },
+              "freshness": {
+                "type": "string"
+              },
+              "completeness": {
+                "type": "string"
+              },
+              "capability": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "availability",
+              "freshness",
+              "completeness",
+              "capability",
+              "scope"
+            ]
+          }
+        },
+        "unavailable": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "availability": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "query",
+              "availability"
+            ]
+          }
+        },
+        "details": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "recommendations": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "automaticMutation": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "mode",
+        "generatedAt",
+        "target",
+        "observation",
+        "sources",
+        "unavailable",
+        "details",
+        "recommendations",
+        "automaticMutation"
+      ]
+    },
+    "glossary": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "doesNotProve": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "otel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "source"
+        ]
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "generatedAt",
+    "source",
+    "scope",
+    "coverage",
+    "warnings",
+    "truncated",
+    "data"
+  ]
+}

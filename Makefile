@@ -1,4 +1,4 @@
-.PHONY: check-incident-session-contract check-trace-release check-recommendation-evaluation check-replica-contract check-memory-history-contract check-trace-preflight check-trace-qualification check-trace-worker test coverage test-race test-race-coverage build run-sample-top run-sample-explain fmt fmt-check check-support-contract check-scale-contract check-provider-contract check-terminal-contract check-release-contract check-community-contract check-community-settings vet vuln check e2e-kind verify-auth-architecture-kind verify-authenticated-ingestion-kind verify-tenant-scoped-reads-kind verify-tenant-isolation-kind verify-scale-capacity qualify-cluster soak-live-density
+.PHONY: check-incident-session-contract check-trace-release check-recommendation-evaluation check-replica-contract check-memory-history-contract check-trace-preflight check-trace-qualification check-trace-worker test schemas coverage test-race test-race-coverage build run-sample-top run-sample-explain fmt fmt-check check-support-contract check-scale-contract check-provider-contract check-terminal-contract check-release-contract check-community-contract check-community-settings vet vuln check e2e-kind verify-auth-architecture-kind verify-authenticated-ingestion-kind verify-tenant-scoped-reads-kind verify-tenant-isolation-kind verify-scale-capacity qualify-cluster soak-live-density
 
 VERSION ?= dev
 COMMIT ?= unknown
@@ -10,6 +10,10 @@ LDFLAGS = -s -w \
 
 test:
 	go test ./...
+
+# Regenerate schemas/ from the types the output documents are encoded from.
+schemas:
+	UPDATE_SCHEMAS=1 go test ./internal/cli/ -run TestPublishedSchemasMatchTheDocumentTypes -count=1
 
 coverage:
 	go test -covermode=atomic -coverprofile=coverage.out ./...

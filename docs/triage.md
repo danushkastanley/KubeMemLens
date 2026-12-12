@@ -146,7 +146,9 @@ A capture may come from another cluster, so no follow-up commands are offered.
 
 `-o json` and `-o yaml` write one document in the output contract of
 [ADR 0034](adr/0034-one-output-contract-for-machine-readable-output.md).
-`triage` is the first command to use it. The run above, with the second and
+`triage` is the first command to use it, and
+`kubectl memlens schema TriageReport --schema-version 1` prints the
+[JSON Schema](output-schemas.md) of its document. The run above, with the second and
 third findings removed and the Node name shortened:
 
 ```json
