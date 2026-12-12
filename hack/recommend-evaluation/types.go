@@ -97,7 +97,7 @@ type Rule struct {
 // The corpus must include positive and negative labels for each non-safety rule.
 var rules = []Rule{
 	{"investigate-oom-evidence", "memory", "Recent OOM/hard-limit evidence, cumulative counter caveat, or recent recorded termination.", false},
-	{"investigate-reclaim-impact", "memory", "Known PSI or recent high-event delta; retain composition and scope.", false},
+	{"investigate-reclaim-impact", "memory", "Known PSI, a recent high-event delta, or the Node MemoryPressure condition; retain composition and scope.", false},
 	{"validate-limit-headroom", "memory", "Known finite hard limit and measured low headroom without stronger evidence.", false},
 	{"profile-anonymous-memory", "memory", "Anonymous charge dominates; no assertion that it is a leak.", false},
 	{"inspect-file-cache", "memory", "File cache excluding shmem; pressure/refault limitations retained.", false},
