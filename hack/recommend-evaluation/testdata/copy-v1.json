@@ -59,5 +59,6 @@
   "memory-anonymous-below-material-share": "de5fb9ec6bbd008f0b1546bcc93b4f9b574a6033dbd152ba85222c3cdbe70e4b",
   "memory-not-running-crash-loop": "dbf7dd8c9391749a9aad49395f8fcb85985d33aef893ce8abec764fb6bd87651",
   "memory-not-running-sidecar": "dbf7dd8c9391749a9aad49395f8fcb85985d33aef893ce8abec764fb6bd87651",
-  "memory-not-running-after-oom": "e5d30275157684be0a0792376c1f2acacddb832402bf9c7f6ccbf30c7bbf9083"
+  "memory-not-running-after-oom": "a510d174d026288ddf91a741b03cea0bbe17ea445c25884eabd1dbe10fc688c7",
+  "memory-sidecar-down-after-oom": "e5d30275157684be0a0792376c1f2acacddb832402bf9c7f6ccbf30c7bbf9083"
 }

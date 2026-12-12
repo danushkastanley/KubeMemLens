@@ -1729,6 +1729,35 @@
       }
     },
     {
+      "id": "memory-sidecar-down-after-oom",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "oom-risk",
+        "confidence": "high",
+        "checks": [
+          "investigate-oom-evidence",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "terminationAgeSeconds": 60,
+        "notRunning": "waiting-crash-loop"
+      }
+    },
+    {
       "id": "volume-local-tmpfs",
       "family": "volume",
       "provenance": {

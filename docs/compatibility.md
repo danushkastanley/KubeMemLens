@@ -238,7 +238,13 @@ is refused. The CLI asks for schema 9: `top`, `triage`, `explain`, `recommend`,
 the terminal UI and the MCP tools show a Pod with no measured memory as not
 running, never as zero bytes. A `top` row for such a Pod has no byte fields in
 JSON or YAML and empty byte cells in CSV; every row with a container that is not
-running carries `notRunning`. Against an older collector it negotiates down and
+running carries `notRunning`. A Pod summary (`?summary=true`, which the terminal
+UI's table reads when it uses the aggregated API; a direct collector connection
+reads full Pods) keeps no nested evidence: for a Pod
+with a measured container it leaves out the containers that are not running, so
+its restart count and last termination cover the measured containers only. The
+full Pod, which `top`, `triage`, `explain` and `recommend` read, counts both.
+Against an older collector it negotiates down and
 shows what it showed before. Only cgroup v2 Nodes report the list. No permission,
 host mount or chart value changes. See
 [ADR 0037](adr/0037-report-containers-that-are-not-running-under-snapshot-schema-9.md).
