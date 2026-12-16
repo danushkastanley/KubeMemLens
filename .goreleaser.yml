@@ -51,6 +51,14 @@ archives:
           owner: root
           mode: 0644
           mtime: "{{ .CommitDate }}"
+      # The published JSON Schemas, as schemas/<Kind>.v<version>.schema.json.
+      # They are the files the binary prints with `kubectl memlens schema`.
+      - src: schemas/*.schema.json
+        info:
+          group: root
+          owner: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
 
 checksum:
   name_template: checksums.txt

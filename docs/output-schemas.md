@@ -9,6 +9,13 @@ that kind, in [`schemas/`](../schemas), named `<Kind>.v<version>.schema.json`.
 The same files are built into the plugin, so a release can print the contract
 it was built with. The command reads nothing from a cluster.
 
+Each release archive also carries the files in a `schemas/` directory beside
+the binary, for a consumer that wants them without running the plugin. The
+signed checksum list and the archive's attestation cover them. Archives of
+1.0.6 and earlier do not have the directory. An install through Krew or Homebrew
+does not include it, and Scoop keeps it inside its own app folder, so use
+`kubectl memlens schema` with those.
+
 ```sh
 # List the kinds and versions.
 kubectl memlens schema
