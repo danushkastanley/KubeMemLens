@@ -38,14 +38,17 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 		Short: "Rank memory findings across a namespace, Node, workload or the cluster",
 		Long: "Rank memory findings from one read of the authorised scope. Each finding is the diagnosis explain gives " +
 			"for that Pod; healthy Pods and memory composition are counted, not listed. Without deep access it uses restricted " +
-			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit.",
+			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit.\n\n" +
+			output.ExitStatusHelp("success, whether or not findings are listed and when evidence is partial") + "\n" +
+			"With -o json or -o yaml, a failure writes an Error document to stdout; the name in brackets is its data.code.",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return &output.ExitError{Code: output.ExitUsage, Err: output.InvalidArgument("triage takes no arguments; use -n, -A, --node, --workload or -l")}
 			}
 			return nil
 		},
-		RunE: func(cmd *cobra.Command, _ []string) error { return runTriage(cmd, collectorOptions, flags) },
+		Annotations: map[string]string{ownRequestTimeoutCheck: "true"},
+		RunE:        func(cmd *cobra.Command, _ []string) error { return runTriage(cmd, collectorOptions, flags) },
 	}
 	cmd.Flags().StringVarP(&flags.namespace, "namespace", "n", "default", "namespace to triage when --all-namespaces is not set")
 	cmd.Flags().BoolVarP(&flags.allNamespaces, "all-namespaces", "A", false, "triage every namespace you can read")
@@ -66,6 +69,9 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 
 func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, flags triageFlags) error {
 	flags.limitSet, flags.namespaceSet = cmd.Flags().Changed("limit"), cmd.Flags().Changed("namespace")
+	if err := requestTimeoutArgument(cmd); err != nil {
+		return flags.fail(cmd, flags.scope(), err, nil)
+	}
 	outcome, failure := buildTriage(cmd.Context(), collectorOptions, flags)
 	if failure != nil {
 		return flags.fail(cmd, failure.scope, failure.cause, failure.shown)

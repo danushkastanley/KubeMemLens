@@ -12,8 +12,7 @@ import (
 func main() {
 	err := cli.Execute(os.Stdout, os.Stderr)
 	if errors.Is(err, cli.ErrInterrupted) {
-		// 128 plus SIGINT, as a shell reports a command ended by Ctrl+C.
-		os.Exit(130)
+		os.Exit(output.ExitInterrupted)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

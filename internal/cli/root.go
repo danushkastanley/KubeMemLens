@@ -60,8 +60,10 @@ func newRootCommand(stdout, stderr io.Writer) (*cobra.Command, *collectorFlags) 
 		if notice := flags.connectionNotice(); notice != "" {
 			fmt.Fprintln(cmd.ErrOrStderr(), notice)
 		}
-		if err := flags.checkRequestTimeout(); err != nil {
-			return err
+		if cmd.Annotations[ownRequestTimeoutCheck] == "" {
+			if err := flags.checkRequestTimeout(); err != nil {
+				return err
+			}
 		}
 		flags.applyContextNamespace(cmd)
 		return nil
