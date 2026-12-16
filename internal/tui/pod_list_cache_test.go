@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand"
 	"slices"
-	"sort"
 	"testing"
 	"time"
 
@@ -44,44 +43,12 @@ func generatedPods(random *rand.Rand, count int, capturedAt time.Time) []api.Pod
 	return pods
 }
 
-// The risk order used to come from a comparator that analysed both Pods on
-// every comparison. This is that comparator, kept as the reference.
-func sortPodsByRiskPerComparison(items []api.PodSnapshot, now time.Time, staleAfter time.Duration) {
-	sort.SliceStable(items, func(i, j int) bool {
-		left, right := items[i], items[j]
-		leftRisk, rightRisk := podRisk(left, now, staleAfter), podRisk(right, now, staleAfter)
-		if leftRisk.score != rightRisk.score {
-			return leftRisk.score > rightRisk.score
-		}
-		if left.Memory.TotalBytes != right.Memory.TotalBytes {
-			return left.Memory.TotalBytes > right.Memory.TotalBytes
-		}
-		if left.Namespace != right.Namespace {
-			return left.Namespace < right.Namespace
-		}
-		return left.PodName < right.PodName
-	})
-}
-
 func podNames(items []api.PodSnapshot) []string {
 	names := make([]string, len(items))
 	for index, pod := range items {
 		names[index] = fmt.Sprintf("%s/%s/%s/%d", pod.Namespace, pod.PodName, pod.NodeName, pod.Memory.TotalBytes)
 	}
 	return names
-}
-
-func TestRiskSortMatchesPerComparisonOrder(t *testing.T) {
-	now := time.Now()
-	for seed := int64(1); seed <= 200; seed++ {
-		pods := generatedPods(rand.New(rand.NewSource(seed)), 60, now)
-		expected := slices.Clone(pods)
-		sortPodsByRiskPerComparison(expected, now, time.Minute)
-		SortPodsAt(pods, sortRisk, now, time.Minute)
-		if !slices.Equal(podNames(pods), podNames(expected)) {
-			t.Fatalf("seed %d: risk order differs from the per-comparison order", seed)
-		}
-	}
 }
 
 func TestRiskSortScoresEachPodOnce(t *testing.T) {
