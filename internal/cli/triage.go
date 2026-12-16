@@ -47,7 +47,8 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 			}
 			return nil
 		},
-		RunE: func(cmd *cobra.Command, _ []string) error { return runTriage(cmd, collectorOptions, flags) },
+		Annotations: map[string]string{ownRequestTimeoutCheck: "true"},
+		RunE:        func(cmd *cobra.Command, _ []string) error { return runTriage(cmd, collectorOptions, flags) },
 	}
 	cmd.Flags().StringVarP(&flags.namespace, "namespace", "n", "default", "namespace to triage when --all-namespaces is not set")
 	cmd.Flags().BoolVarP(&flags.allNamespaces, "all-namespaces", "A", false, "triage every namespace you can read")
@@ -68,6 +69,9 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 
 func runTriage(cmd *cobra.Command, collectorOptions collectorOptionsProvider, flags triageFlags) error {
 	flags.limitSet, flags.namespaceSet = cmd.Flags().Changed("limit"), cmd.Flags().Changed("namespace")
+	if err := requestTimeoutArgument(cmd); err != nil {
+		return flags.fail(cmd, flags.scope(), err, nil)
+	}
 	outcome, failure := buildTriage(cmd.Context(), collectorOptions, flags)
 	if failure != nil {
 		return flags.fail(cmd, failure.scope, failure.cause, failure.shown)

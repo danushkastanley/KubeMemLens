@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/kube"
+	"github.com/danushkastanley/kube-memlens/internal/output"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -14,9 +15,35 @@ const (
 	maxRequestTimeout = 5 * time.Minute
 )
 
+// ownRequestTimeoutCheck marks a command that reports an out-of-range
+// --request-timeout itself, as it reports its other errors, so the root does
+// not stop it first with an unclassified error.
+const ownRequestTimeoutCheck = "kubememlens.io/own-request-timeout-check"
+
 func (f *collectorFlags) checkRequestTimeout() error {
-	if f.requestTimeout < minRequestTimeout || f.requestTimeout > maxRequestTimeout {
-		return fmt.Errorf("--request-timeout must be between %s and %s, got %s", minRequestTimeout, maxRequestTimeout, f.requestTimeout)
+	return requestTimeoutInRange(f.requestTimeout)
+}
+
+func requestTimeoutInRange(timeout time.Duration) error {
+	if timeout < minRequestTimeout || timeout > maxRequestTimeout {
+		return fmt.Errorf("--request-timeout must be between %s and %s, got %s", minRequestTimeout, maxRequestTimeout, timeout)
+	}
+	return nil
+}
+
+// requestTimeoutArgument is the range check for a command marked with
+// ownRequestTimeoutCheck, as an invalid-argument error. A command built
+// without the root has no such flag and nothing to check.
+func requestTimeoutArgument(cmd *cobra.Command) error {
+	if cmd.Flags().Lookup("request-timeout") == nil {
+		return nil
+	}
+	timeout, err := cmd.Flags().GetDuration("request-timeout")
+	if err == nil {
+		err = requestTimeoutInRange(timeout)
+	}
+	if err != nil {
+		return &output.ArgumentError{Err: err}
 	}
 	return nil
 }
