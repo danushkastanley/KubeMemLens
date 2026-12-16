@@ -100,6 +100,7 @@ jobs:
           test "$archive_count" = 6
           test "$sbom_count" = 6
           (cd dist && sha256sum --check checksums.txt)
+          hack/release/verify_archive_schemas.sh dist
           for sbom in dist/kube-memlens_*.sbom.json; do
             jq -e '
               .spdxVersion == "SPDX-2.3" and

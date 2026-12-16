@@ -156,6 +156,7 @@ jobs:
           (cd dist && sha256sum -- ./*.tar.gz ./*.zip | sed 's#  \./#  #' | sort) \
             > "${RUNNER_TEMP}/second-archives.txt"
           cmp "${RUNNER_TEMP}/first-archives/checksums.txt" "${RUNNER_TEMP}/second-archives.txt"
+          hack/release/verify_archive_schemas.sh dist
           tar -xOf "dist/kube-memlens_${GA_VERSION}_linux_amd64.tar.gz" kubectl-memlens \
             > "${RUNNER_TEMP}/kubectl-memlens"
           chmod +x "${RUNNER_TEMP}/kubectl-memlens"
