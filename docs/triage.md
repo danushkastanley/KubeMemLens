@@ -252,6 +252,8 @@ one. The detailed message goes to stderr.
 
 An interrupt exits 130 and writes no document.
 
+`kubectl memlens triage --help` prints the same statuses and codes.
+
 ## Permissions
 
 `triage` is read-only and needs nothing that `top pods` does not: `list` on

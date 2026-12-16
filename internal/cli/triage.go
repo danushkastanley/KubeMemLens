@@ -38,7 +38,9 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 		Short: "Rank memory findings across a namespace, Node, workload or the cluster",
 		Long: "Rank memory findings from one read of the authorised scope. Each finding is the diagnosis explain gives " +
 			"for that Pod; healthy Pods and memory composition are counted, not listed. Without deep access it uses restricted " +
-			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit.",
+			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit.\n\n" +
+			output.ExitStatusHelp("success, whether or not findings are listed and when evidence is partial") + "\n" +
+			"With -o json or -o yaml, a failure writes an Error document to stdout; the name in brackets is its data.code.",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return &output.ExitError{Code: output.ExitUsage, Err: output.InvalidArgument("triage takes no arguments; use -n, -A, --node, --workload or -l")}

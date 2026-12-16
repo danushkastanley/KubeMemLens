@@ -21,7 +21,9 @@ func newSchemaCommand() *cobra.Command {
 		Short: "List the JSON Schemas for structured output, or print one",
 		Long: "List the JSON Schema (draft 2020-12) published for each output document kind and data schema version, " +
 			"or print the schema for one kind. " + schemas.Envelope + " is the envelope every document is written in. " +
-			"The schemas are the ones this binary was built with; nothing is read from a cluster.",
+			"The schemas are the ones this binary was built with; nothing is read from a cluster.\n\n" +
+			"Exit status:\n  0    the list or a schema was printed\n" +
+			"  2    an unknown kind or version, a kind with several versions and no --schema-version, or an invalid argument or flag of this command",
 		Example: "  kubectl memlens schema\n  kubectl memlens schema CollectorStatus\n  kubectl memlens schema TriageReport --schema-version 1",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
