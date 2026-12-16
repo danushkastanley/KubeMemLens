@@ -6,6 +6,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
+	"github.com/danushkastanley/kube-memlens/internal/risk"
 )
 
 func SortNamespaces(items []api.NamespaceSnapshot, mode sortMode) {
@@ -43,7 +44,7 @@ func SortPods(items []api.PodSnapshot, mode sortMode) {
 
 func SortPodsAt(items []api.PodSnapshot, mode sortMode, now time.Time, staleAfter time.Duration) {
 	if mode == sortRisk {
-		sortPodsByRisk(items, func(pod api.PodSnapshot) int { return podRisk(pod, now, staleAfter).score })
+		sortPodsByRisk(items, func(pod api.PodSnapshot) risk.Assessment { return risk.Pod(pod, now, staleAfter) })
 		return
 	}
 	sort.SliceStable(items, func(i, j int) bool {
@@ -72,29 +73,20 @@ func SortPodsAt(items []api.PodSnapshot, mode sortMode, now time.Time, staleAfte
 	})
 }
 
-// sortPodsByRisk scores each Pod once. Scoring analyses the Pod, which is far
-// too slow to repeat for every comparison.
-func sortPodsByRisk(items []api.PodSnapshot, score func(api.PodSnapshot) int) {
-	type scored struct {
-		pod   api.PodSnapshot
-		score int
+// sortPodsByRisk assesses each Pod once. Assessing analyses the Pod, which is
+// far too slow to repeat for every comparison. The order is triage's
+// (ADR 0035, section 8).
+func sortPodsByRisk(items []api.PodSnapshot, assess func(api.PodSnapshot) risk.Assessment) {
+	type assessed struct {
+		pod        api.PodSnapshot
+		assessment risk.Assessment
 	}
-	ranked := make([]scored, len(items))
+	ranked := make([]assessed, len(items))
 	for index, pod := range items {
-		ranked[index] = scored{pod, score(pod)}
+		ranked[index] = assessed{pod, assess(pod)}
 	}
 	sort.SliceStable(ranked, func(i, j int) bool {
-		left, right := ranked[i], ranked[j]
-		if left.score != right.score {
-			return left.score > right.score
-		}
-		if left.pod.Memory.TotalBytes != right.pod.Memory.TotalBytes {
-			return left.pod.Memory.TotalBytes > right.pod.Memory.TotalBytes
-		}
-		if left.pod.Namespace != right.pod.Namespace {
-			return left.pod.Namespace < right.pod.Namespace
-		}
-		return left.pod.PodName < right.pod.PodName
+		return risk.PodBefore(ranked[i].assessment, ranked[i].pod, ranked[j].assessment, ranked[j].pod)
 	})
 	for index := range ranked {
 		items[index] = ranked[index].pod

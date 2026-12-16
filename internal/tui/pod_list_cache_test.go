@@ -11,6 +11,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/model"
+	"github.com/danushkastanley/kube-memlens/internal/risk"
 )
 
 func generatedPods(random *rand.Rand, count int, capturedAt time.Time) []api.PodSnapshot {
@@ -86,7 +87,10 @@ func TestRiskSortMatchesPerComparisonOrder(t *testing.T) {
 func TestRiskSortScoresEachPodOnce(t *testing.T) {
 	pods := generatedPods(rand.New(rand.NewSource(1)), 500, time.Now())
 	scored := 0
-	sortPodsByRisk(pods, func(pod api.PodSnapshot) int { scored++; return int(pod.Memory.TotalBytes) })
+	sortPodsByRisk(pods, func(pod api.PodSnapshot) risk.Assessment {
+		scored++
+		return risk.Assessment{Score: int(pod.Memory.TotalBytes)}
+	})
 	if scored != len(pods) {
 		t.Fatalf("scored %d times for %d Pods", scored, len(pods))
 	}

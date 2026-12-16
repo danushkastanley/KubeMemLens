@@ -194,20 +194,7 @@ func inScope(pod api.PodSnapshot, opts Options) bool {
 // never lists a normal Pod or one restricted evidence found nothing in.
 func listable(result explain.Result, minimum explain.Severity) bool {
 	return result.Diagnosis != explain.DiagnosisNormal && result.Diagnosis != DiagnosisNone &&
-		severityRank(result.Severity) >= severityRank(minimum)
-}
-
-func severityRank(severity explain.Severity) int {
-	switch severity {
-	case explain.SeverityCritical:
-		return 4
-	case explain.SeverityHigh:
-		return 3
-	case explain.SeverityMedium:
-		return 2
-	default:
-		return 1
-	}
+		risk.SeverityRank(result.Severity) >= risk.SeverityRank(minimum)
 }
 
 // workloadKey groups replicas only under an owner whose kind and name are
@@ -245,19 +232,7 @@ func group(items []assessed, opts Options, workloadSizes map[string]int) []Findi
 }
 
 func assessedBefore(left, right assessed) bool {
-	if l, r := severityRank(left.result.Severity), severityRank(right.result.Severity); l != r {
-		return l > r
-	}
-	if left.assessment.Score != right.assessment.Score {
-		return left.assessment.Score > right.assessment.Score
-	}
-	if left.pod.Memory.TotalBytes != right.pod.Memory.TotalBytes {
-		return left.pod.Memory.TotalBytes > right.pod.Memory.TotalBytes
-	}
-	if left.pod.Namespace != right.pod.Namespace {
-		return left.pod.Namespace < right.pod.Namespace
-	}
-	return left.pod.PodName < right.pod.PodName
+	return risk.PodBefore(left.assessment, left.pod, right.assessment, right.pod)
 }
 
 func findingBefore(left, right Finding) bool {

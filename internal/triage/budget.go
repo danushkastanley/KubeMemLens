@@ -8,6 +8,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 	"github.com/danushkastanley/kube-memlens/internal/output"
+	"github.com/danushkastanley/kube-memlens/internal/risk"
 )
 
 const findingsField = "data.findings"
@@ -85,7 +86,7 @@ func namespaceCounts(findings []Finding) []NamespaceCount {
 			byName[finding.Target.Namespace] = count
 		}
 		count.Findings++
-		if severityRank(finding.Severity) > severityRank(count.WorstSeverity) {
+		if risk.SeverityRank(finding.Severity) > risk.SeverityRank(count.WorstSeverity) {
 			count.WorstSeverity = finding.Severity
 		}
 	}
@@ -94,7 +95,7 @@ func namespaceCounts(findings []Finding) []NamespaceCount {
 		counts = append(counts, *count)
 	}
 	sort.Slice(counts, func(i, j int) bool {
-		if l, r := severityRank(counts[i].WorstSeverity), severityRank(counts[j].WorstSeverity); l != r {
+		if l, r := risk.SeverityRank(counts[i].WorstSeverity), risk.SeverityRank(counts[j].WorstSeverity); l != r {
 			return l > r
 		}
 		if counts[i].Findings != counts[j].Findings {
