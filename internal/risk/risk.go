@@ -55,6 +55,40 @@ func Pod(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) Assessmen
 	return risk
 }
 
+// SeverityRank orders severities, the most severe highest.
+func SeverityRank(severity explain.Severity) int {
+	switch severity {
+	case explain.SeverityCritical:
+		return 4
+	case explain.SeverityHigh:
+		return 3
+	case explain.SeverityMedium:
+		return 2
+	default:
+		return 1
+	}
+}
+
+// PodBefore reports whether the left Pod ranks above the right one: severity
+// first, then score, then total memory, then namespace and name. Severity
+// leads because the points a score adds for events and pressure can exceed
+// the step between two severities. Triage and the dashboard both sort with it.
+func PodBefore(left Assessment, leftPod api.PodSnapshot, right Assessment, rightPod api.PodSnapshot) bool {
+	if l, r := SeverityRank(left.Severity), SeverityRank(right.Severity); l != r {
+		return l > r
+	}
+	if left.Score != right.Score {
+		return left.Score > right.Score
+	}
+	if leftPod.Memory.TotalBytes != rightPod.Memory.TotalBytes {
+		return leftPod.Memory.TotalBytes > rightPod.Memory.TotalBytes
+	}
+	if leftPod.Namespace != rightPod.Namespace {
+		return leftPod.Namespace < rightPod.Namespace
+	}
+	return leftPod.PodName < rightPod.PodName
+}
+
 // PodEvidenceStale prefers the collector's freshness and otherwise compares
 // the capture time with now.
 func PodEvidenceStale(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) bool {
