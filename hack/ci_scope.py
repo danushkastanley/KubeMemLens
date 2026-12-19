@@ -28,6 +28,8 @@ OPT_IN_VERIFIERS = {
     "hack/verify-evidence-discovery-kind.sh": ("verify-evidence-discovery-kind",
                                                "E2E_RUN_EVIDENCE_DISCOVERY_SMOKE"),
     "hack/verify-auth-architecture-kind.sh": ("verify-auth-architecture-kind",),
+    "hack/verify-agent-evaluation-kind.sh": ("verify-agent-evaluation-kind",
+                                             "E2E_RUN_AGENT_EVALUATION_SMOKE"),
 }
 
 
