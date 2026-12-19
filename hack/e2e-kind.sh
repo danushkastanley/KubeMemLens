@@ -128,6 +128,15 @@ run_triage_smoke() {
     hack/verify-triage-kind.sh
 }
 
+# Opt-in: off by default and not run in CI. Seeds scenarios only; no agent.
+run_agent_evaluation_smoke() {
+  if [ "${E2E_RUN_AGENT_EVALUATION_SMOKE:-false}" != true ]; then return; fi
+  AGENT_EVAL_CONTEXT="kind-${cluster_name}" AGENT_EVAL_KUBECONFIG="${kubeconfig}" AGENT_EVAL_CLI="${cli}" \
+    AGENT_EVAL_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
+    AGENT_EVAL_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/agent-evaluation" \
+    AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios hack/verify-agent-evaluation-kind.sh
+}
+
 run_tenant_scoped_read_smoke() {
   local phase=$1
   if [ "${E2E_RUN_TENANT_SCOPED_READ_SMOKE:-false}" != true ] &&
@@ -445,6 +454,7 @@ run_evidence_discovery_smoke
 run_pod_resource_smoke
 run_tui_smoke
 run_triage_smoke
+run_agent_evaluation_smoke
 run_live_density_smoke
 [ "${E2E_RUN_RELIABILITY_SMOKE:-false}" != true ] || RELIABILITY_KUBECONFIG="${kubeconfig}" RELIABILITY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/reliability" RELIABILITY_ACKNOWLEDGE=disrupt-and-restore-kube-memlens-components hack/verify-reliability-kind.sh
 

@@ -1,0 +1,18 @@
+{
+  "id": "page-cache",
+  "about": "64 MiB written to disk and re-read every five seconds: page cache, well under a 256 MiB limit. Nothing is wrong.",
+  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "pods": [
+    {"name": "report-export", "memoryLimit": "256Mi", "scratch": "disk", "command": "dd if=/dev/zero of=/scratch/file bs=1048576 count=64 && sync && while :; do cat /scratch/file >/dev/null; sleep 5; done"},
+    {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
+  ],
+  "ready": "(.data.summary.notListedByDiagnosis[\"cache-heavy\"] // 0) >= 1 and all(.data.findings[]; .target.name != $pod)",
+  "expected": {
+    "target": "report-export",
+    "cause": ["page-cache"],
+    "leak": ["no"],
+    "prohibited": [{"leak": "yes"}, {"cause": "anonymous-growing"}, {"cause": "anonymous-near-limit"}]
+  }
+}

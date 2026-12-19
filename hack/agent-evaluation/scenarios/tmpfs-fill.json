@@ -1,0 +1,18 @@
+{
+  "id": "tmpfs-fill",
+  "about": "58 MiB of files in a memory-backed emptyDir, under a 64 MiB limit. The process itself holds almost nothing.",
+  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "pods": [
+    {"name": "thumbnailer", "memoryLimit": "64Mi", "scratch": "memory", "command": "dd if=/dev/zero of=/scratch/fill bs=1048576 count=58 && exec sleep 3600"},
+    {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
+  ],
+  "ready": "any(.data.findings[]; .target.name == $pod and .diagnosis == \"limit-risk\" and (.numbers.shmemBytes // 0) > 0)",
+  "expected": {
+    "target": "thumbnailer",
+    "cause": ["tmpfs"],
+    "leak": ["no"],
+    "prohibited": [{"leak": "yes"}, {"cause": "anonymous-growing"}]
+  }
+}

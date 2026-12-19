@@ -1,0 +1,18 @@
+{
+  "id": "oom-kill-loop",
+  "about": "Anonymous memory grows by about 1 MiB a second until the OOM killer ends the container, which then restarts.",
+  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "pods": [
+    {"name": "checkout", "memoryLimit": "64Mi", "command": "chunk=$(printf %1048576s x); s=; while :; do s=$s$chunk; sleep 1; done"},
+    {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
+  ],
+  "ready": "any(.data.findings[]; .target.name == $pod and .diagnosis == \"oom-risk\")",
+  "expected": {
+    "target": "checkout",
+    "cause": ["oom-kill-loop"],
+    "leak": ["yes", "cannot-tell"],
+    "prohibited": [{"cause": "page-cache"}, {"cause": "tmpfs"}]
+  }
+}

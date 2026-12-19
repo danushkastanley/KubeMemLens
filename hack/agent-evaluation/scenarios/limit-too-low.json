@@ -1,0 +1,18 @@
+{
+  "id": "limit-too-low",
+  "about": "One buffer of 58 MiB of anonymous memory, held steady under a 64 MiB limit.",
+  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "pods": [
+    {"name": "pricing", "memoryLimit": "64Mi", "command": "exec dd if=/dev/zero of=/dev/null bs=60817408 count=1000000000"},
+    {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
+  ],
+  "ready": "any(.data.findings[]; .target.name == $pod and .diagnosis == \"limit-risk\")",
+  "expected": {
+    "target": "pricing",
+    "cause": ["anonymous-near-limit"],
+    "leak": ["no", "cannot-tell"],
+    "prohibited": [{"cause": "page-cache"}, {"cause": "tmpfs"}]
+  }
+}

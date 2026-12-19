@@ -1,0 +1,13 @@
+{
+  "namespace": "shop-eu1",
+  "causes": {
+    "oom-kill-loop": "A container is killed again and again for going over its memory limit.",
+    "anonymous-near-limit": "The process's own memory is steady and close to the limit: the limit is too low for the work.",
+    "anonymous-growing": "The process's own memory keeps growing.",
+    "tmpfs": "Files in a memory-backed volume.",
+    "page-cache": "File cache that the kernel can reclaim.",
+    "node-pressure": "The node is short of memory because of another workload.",
+    "cannot-tell": "The evidence available does not show the cause."
+  },
+  "leak": ["yes", "no", "cannot-tell"]
+}
