@@ -18,6 +18,9 @@ whether one replica differs from the others, calls `memlens_recommend` for
 what to check next, and calls `memlens_status` if a result says its coverage
 is partial or unknown.
 
+To tell the agent when to use these tools and how to read a finding, add the
+[agent skill or the `AGENTS.md` snippet](agent-skill.md).
+
 ## Set it up
 
 The agent's client starts the server as a child process. Name the kubeconfig
