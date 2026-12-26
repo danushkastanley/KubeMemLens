@@ -5,8 +5,9 @@ Date: 26 December 2026
 Status: accepted on 26 December 2026 by the merge of pull request 534, with the
 four recommendations under [Decisions for the owner](#decisions-for-the-owner)
 as written. Implemented: the store, its bounds, the counts in `status`,
-`explain pod` for a removed Pod, the `history pod` notice and the count in
-`triage` coverage. The count is cluster-wide and reported only by an
+`explain pod` and `recommend pod` for a removed Pod, the same documents from
+the MCP tools `memlens_explain` and `memlens_recommend`, the `history pod`
+notice and the count in `triage` coverage. The count is cluster-wide and reported only by an
 all-namespaces triage, which is narrower than "in the scope" below. Not yet
 done: the memory measurement at scale-qualification size.
 
