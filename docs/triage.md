@@ -60,6 +60,7 @@ always the diagnosis `explain pod` gives for the same Pod at the same moment.
 | --- | --- | --- |
 | `oom-risk` | critical | yes |
 | `memory-pressure` | high | yes |
+| `evicted` | high | yes |
 | `limit-risk` | medium | yes |
 | `not-running` | medium | yes |
 | `cache-heavy`, `rss-heavy`, `tmpfs-heavy`, `dirty-writeback-heavy`, `slab-heavy`, `mixed` | info | no; counted |
@@ -73,6 +74,10 @@ shows its restarts and no byte values: nothing was measured, which is not zero.
 In JSON, the finding carries the same `notRunning` list as
 [`explain pod`](explanation-schema.md#containers-that-are-not-running-in-version-7).
 A crash loop straight after an OOM kill is `oom-risk`, not `not-running`.
+
+`evicted` is a Pod the kubelet evicted and Kubernetes still lists. Its
+`explain pod` output says which resource and whether the node or the Pod's own
+limit was the cause; see [Evictions](explanation-schema.md#evictions).
 
 The info diagnoses describe what memory is made of. They do not say anything
 is wrong, so a cache-heavy Pod never sits in a list of problems unless you ask

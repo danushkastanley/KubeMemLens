@@ -12,6 +12,12 @@ did. It serves roadmap item A7 (issue 458): agents read KubeMemLens through
 the MCP tools, and the tools can only be as complete as the snapshot. Line
 references are to `main` at `70f2adc`.
 
+Amended on 26 December 2026 by
+[ADR 0040](0040-identify-evictions-in-post-mortems-under-snapshot-schema-11.md):
+at snapshot schema 11, a container of a Pod the kubelet evicted is reported
+even when Kubernetes gives it no container ID. Every other container with no
+ID is still left out, as decided here.
+
 ## Context
 
 ### What goes wrong

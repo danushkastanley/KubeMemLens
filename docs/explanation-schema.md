@@ -142,6 +142,36 @@ memory. `kubectl memlens recommend pod` adds `investigate-container-restarts`
 for `not-running` and adds the same `notRunning` field, without changing the
 recommendation schema version.
 
+## Evictions
+
+A Pod the kubelet evicted gets the diagnosis `evicted`, at high severity and
+high confidence, in every explanation version
+([ADR 0040](adr/0040-identify-evictions-in-post-mortems-under-snapshot-schema-11.md)).
+It outranks every other diagnosis, including `oom-risk`: what was found before
+the eviction stays in `finding.signals`. Two optional fields are added to
+`kubernetes`, without a new explanation version:
+
+- `eviction` has `resource` and `cause`. `resource` is the resource the
+  kubelet named, such as `memory`, `ephemeral-storage` or `pids`, or `unknown`.
+  `cause` is `node-pressure` (the node was low on the resource), `pod-limit`
+  (the Pod exceeded its own local storage limit) or `unknown`.
+- `disruptionReason` is the reason of the Pod's `DisruptionTarget` condition
+  when that condition is true, such as `TerminationByKubelet` or
+  `PreemptionByScheduler`. It can be present without an eviction, and does not
+  change the diagnosis.
+
+Both are absent for a Pod that was neither evicted nor disrupted. The agent
+classifies the kubelet's eviction message and does not keep it, so no container
+name or quantity from it is stored. The wording is not a Kubernetes API
+contract: a message KubeMemLens does not recognise gives `unknown` for both
+values, and the Pod is still reported as evicted.
+
+Under `node-pressure` the kubelet chose this Pod; the Pod need not be the
+cause. A memory eviction happens before the kernel's OOM killer acts, so the
+Pod's own memory limit need not have been reached. The same fields are kept
+for a Pod that has been deleted, for as long as its removed record is held.
+`kubectl memlens recommend pod` gives `investigate-eviction` for `evicted`.
+
 ## Restricted evidence
 
 The development build emits explanation schema **4** and recommendation schema
