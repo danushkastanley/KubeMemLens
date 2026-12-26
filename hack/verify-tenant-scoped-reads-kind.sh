@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+finished=false
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "${root}"
@@ -74,6 +75,12 @@ done
 
 cleanup() {
   status=$?
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the script's last step sets finished=true, so
+  # anything else is a failure whatever $? says.
+  if [ "${finished}" != true ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
   if [ -n "${watch_pid}" ]; then
     kill "${watch_pid}" >/dev/null 2>&1 || true
     wait "${watch_pid}" >/dev/null 2>&1 || true
@@ -296,6 +303,7 @@ if [ "${phase}" != install ]; then
     cp "${work_dir}/tenant-scoped-read-evidence.json" "${artifact_dir}/tenant-scoped-read-evidence.json"
   fi
   cat "${work_dir}/tenant-scoped-read-evidence.json"
+  finished=true
   echo "tenant-scoped read ${phase} verification passed"
   exit 0
 fi
@@ -397,4 +405,5 @@ if [ -n "${artifact_dir}" ]; then
   cp "${work_dir}/tenant-scoped-read-evidence.json" "${artifact_dir}/tenant-scoped-read-evidence.json"
 fi
 cat "${work_dir}/tenant-scoped-read-evidence.json"
+finished=true
 echo "tenant-scoped read verification passed"

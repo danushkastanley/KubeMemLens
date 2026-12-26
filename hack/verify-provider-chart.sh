@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 
 set -Eeuo pipefail
+finished=false
 
 chart=charts/kube-memlens
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/kube-memlens-provider-chart.XXXXXX")
 
 cleanup() {
   local status=$?
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the script's last step sets finished=true, so
+  # anything else is a failure whatever $? says.
+  if [ "${finished}" != true ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
   trap - EXIT
   if [[ "${work_dir}" == "${TMPDIR:-/tmp}/kube-memlens-provider-chart."* ]]; then
     rm -rf -- "${work_dir}"
@@ -214,4 +221,5 @@ if helm template kube-memlens "${chart}" --set security.readOnlyRootFilesystem=f
   fail "writable-root standard profile rendered"
 fi
 
+finished=true
 echo "provider chart contract passed"
