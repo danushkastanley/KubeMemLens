@@ -129,6 +129,15 @@ run_triage_smoke() {
 }
 
 # Opt-in: off by default and not run in CI.
+run_history_replay_smoke() {
+  if [ "${E2E_RUN_HISTORY_REPLAY_SMOKE:-false}" != true ]; then
+    return
+  fi
+  REPLAY_CONTEXT="kind-${cluster_name}" REPLAY_KUBECONFIG="${kubeconfig}" REPLAY_COLLECTOR_NAMESPACE="${namespace}" \
+    REPLAY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/history-replay" \
+    hack/verify-history-replay-kind.sh
+}
+
 run_removed_records_smoke() {
   if [ "${E2E_RUN_REMOVED_RECORDS_SMOKE:-false}" != true ]; then
     return
@@ -468,6 +477,7 @@ run_pod_resource_smoke
 run_tui_smoke
 run_triage_smoke
 run_removed_records_smoke
+run_history_replay_smoke
 run_agent_evaluation_smoke
 run_live_density_smoke
 [ "${E2E_RUN_RELIABILITY_SMOKE:-false}" != true ] || RELIABILITY_KUBECONFIG="${kubeconfig}" RELIABILITY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/reliability" RELIABILITY_ACKNOWLEDGE=disrupt-and-restore-kube-memlens-components hack/verify-reliability-kind.sh
