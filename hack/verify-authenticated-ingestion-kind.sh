@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+finished=false
 
 kubeconfig=${AUTH_INGEST_KUBECONFIG:-}
 context=${AUTH_INGEST_CONTEXT:-}
@@ -45,6 +46,12 @@ recover_agent() {
 
 cleanup() {
   status=$?
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the script's last step sets finished=true, so
+  # anything else is a failure whatever $? says.
+  if [ "${finished}" != true ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
   if [ -n "${port_forward_pid}" ]; then
     kill "${port_forward_pid}" >/dev/null 2>&1 || true
     wait "${port_forward_pid}" 2>/dev/null || true
@@ -244,4 +251,5 @@ if grep -q 'credential-sentinel' "${work_dir}/collector.log"; then
   exit 1
 fi
 
+finished=true
 echo "authenticated ingestion kind verification passed"

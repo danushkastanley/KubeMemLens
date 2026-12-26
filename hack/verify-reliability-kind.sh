@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -Eeuo pipefail
+finished=false
 
 namespace=${RELIABILITY_NAMESPACE:-kube-memlens}
 release=${RELIABILITY_RELEASE:-kube-memlens}
@@ -110,6 +111,12 @@ remove_fake_node() {
 
 cleanup() {
   status=$?
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the script's last step sets finished=true, so
+  # anything else is a failure whatever $? says.
+  if [ "${finished}" != true ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
   trigger_phase=${phase}
   failure_phase=${phase}
   set +e
@@ -419,4 +426,5 @@ jq -n \
 cluster_status_retry | jq '{store: {totalContainers: .store.totalContainers, staleContainers: .store.staleContainers,
   reliability: .store.reliability}}' > "${output_dir}/final-cluster-status.json"
 write_phase completed
+finished=true
 echo "reliability failure-injection test passed"

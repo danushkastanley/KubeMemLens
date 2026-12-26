@@ -40,6 +40,12 @@ source "$(dirname "$0")/lib/tenant-read-identity.sh"
 
 cleanup() {
   local status=$?
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the script's last step sets outcome=passed, so
+  # anything else is a failure whatever $? says.
+  if [ "${outcome}" != passed ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
   trap - EXIT
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and carry no cluster identity, so the triage
