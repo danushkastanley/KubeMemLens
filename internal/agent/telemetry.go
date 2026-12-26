@@ -28,6 +28,7 @@ type Telemetry struct {
 	metadataCachePods int
 	reducedPods       int
 	historyBuffer     HistoryBufferStats
+	historyReplayed   uint64
 	historyBufferOn   bool
 	recentScans       [scanHistoryLimit]scanTiming
 }

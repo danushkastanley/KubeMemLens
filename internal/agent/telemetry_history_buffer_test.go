@@ -12,7 +12,7 @@ func TestHistoryBufferMetricsAppearOnlyWhenTheBufferIsOn(t *testing.T) {
 	if off := telemetry.Render(); strings.Contains(off, "kubememlens_agent_history_buffer") {
 		t.Fatalf("an agent with no history buffer reports one:\n%s", off)
 	}
-	telemetry.RecordHistoryBuffer(HistoryBufferStats{Pods: 3, Points: 40, Bytes: 9000, SkippedPods: 2, DroppedPoints: 5})
+	telemetry.RecordHistoryBuffer(HistoryBufferStats{Pods: 3, Points: 40, Bytes: 9000, SkippedPods: 2, DroppedPoints: 5}, 7)
 	on := telemetry.Render()
 	for _, want := range []string{
 		`kubememlens_agent_history_buffer{kind="pods"} 3`,
@@ -20,6 +20,7 @@ func TestHistoryBufferMetricsAppearOnlyWhenTheBufferIsOn(t *testing.T) {
 		`kubememlens_agent_history_buffer{kind="estimated_bytes"} 9000`,
 		`kubememlens_agent_history_buffer_losses_total{kind="pod_samples_over_pod_ceiling"} 2`,
 		`kubememlens_agent_history_buffer_losses_total{kind="points_over_byte_ceiling"} 5`,
+		`kubememlens_agent_history_replay_series_total 7`,
 	} {
 		if !strings.Contains(on, want+"\n") {
 			t.Errorf("metrics lack %q:\n%s", want, on)

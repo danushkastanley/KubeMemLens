@@ -194,6 +194,7 @@ func main() {
 	var historyBuffer *agent.HistoryBuffer
 	if *historyReplay && publisher != nil {
 		historyBuffer = agent.NewHistoryBuffer(historyOpts)
+		publisher.ReplayHistoryFrom(historyBuffer)
 	}
 
 	ticker := time.NewTicker(*interval)
@@ -241,7 +242,7 @@ func main() {
 		}
 		if scanErr == nil && historyBuffer != nil && snapshotPublishBlockReason(metadataSynced, result) == "" {
 			historyBuffer.Record(result.Snapshot)
-			telemetry.RecordHistoryBuffer(historyBuffer.Stats())
+			telemetry.RecordHistoryBuffer(historyBuffer.Stats(), publisher.ReplayedSeries())
 		}
 		posted := false
 		if scanErr == nil && (*collectorURL != "" || publisher != nil) {
