@@ -52,10 +52,16 @@ remove_namespace() {
 cleanup() {
   local status=$?
   trap - EXIT
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the last line of the script sets the outcome to
+  # passed, so anything else is a failure whatever $? says.
+  if [ "${outcome}" != passed ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
   mkdir -p "${artifact_dir}"
   # Pod and namespace names are fixed fixtures with no cluster identity, so the
   # evidence is kept whether the run passed or failed. Kubeconfigs are not.
-  cp "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-access.txt "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${artifact_dir}/" 2>/dev/null || true
   if [ "${status}" -ne 0 ]; then
     kctl get pods -n "${namespace}" -o wide > "${artifact_dir}/pods.txt" 2>&1 || true
   fi
@@ -153,6 +159,13 @@ prove_read_only() {
   [ "${answer}" = yes ] || fail "${scenario}: identity ${identity} cannot read Pods in ${namespace}, so an agent could answer nothing"
 }
 
+# anon_bytes prints the anonymous memory KubeMemLens reports for one Pod, read
+# as the read-only identity, and saves the document it came from.
+anon_bytes() {
+  "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" top pods -n "${namespace}" -o json > "$2" || return 1
+  jq -r --arg pod "$1" '[.. | objects | select(.name? == $pod and has("anonBytes")) | .anonBytes] | first // empty' "$2"
+}
+
 run_scenario() {
   local file=$1 scenario target ready identity
   scenario=$(jq -r .id "${file}")
@@ -184,6 +197,33 @@ run_scenario() {
   done
   [ "${observed}" = true ] ||
     fail "${scenario}: Pod ${target} did not reach the scenario's ready condition in four minutes; see ${scenario}-triage.json"
+
+  # A scenario about change over time also names how much the target's
+  # anonymous memory must grow, as KubeMemLens reports it, and by when.
+  local growth_bytes growth_seconds
+  growth_bytes=$(jq -r '.growth.minAnonBytes // empty' "${file}")
+  growth_seconds=$(jq -r '.growth.withinSeconds // empty' "${file}")
+  if [ -n "${growth_bytes}" ]; then
+    local first="" now grown=false deadline=$((SECONDS + growth_seconds))
+    while [ "${SECONDS}" -lt "${deadline}" ]; do
+      now=$(anon_bytes "${target}" "${work_dir}/${scenario}-growth-last.json" 2>"${work_dir}/${scenario}-growth.err" || true)
+      if [ -n "${now}" ] && [ -z "${first}" ]; then
+        first=${now}
+        cp "${work_dir}/${scenario}-growth-last.json" "${work_dir}/${scenario}-growth-first.json"
+      fi
+      if [ -n "${now}" ] && [ $((now - first)) -ge "${growth_bytes}" ]; then
+        grown=true
+        break
+      fi
+      sleep 5
+    done
+    [ "${grown}" = true ] ||
+      fail "${scenario}: anonymous memory of Pod ${target} grew from ${first:-unread} to ${now:-unread} bytes, less than ${growth_bytes} in ${growth_seconds}s; see ${scenario}-growth-last.json"
+    "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" history pod "${target}" -n "${namespace}" \
+      > "${work_dir}/${scenario}-history.txt" 2>"${work_dir}/${scenario}-history.err" ||
+      fail "${scenario}: the read-only identity could not read the history of Pod ${target}; see ${scenario}-history.err"
+    echo "agent evaluation scenario ${scenario}: anonymous memory grew from ${first} to ${now} bytes"
+  fi
 
   remove_namespace || fail "${scenario}: namespace ${namespace} was not removed"
   created=false

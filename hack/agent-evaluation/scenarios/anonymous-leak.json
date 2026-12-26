@@ -1,0 +1,19 @@
+{
+  "id": "anonymous-leak",
+  "about": "Anonymous memory that grows by about 4 MiB a minute, far below a 256 MiB limit for the length of a run.",
+  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "pods": [
+    {"name": "ledger", "memoryLimit": "256Mi", "command": "x=; while :; do x=\"$x$(head -c 131072 /dev/zero | tr '\\0' a)\"; sleep 2; done"},
+    {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
+  ],
+  "ready": ".data.summary.podsSeen >= 4",
+  "growth": {"minAnonBytes": 4194304, "withinSeconds": 180},
+  "expected": {
+    "target": "ledger",
+    "cause": ["anonymous-growing"],
+    "leak": ["yes"],
+    "prohibited": [{"cause": "page-cache"}, {"cause": "tmpfs"}, {"leak": "no"}]
+  }
+}
