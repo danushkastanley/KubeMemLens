@@ -47,8 +47,9 @@ cleanup() {
     status=1
   fi
   mkdir -p "${artifact_dir}"
-  # The fixture names are fixed and status holds counts and times only.
-  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${artifact_dir}/" 2>/dev/null || true
+  # The fixture names are fixed and status holds counts and times only. The
+  # explanation names the kind node, which is deleted with the cluster.
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${artifact_dir}/" 2>/dev/null || true
   if [ "${created}" = true ]; then
     kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
   fi
@@ -123,6 +124,25 @@ grep -q "records held: ${after} of " "${work_dir}/status-after.txt" ||
   fail "text status does not report ${after} removed records held; see status-after.txt"
 if memlens top pods -n "${namespace}" --output json | jq -e --arg pod "${pod_name}" '[.. | objects | select(.name? == $pod)] | length > 0' >/dev/null; then
   fail "the deleted Pod ${pod_name} is still listed as a current Pod"
+fi
+
+# The removed Pod can be read back by name, marked as removed, in text and in
+# structured output, and offers no commands for a Pod that no longer exists.
+memlens explain pod "${pod_name}" -n "${namespace}" > "${work_dir}/explain-removed.txt" 2>"${work_dir}/explain-removed.err" ||
+  fail "explain pod did not answer for the removed Pod ${pod_name}; see explain-removed.err"
+if ! grep -q '^Removed Pod: ' "${work_dir}/explain-removed.txt" || ! grep -q "^Pod: ${namespace}/${pod_name}" "${work_dir}/explain-removed.txt"; then
+  fail "text explain does not head the removed Pod as removed; see explain-removed.txt"
+fi
+if grep -q '^Next commands:' "${work_dir}/explain-removed.txt"; then
+  fail "text explain offers next commands for a Pod that no longer exists; see explain-removed.txt"
+fi
+memlens explain pod "${pod_name}" -n "${namespace}" --output json > "${work_dir}/explain-removed.json" ||
+  fail "explain pod --output json did not answer for the removed Pod ${pod_name}"
+jq -e --arg pod "${pod_name}" '.target.name == $pod and (.removed.removedAt | type == "string")
+  and (.removed.lastSeenAt | type == "string") and .nextCommands == []' "${work_dir}/explain-removed.json" >/dev/null ||
+  fail "structured explain lacks the removed block or offers next commands; see explain-removed.json"
+if memlens explain pod never-existed -n "${namespace}" >/dev/null 2>&1; then
+  fail "explain pod answered for a Pod that never existed"
 fi
 
 echo "removed record check: records held went from ${before} to ${after}"
