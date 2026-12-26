@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/model"
@@ -64,15 +65,21 @@ func fixturePod(in Memory) api.PodSnapshot {
 }
 
 // withEviction marks the Pod as evicted, as the agent would classify the
-// kubelet's message (ADR 0040).
+// kubelet's message (ADR 0040). The context is set through its JSON form so
+// that this evaluator also builds against a base revision from before the
+// field existed: compare_revision.py runs it there, and that revision then
+// shows how it diagnosed the same Pod.
 func withEviction(pod api.PodSnapshot, in Memory) api.PodSnapshot {
-	switch in.Evicted {
-	case "node-pressure-memory":
-		pod.Context.Disruption = api.PodDisruption{Evicted: true, EvictionResource: "memory", EvictionCause: api.EvictionCauseNodePressure, DisruptionReason: "TerminationByKubelet"}
-	case "pod-limit-storage":
-		pod.Context.Disruption = api.PodDisruption{Evicted: true, EvictionResource: "ephemeral-storage", EvictionCause: api.EvictionCausePodLimit}
-	case "unclassified":
-		pod.Context.Disruption = api.PodDisruption{Evicted: true, EvictionResource: api.EvictionResourceUnknown, EvictionCause: api.EvictionCauseUnknown}
+	disruption := map[string]string{
+		"node-pressure-memory": `{"evicted":true,"evictionResource":"memory","evictionCause":"node-pressure","disruptionReason":"TerminationByKubelet"}`,
+		"pod-limit-storage":    `{"evicted":true,"evictionResource":"ephemeral-storage","evictionCause":"pod-limit"}`,
+		"unclassified":         `{"evicted":true,"evictionResource":"unknown","evictionCause":"unknown"}`,
+	}[in.Evicted]
+	if disruption == "" {
+		return pod
+	}
+	if err := json.Unmarshal([]byte(`{"disruption":`+disruption+`}`), &pod.Context); err != nil {
+		panic(err) // the three documents above are constants
 	}
 	return pod
 }
