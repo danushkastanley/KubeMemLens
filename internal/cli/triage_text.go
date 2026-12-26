@@ -155,6 +155,11 @@ func coverageDetail(coverage output.Coverage) string {
 	if len(coverage.Reasons) > 0 {
 		detail += "; " + strings.Join(coverage.Reasons, ", ")
 	}
+	// Removed containers are never ranked. The count says there is evidence
+	// of them to ask for with explain pod.
+	if coverage.RemovedRecords != nil && *coverage.RemovedRecords > 0 {
+		detail += fmt.Sprintf("; removed container records held, not ranked: %d", *coverage.RemovedRecords)
+	}
 	return detail
 }
 

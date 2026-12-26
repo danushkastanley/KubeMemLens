@@ -46,3 +46,14 @@ func writeRemovedPodExplanation(w io.Writer, output string, removed client.Remov
 	printPodExplanationBody(w, removed.Snapshot, evidenceClock{at: removed.LastSeenAt.UTC(), relation: "before it was last seen"})
 	return nil
 }
+
+// removedPodHistoryNotice explains an empty history for a Pod the collector
+// still holds removed records of: its series has aged out, and explain pod
+// can show its last recorded state. It returns nil for any other Pod.
+func removedPodHistoryNotice(ctx context.Context, reader client.SnapshotReader, namespace, name string) error {
+	if _, found := readRemovedPod(ctx, reader, namespace, name); !found {
+		return nil
+	}
+	return fmt.Errorf("no history for Pod %s/%s: no node reports it any more and its history has aged out; run kubectl memlens explain pod %s -n %s for its last recorded state",
+		namespace, name, name, namespace)
+}

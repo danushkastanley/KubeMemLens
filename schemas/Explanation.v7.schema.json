@@ -86,6 +86,12 @@
             "integer"
           ]
         },
+        "removedRecords": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "reasons": {
           "type": [
             "null",

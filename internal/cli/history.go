@@ -33,6 +33,11 @@ func newHistoryCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 				return collectorUnavailableError(opts, description, err)
 			}
 			series, err := reader.PodHistory(cmd.Context(), namespace, args[0])
+			if client.IsNotFound(err) || err == nil && len(series) == 0 {
+				if notice := removedPodHistoryNotice(cmd.Context(), reader, namespace, args[0]); notice != nil {
+					return notice
+				}
+			}
 			if err != nil {
 				return collectorUnavailableError(opts, description, err)
 			}
