@@ -135,6 +135,7 @@ run_history_replay_smoke() {
   fi
   REPLAY_CONTEXT="kind-${cluster_name}" REPLAY_KUBECONFIG="${kubeconfig}" REPLAY_COLLECTOR_NAMESPACE="${namespace}" \
     REPLAY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/history-replay" \
+    REPLAY_ACKNOWLEDGE=restart-the-kube-memlens-collector-once \
     hack/verify-history-replay-kind.sh
 }
 
@@ -477,10 +478,12 @@ run_pod_resource_smoke
 run_tui_smoke
 run_triage_smoke
 run_removed_records_smoke
-run_history_replay_smoke
 run_agent_evaluation_smoke
 run_live_density_smoke
 [ "${E2E_RUN_RELIABILITY_SMOKE:-false}" != true ] || RELIABILITY_KUBECONFIG="${kubeconfig}" RELIABILITY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/reliability" RELIABILITY_ACKNOWLEDGE=disrupt-and-restore-kube-memlens-components hack/verify-reliability-kind.sh
+
+# Last before the upgrade: it restarts the collector, which loses its state.
+run_history_replay_smoke
 
 helm upgrade kube-memlens "${chart}" \
   --kubeconfig "${kubeconfig}" \

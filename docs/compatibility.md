@@ -248,3 +248,20 @@ Against an older collector it negotiates down and
 shows what it showed before. Only cgroup v2 Nodes report the list. No permission,
 host mount or chart value changes. See
 [ADR 0037](adr/0037-report-containers-that-are-not-running-under-snapshot-schema-9.md).
+
+### History replayed by agents
+
+Snapshot schema 10 lets an agent's snapshot post carry a `replay` page beside
+the snapshot: up to 20 Pod series of the history the agent buffered for its own
+node. An agent sends pages only after it adopts a new collector generation, and
+only points older than the first snapshot that generation accepted from it. The
+collector marks every point it takes as `replayed`.
+
+An agent at schema 10 posting to an older collector negotiates down, sends no
+page and keeps its buffer. An older agent posting to a newer collector sends
+none, and that node's history starts again as before. A reader below schema 10
+is given live points only, exactly as before; the CLI still asks for schema 9,
+so no command shows replayed points yet. Metrics, baselines, `history trends`
+and current readings never use them. No permission, path, port or host mount
+changes. See
+[ADR 0039](adr/0039-replay-a-bounded-history-window-from-agents.md).

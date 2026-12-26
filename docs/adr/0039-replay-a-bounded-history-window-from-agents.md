@@ -5,9 +5,17 @@ Date: 26 December 2026
 Status: accepted on 26 December 2026 by the merge of pull request 545, with the
 seven recommendations under [Decisions for the owner](#decisions-for-the-owner)
 as written. Implemented: the shared point builder with its differential test,
-and the agent's buffer with its bounds, chart values and metrics. Not yet
-built: the `replay` page on the wire, the collector's acceptance rules and what
-the operator sees. Until those land the buffer is kept and never sent.
+the agent's buffer with its bounds, chart values and metrics, the `replay`
+page under snapshot schema 10, and the collector's acceptance rules. Not yet
+built: what the operator sees. Replayed points are stored and marked, and
+served only to a reader at schema 10, which no command is yet.
+
+One rule is implemented more strictly than written below. The collector
+accepts a point only if it is older than the **node's** first live snapshot in
+this generation, not the series' first live point. A series' first live point
+is never earlier than its node's, so every point this accepts the written rule
+accepts too. It matches what an agent sends, and it means no point can be
+accepted once that snapshot has left the history window.
 
 This is stage 3 of [ADR 0033](0033-collector-state-across-restarts.md) and
 serves roadmap item B2 (issue 319). ADR 0033 chose the approach on 26 November

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 
-# Reads one agent's loopback metrics twice through a port-forward and checks
-# that its Pod history buffer (ADR 0039) is on, is filling and is inside its
-# byte ceiling. Opt-in from hack/e2e-kind.sh. It creates nothing in the
-# cluster.
+# Checks the agents' Pod history replay (ADR 0039) on a disposable cluster.
+# It reads one agent's loopback metrics through a port-forward and requires
+# its history buffer to be on, filling and inside its byte ceiling. It then
+# restarts the collector once, which starts a new collector generation, and
+# requires that agent to replay its buffered Pods to it. Opt-in from
+# hack/e2e-kind.sh. It creates nothing; the restart loses the collector's
+# in-memory state, which is what it is there to test.
 set -Eeuo pipefail
 
+required_acknowledgement=restart-the-kube-memlens-collector-once
 context=${REPLAY_CONTEXT:-}
 kubeconfig=${REPLAY_KUBECONFIG:-}
 artifact_dir=${REPLAY_ARTIFACT_DIR:-}
@@ -24,6 +28,7 @@ fail() {
 for command in kubectl curl awk; do
   command -v "${command}" >/dev/null 2>&1 || fail "required command not found: ${command}"
 done
+[ "${REPLAY_ACKNOWLEDGE:-}" = "${required_acknowledgement}" ] || fail "set REPLAY_ACKNOWLEDGE=${required_acknowledgement}"
 [ -n "${context}" ] || fail "REPLAY_CONTEXT is required"
 [ -f "${kubeconfig}" ] || fail "REPLAY_KUBECONFIG must be a file"
 [ -n "${artifact_dir}" ] || fail "REPLAY_ARTIFACT_DIR is required"
@@ -108,5 +113,34 @@ for kind in pod_samples_over_pod_ceiling points_over_byte_ceiling; do
 done
 
 echo "agent history buffer: ${pods_before} Pods, points went from ${points_before} to ${points_after}, ${bytes_after} estimated bytes"
+
+replayed_before=$(value "${work_dir}/agent-metrics-2.txt" 'kubememlens_agent_history_replay_series_total')
+[ -n "${replayed_before}" ] || fail "agent Pod ${agent_pod} does not report kubememlens_agent_history_replay_series_total"
+pods_buffered=$(value "${work_dir}/agent-metrics-2.txt" 'kubememlens_agent_history_buffer{kind="pods"}')
+
+# A new collector Pod is a new generation and a new ingestion epoch.
+kctl rollout restart -n "${collector_namespace}" deployment/kube-memlens-collector > /dev/null
+kctl rollout status -n "${collector_namespace}" deployment/kube-memlens-collector --timeout=3m > /dev/null ||
+  fail "the collector did not become ready after its restart"
+
+# The agent adopts the new epoch on its next post, and sends a page of up to
+# 20 Pods beside each post after that.
+replayed_after=${replayed_before}
+for _ in $(seq 1 30); do
+  sleep 5
+  read_metrics "${work_dir}/agent-metrics-3.txt"
+  replayed_after=$(value "${work_dir}/agent-metrics-3.txt" 'kubememlens_agent_history_replay_series_total')
+  if [ "$((replayed_after - replayed_before))" -ge "${pods_buffered}" ]; then
+    break
+  fi
+done
+replayed=$((replayed_after - replayed_before))
+if [ "${replayed}" -lt "${pods_buffered}" ]; then
+  fail "agent Pod ${agent_pod} buffered ${pods_buffered} Pods before the collector restart and, 150 seconds after it, the new collector had accepted the replay of ${replayed}"
+fi
+if [ "${agent_pod}" != "$(kctl get pods -n "${collector_namespace}" -l app.kubernetes.io/name=kube-memlens-agent --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')" ]; then
+  fail "the agent Pod changed during the check, so its buffer was not the one replayed"
+fi
+echo "collector restart: agent replayed ${replayed} Pod series to the new collector generation"
 outcome=passed
 echo "history replay verification passed"
