@@ -274,6 +274,18 @@ readings never use replayed points. No permission, path, port or host mount
 changes. See
 [ADR 0039](adr/0039-replay-a-bounded-history-window-from-agents.md).
 
+### Listing removed Pods
+
+A list of Pods with `removed=true` returns the removed Pods of the scope whose
+last recorded state was an OOM kill or an eviction, as `RemovedPodMemoryList`,
+at most 100 with a count of the rest. `since` is a duration of at most one
+hour. It is authorised as the list of Pods it is, so no role changes. It is
+served at snapshot schema 11 and above; an older reader gets 404. A collector
+from before this read ignores the parameter and returns the ordinary list,
+which the CLI does not take for removed Pods: `triage --since` then reports
+`removed-pods-not-available`. The collector's own API (`--collector-url`) does
+not serve the list.
+
 ### Evictions and disruptions
 
 Snapshot schema 11 adds `podDisruption` to a container's context and

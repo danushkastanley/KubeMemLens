@@ -52,7 +52,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and status holds counts and times only. The
   # explanation names the kind node, which is deleted with the cluster.
-  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-all.* "${work_dir}"/explain-oom-* "${work_dir}"/recommend-oom-* "${work_dir}"/history-oom-* "${work_dir}"/explain-evicted-* "${work_dir}"/recommend-evicted-* "${work_dir}"/evicted-pod-status.json "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-since.* "${work_dir}"/triage-all.* "${work_dir}"/explain-oom-* "${work_dir}"/recommend-oom-* "${work_dir}"/history-oom-* "${work_dir}"/explain-evicted-* "${work_dir}"/recommend-evicted-* "${work_dir}"/evicted-pod-status.json "${artifact_dir}/" 2>/dev/null || true
   if [ "${created}" = true ]; then
     kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
   fi
@@ -335,7 +335,31 @@ jq -e '.finding.diagnosis == "evicted" and .recommendations[0].id == "investigat
 jq -e '.kubernetes.eviction == null' "${work_dir}/explain-oom-removed.json" >/dev/null ||
   fail "the OOM-killed Pod ${oom_pod} carries an eviction; see explain-oom-removed.json"
 
+# triage --since lists both Pods by how they ended, and not the Pod that was
+# deleted while healthy (ADR 0040).
+memlens triage -n "${namespace}" --since 30m --output json > "${work_dir}/triage-since.json" 2>"${work_dir}/triage-since.err" ||
+  fail "triage --since failed; see triage-since.err"
+jq -e --arg oom "${oom_pod}" --arg evicted "${evicted_pod}" --arg healthy "${pod_name}" '
+  (.data.removed.pods | map({key: .target.name, value: .}) | from_entries) as $pods
+  | $pods[$oom].outcome == "oom-killed" and $pods[$evicted].outcome == "evicted"
+    and $pods[$evicted].evictionResource == "ephemeral-storage" and $pods[$evicted].evictionCause == "pod-limit"
+    and ($pods | has($healthy) | not) and (.data.removed.podsNotListed == 0)
+    and ([.data.findings[].target.name] | index($oom) == null and index($evicted) == null)
+    and ([.warnings[].code] | index("removed-pods-not-available") == null)' "${work_dir}/triage-since.json" >/dev/null ||
+  fail "triage --since does not list ${oom_pod} as oom-killed and ${evicted_pod} as evicted, apart from the findings; see triage-since.json"
+memlens triage -n "${namespace}" --since 30m > "${work_dir}/triage-since.txt" || fail "triage --since failed in text mode"
+if ! grep -q '^Removed in the last 30m after an OOM kill or an eviction (last recorded state, not ranked):$' "${work_dir}/triage-since.txt" ||
+  ! grep -Eq "OOM killed +${namespace}/${oom_pod} " "${work_dir}/triage-since.txt" ||
+  ! grep -Eq "evicted \\(ephemeral-storage\\) +${namespace}/${evicted_pod} " "${work_dir}/triage-since.txt"; then
+  fail "text triage --since does not list both removed Pods; see triage-since.txt"
+fi
+memlens triage -n "${namespace}" --output json | jq -e '.data | has("removed") | not' >/dev/null ||
+  fail "triage without --since carries a removed section"
+grep -Eq '^Removed at [0-9T:Z-]+; last recorded outcome: OOM killed\.$' "${work_dir}/history-oom-removed.txt" ||
+  fail "history pod for the removed Pod ${oom_pod} does not end with its removal and outcome; see history-oom-removed.txt"
+
 echo "removed record check: records held went from ${before} to ${after}"
+echo "removed record check: triage --since lists ${oom_pod} as oom-killed and ${evicted_pod} as evicted, not ranked"
 echo "removed record check: ${evicted_pod} was evicted for its emptyDir sizeLimit, deleted, and is still explained as evicted"
 echo "removed record check: ${oom_pod} was OOM-killed, deleted, and is still explained as oom-risk with its kill"
 outcome=passed
