@@ -32,6 +32,8 @@ OPT_IN_VERIFIERS = {
                                              "E2E_RUN_AGENT_EVALUATION_SMOKE"),
     "hack/verify-removed-records-kind.sh": ("verify-removed-records-kind",
                                             "E2E_RUN_REMOVED_RECORDS_SMOKE"),
+    "hack/verify-history-replay-kind.sh": ("verify-history-replay-kind",
+                                           "E2E_RUN_HISTORY_REPLAY_SMOKE"),
 }
 
 
