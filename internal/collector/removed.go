@@ -75,11 +75,16 @@ func (s *Store) RemovedPod(namespace, name string, now time.Time) (RemovedPod, b
 	if latest.Container == nil && latest.NotRunning == nil {
 		return RemovedPod{}, false
 	}
+	return removedPodOf(records, latest.Key().PodUID, name)
+}
+
+// removedPodOf rebuilds one removed Pod from the records of its UID and name.
+func removedPodOf(records []RemovedRecord, podUID, name string) (RemovedPod, bool) {
 	result := RemovedPod{}
 	var containers []api.ContainerSnapshot
 	var notRunning []api.NotRunningContainer
 	for _, record := range records {
-		if record.Key().PodUID != latest.Key().PodUID || record.PodName() != name {
+		if record.Key().PodUID != podUID || record.PodName() != name {
 			continue
 		}
 		if record.RemovedAt.After(result.RemovedAt) {
@@ -105,4 +110,44 @@ func (s *Store) RemovedPod(namespace, name string, now time.Time) (RemovedPod, b
 	}
 	result.Pod = pods[0]
 	return result, true
+}
+
+// RemovedPods returns the removed Pods a scope may read that were removed at
+// or after since and that keep accepts, newest removal first, at most limit of
+// them, with the number left out. A Pod that still has a container in a
+// current snapshot is not a removed Pod, whatever its name: a StatefulSet's
+// replacement under the same name does not hide the Pod it replaced.
+func (s *Store) RemovedPods(scope ReadScope, now time.Time, ttl time.Duration, since time.Time, limit int, keep func(api.PodSnapshot) bool) ([]RemovedPod, int) {
+	current := map[string]struct{}{}
+	for _, container := range s.ListContainersScoped(scope, now, ttl) {
+		current[container.PodUID] = struct{}{}
+	}
+	for _, entry := range s.ListNotRunningScoped(scope, now, ttl) {
+		current[entry.PodUID] = struct{}{}
+	}
+	records := s.ListRemoved(scope, now)
+	type podKey struct{ uid, name string }
+	seen := map[podKey]struct{}{}
+	var pods []RemovedPod
+	notListed := 0
+	for _, record := range records { // newest removal first
+		key := podKey{record.Key().PodUID, record.PodName()}
+		if _, done := seen[key]; done {
+			continue
+		}
+		seen[key] = struct{}{}
+		if _, live := current[key.uid]; live {
+			continue
+		}
+		pod, ok := removedPodOf(records, key.uid, key.name)
+		if !ok || pod.RemovedAt.Before(since) || !keep(pod.Pod) {
+			continue
+		}
+		if len(pods) >= limit {
+			notListed++
+			continue
+		}
+		pods = append(pods, pod)
+	}
+	return pods, notListed
 }

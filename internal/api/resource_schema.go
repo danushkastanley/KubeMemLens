@@ -132,6 +132,12 @@ func SnapshotView(value any, version int) any {
 	case RemovedPodMemory:
 		data.Snapshot = podForSchema(data.Snapshot, version)
 		return data
+	case RemovedPodMemoryList:
+		data.Items = slices.Clone(data.Items)
+		for index := range data.Items {
+			data.Items[index].Snapshot = podForSchema(data.Items[index].Snapshot, version)
+		}
+		return data
 	case PodMemoryList:
 		if version < NotRunningSnapshotSchemaVersion {
 			data.Items = measuredPodMemories(data.Items)

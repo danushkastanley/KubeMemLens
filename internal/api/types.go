@@ -301,8 +301,9 @@ type PodMemory struct {
 }
 
 // RemovedPodMemory is the last known state of a Pod that no node reports any
-// more (ADR 0038). It is served only when a reader asks for it by name with
-// removed=true, never in a list, and its snapshot is not a current value.
+// more (ADR 0038). It is served only when a reader asks with removed=true, by
+// name or in a RemovedPodMemoryList, never in the ordinary list, and its
+// snapshot is not a current value.
 type RemovedPodMemory struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata"`
