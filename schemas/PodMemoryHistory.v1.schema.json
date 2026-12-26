@@ -245,6 +245,9 @@
                     "memoryMaxEvents": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "replayed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

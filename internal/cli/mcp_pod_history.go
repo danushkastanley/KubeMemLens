@@ -55,6 +55,9 @@ type podHistoryPoint struct {
 	OOMKills         uint64    `json:"oomKills"`
 	MemoryHighEvents uint64    `json:"memoryHighEvents"`
 	MemoryMaxEvents  uint64    `json:"memoryMaxEvents"`
+	// Replayed marks a sample the node's agent gave back after a collector
+	// restart, from its own buffer.
+	Replayed bool `json:"replayed,omitempty"`
 }
 
 // podHistoryFor reads the collector's own history of one Pod and returns it
@@ -158,6 +161,7 @@ func thinned(samples []api.MemoryHistoryPoint, limit int) []podHistoryPoint {
 		pending.At, pending.TotalBytes, pending.AnonBytes = sample.CapturedAt, sample.TotalBytes, sample.AnonBytes
 		pending.FileCacheBytes, pending.ShmemBytes = sample.FileCacheBytes, sample.ShmemBytes
 		pending.ResidualBytes, pending.SwapBytes = sample.ResidualBytes, sample.SwapBytes
+		pending.Replayed = sample.Replayed
 		points = append(points, pending)
 		pending = podHistoryPoint{}
 		kept++

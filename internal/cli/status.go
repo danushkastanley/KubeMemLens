@@ -170,6 +170,7 @@ func renderStatusReport(report statusReport) string {
 			reliability.History.ResetAt.Format(time.RFC3339),
 			reliability.History.Completeness,
 		)
+		text += renderHistoryReplay(reliability.History.Replay)
 		text += report.cgroup.line()
 		if report.Metrics != nil {
 			text += fmt.Sprintf("\nMetrics:\n  endpoint: %s\n  enabled: %s\n  hint: %s\n",

@@ -457,6 +457,37 @@
                     },
                     "lastLossAt": {
                       "type": "string"
+                    },
+                    "replay": {
+                      "type": [
+                        "null",
+                        "object"
+                      ],
+                      "properties": {
+                        "nodesReplayed": {
+                          "type": "integer"
+                        },
+                        "nodesExpected": {
+                          "type": "integer"
+                        },
+                        "replayedFrom": {
+                          "type": "string"
+                        },
+                        "pointsAccepted": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "pointsRejected": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "nodesReplayed",
+                        "nodesExpected",
+                        "pointsAccepted",
+                        "pointsRejected"
+                      ]
                     }
                   },
                   "required": [

@@ -92,7 +92,7 @@ func printPodHistory(w interface{ Write([]byte) (int, error) }, series []api.Pod
 		fmt.Fprintln(tw, "TIME (UTC)\tTOTAL\tANON\tCACHE\tSHMEM\tOTHER\tSWAP\tPSI SOME/FULL\tEVENTS\tRECLAIM")
 		for _, point := range series[i].Points {
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%.2f/%.2f\t%s\t%s\n",
-				point.CapturedAt.UTC().Format("02 Jan 15:04:05"),
+				historyPointTime(point),
 				model.FormatCompactBytes(point.TotalBytes), model.FormatCompactBytes(point.AnonBytes),
 				model.FormatCompactBytes(point.FileCacheBytes), model.FormatCompactBytes(point.ShmemBytes),
 				model.FormatCompactBytes(point.ResidualBytes), model.FormatCompactBytes(point.SwapBytes),
@@ -100,6 +100,7 @@ func printPodHistory(w interface{ Write([]byte) (int, error) }, series []api.Pod
 			)
 		}
 		_ = tw.Flush()
+		fmt.Fprint(w, replayedHistoryNote(series[i].Points))
 		if i < len(series)-1 {
 			fmt.Fprintln(w)
 		}
@@ -128,4 +129,12 @@ func shortUID(uid string) string {
 		return uid
 	}
 	return uid[:12]
+}
+
+func historyPointTime(point api.MemoryHistoryPoint) string {
+	at := point.CapturedAt.UTC().Format("02 Jan 15:04:05")
+	if point.Replayed {
+		return at + " *"
+	}
+	return at
 }

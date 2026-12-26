@@ -29,7 +29,7 @@ func (s *Store) HistoryReliability(now time.Time) api.HistoryReliability {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.history.prune(now)
-	return s.history.reliability(now)
+	return s.historyReliabilityLocked(now)
 }
 
 func (s *Store) Generation() string {
@@ -83,7 +83,7 @@ func (s *Store) reliabilityLocked(now time.Time, ttl time.Duration) api.Collecto
 		FreshNodes: freshNodes, StaleNodes: staleNodes, MissingNodes: missingNodes,
 		ExpectedNodes: len(s.expectedNodes), InventoryUpdatedAt: s.inventoryUpdatedAt,
 		Completeness: completeness, SnapshotTTLSeconds: int64(ttl.Seconds()),
-		History: s.history.reliability(now),
+		History: s.historyReliabilityLocked(now),
 	}
 }
 

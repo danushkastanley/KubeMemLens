@@ -457,6 +457,9 @@ type HistoryReliability struct {
 	DroppedSeries uint64               `json:"droppedSeries"`
 	EvictedPoints uint64               `json:"evictedPoints"`
 	LastLossAt    time.Time            `json:"lastLossAt,omitempty"`
+	// Replay is what agents gave this collector generation back from their
+	// history buffers (ADR 0039). It is absent when nothing was replayed.
+	Replay *HistoryReplay `json:"replay,omitempty"`
 }
 
 type StoreDebug = DebugStore
