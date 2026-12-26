@@ -193,6 +193,10 @@ func triageCoverage(ctx context.Context, reader client.SnapshotReader, allNamesp
 	if allNamespaces {
 		if store, err := reader.DebugStore(ctx); err == nil {
 			coverage = collectorCoverage(store.Reliability)
+			if store.Removed != nil {
+				held := store.Removed.Held
+				coverage.RemovedRecords = &held
+			}
 		} else {
 			coverage.Reasons = append(coverage.Reasons, "collector-status-not-read")
 		}

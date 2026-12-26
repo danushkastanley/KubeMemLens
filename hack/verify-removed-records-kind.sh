@@ -49,7 +49,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and status holds counts and times only. The
   # explanation names the kind node, which is deleted with the cluster.
-  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/triage-all.* "${artifact_dir}/" 2>/dev/null || true
   if [ "${created}" = true ]; then
     kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
   fi
@@ -145,6 +145,14 @@ memlens explain pod "${pod_name}" -n "${namespace}" --output json > "${work_dir}
 jq -e --arg pod "${pod_name}" '.target.name == $pod and (.removed.removedAt | type == "string")
   and (.removed.lastSeenAt | type == "string") and .nextCommands == []' "${work_dir}/explain-removed.json" >/dev/null ||
   fail "structured explain lacks the removed block or offers next commands; see explain-removed.json"
+# An all-namespaces triage says removed evidence is held and does not rank it.
+memlens triage --all-namespaces --output json > "${work_dir}/triage-all.json" || fail "triage --all-namespaces failed"
+jq -e --arg pod "${pod_name}" '.coverage.removedRecords >= 1 and ([.data.findings[]? | select(.target.name? == $pod)] | length == 0)' \
+  "${work_dir}/triage-all.json" >/dev/null ||
+  fail "all-namespaces triage does not count the removed record in coverage, or ranks the removed Pod; see triage-all.json"
+memlens triage --all-namespaces > "${work_dir}/triage-all.txt" || fail "triage --all-namespaces failed in text mode"
+grep -q 'removed container records held, not ranked: [1-9]' "${work_dir}/triage-all.txt" ||
+  fail "text triage does not mention the removed records held; see triage-all.txt"
 if memlens explain pod never-existed -n "${namespace}" >/dev/null 2>&1; then
   fail "explain pod answered for a Pod that never existed"
 fi
