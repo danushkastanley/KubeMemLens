@@ -1,0 +1,28 @@
+package agent
+
+import (
+	"fmt"
+	"strings"
+)
+
+// RecordHistoryBuffer publishes what the agent's Pod history buffer holds.
+// It is not called when the buffer is off, and the metrics are then absent.
+func (t *Telemetry) RecordHistoryBuffer(stats HistoryBufferStats) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.historyBuffer, t.historyBufferOn = stats, true
+}
+
+func (t *Telemetry) writeHistoryBufferLocked(b *strings.Builder) {
+	if !t.historyBufferOn {
+		return
+	}
+	stats := t.historyBuffer
+	writeMetricHeader(b, "kubememlens_agent_history_buffer", "Pod history the KubeMemLens agent holds for replay to a new collector.", "gauge")
+	fmt.Fprintf(b, "kubememlens_agent_history_buffer{kind=\"pods\"} %d\n", stats.Pods)
+	fmt.Fprintf(b, "kubememlens_agent_history_buffer{kind=\"points\"} %d\n", stats.Points)
+	fmt.Fprintf(b, "kubememlens_agent_history_buffer{kind=\"estimated_bytes\"} %d\n", stats.Bytes)
+	writeMetricHeader(b, "kubememlens_agent_history_buffer_losses_total", "Pod history the KubeMemLens agent did not keep, by ceiling.", "counter")
+	fmt.Fprintf(b, "kubememlens_agent_history_buffer_losses_total{kind=\"pod_samples_over_pod_ceiling\"} %d\n", stats.SkippedPods)
+	fmt.Fprintf(b, "kubememlens_agent_history_buffer_losses_total{kind=\"points_over_byte_ceiling\"} %d\n", stats.DroppedPoints)
+}
