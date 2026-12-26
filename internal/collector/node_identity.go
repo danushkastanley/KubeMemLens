@@ -2,6 +2,7 @@ package collector
 
 import (
 	"github.com/danushkastanley/kube-memlens/internal/nodecontext"
+	"github.com/danushkastanley/kube-memlens/internal/removedrecords"
 	"time"
 )
 
@@ -29,7 +30,7 @@ func (s *Store) ReconcileNodeIdentities(identities map[string]string, observedAt
 		uid, exists := uids[name]
 		if !exists || s.expectedNodeUIDs[name] != "" && s.expectedNodeUIDs[name] != uid {
 			s.containerCount -= snapshot.records()
-			s.removed.replaceNode(snapshot, nodeSnapshot{}, s.now())
+			s.removed.Replace(snapshot.listing(), removedrecords.Listing{}, s.now())
 			delete(s.nodes, name)
 		}
 	}
