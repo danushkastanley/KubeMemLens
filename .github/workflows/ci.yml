@@ -289,6 +289,12 @@ jobs:
       - name: Fuzz memory-pressure parsing
         run: go test ./internal/cgroup -run='^$' -fuzz='^FuzzParseMemoryPressure$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
 
+      - name: Fuzz cpu.max parsing
+        run: go test ./internal/cgroup -run='^$' -fuzz='^FuzzParseCPUMax$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
+
+      - name: Fuzz cpu.stat parsing
+        run: go test ./internal/cgroup -run='^$' -fuzz='^FuzzParseCPUStat$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
+
       - name: Fuzz scoped pagination
         run: go test ./internal/collector -run='^$' -fuzz='^FuzzPaginateKeys$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
 
