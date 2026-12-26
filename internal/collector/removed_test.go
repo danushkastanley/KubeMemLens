@@ -3,6 +3,7 @@ package collector
 import (
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"testing"
 	"time"
 
@@ -218,5 +219,46 @@ func TestRemovedRecordsDoNotUseContainerCapacity(t *testing.T) {
 	}
 	if stats := store.RemovedStats(store.now()); stats.Held != 2 || stats.Dropped != 7 {
 		t.Fatalf("held %d and dropped %d removed records, want 2 and 7", stats.Held, stats.Dropped)
+	}
+}
+
+// The count ceiling does not bound memory: a record is as large as its labels.
+// Records with many labels must be dropped, oldest first, once their estimated
+// size passes the byte ceiling, well before the count ceiling is reached.
+func TestRemovedRecordsStayWithinTheirByteCeiling(t *testing.T) {
+	const ceiling = 64 << 10
+	store := newStore(DefaultHistoryOptions(), StoreLimits{MaxRemoved: 2000, MaxRemovedBytes: ceiling})
+	clock := time.Unix(1_800_000_000, 0).UTC()
+	store.now = func() time.Time { return clock }
+	heavy := func(round int) api.ContainerSnapshot {
+		labels := map[string]string{}
+		for label := range 40 {
+			labels[fmt.Sprintf("example.com/label-%02d", label)] = strings.Repeat("v", 100)
+		}
+		return api.ContainerSnapshot{Namespace: "team-a", PodName: fmt.Sprintf("pod-%d", round), PodUID: fmt.Sprintf("uid-%d", round),
+			ContainerName: "app", ContainerID: fmt.Sprintf("id-%d", round), Context: api.ContainerContext{Labels: labels}}
+	}
+	for round := range 30 {
+		clock = clock.Add(time.Second)
+		snapshot := api.AgentSnapshot{SchemaVersion: api.CurrentSnapshotSchemaVersion, NodeName: "node-a", CapturedAt: clock,
+			Containers: []api.ContainerSnapshot{heavy(round)}}
+		if _, err := store.ReplaceNodeSnapshot(snapshot); err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		stats := store.RemovedStats(clock)
+		if stats.Bytes > ceiling {
+			t.Fatalf("round %d: removed records are estimated at %d bytes, over the ceiling of %d", round, stats.Bytes, ceiling)
+		}
+	}
+	stats, held := store.RemovedStats(clock), store.ListRemoved(ReadScope{}, clock)
+	if stats.Held >= 29 || stats.Held == 0 || stats.Dropped != uint64(29-stats.Held) {
+		t.Fatalf("held %d of 29 removed records and counted %d dropped; the byte ceiling must drop some and count each", stats.Held, stats.Dropped)
+	}
+	// Round 29 is still listed, so 28 is the newest removal: the newest are kept.
+	if newest := held[0].Container.PodName; newest != "pod-28" {
+		t.Fatalf("the newest removal kept is %s, want pod-28: the oldest must be dropped first", newest)
+	}
+	if oldest := held[len(held)-1].Container.PodName; oldest != fmt.Sprintf("pod-%d", 29-stats.Held) {
+		t.Fatalf("the oldest removal kept is %s with %d held; a gap means a newer record was dropped before an older one", oldest, stats.Held)
 	}
 }

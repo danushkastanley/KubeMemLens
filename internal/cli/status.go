@@ -11,6 +11,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
+	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/spf13/cobra"
 )
 
@@ -201,7 +202,10 @@ func renderRemoved(removed *api.RemovedDebug) string {
 	if removed == nil {
 		return ""
 	}
-	text := fmt.Sprintf("\nRemoved containers:\n  records held: %d of %d\n  dropped at the ceiling: %d\n", removed.Held, removed.Max, removed.Dropped)
+	text := fmt.Sprintf("\nRemoved containers:\n  records held: %d of %d\n  dropped at a ceiling: %d\n", removed.Held, removed.Max, removed.Dropped)
+	if removed.MaxBytes > 0 {
+		text += fmt.Sprintf("  estimated memory: %s of %s\n", model.FormatCompactBytes(uint64(removed.Bytes)), model.FormatCompactBytes(uint64(removed.MaxBytes)))
+	}
 	if removed.OldestRemovedAt != nil {
 		text += fmt.Sprintf("  oldest removal: %s\n", removed.OldestRemovedAt.UTC().Format(time.RFC3339))
 	}

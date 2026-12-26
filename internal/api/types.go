@@ -392,8 +392,12 @@ type DebugStore struct {
 type RemovedDebug struct {
 	Held int `json:"held"`
 	Max  int `json:"max"`
-	// Dropped counts records deleted at the ceiling in this generation, not
-	// those that reached the end of their retention.
+	// Bytes is the estimated memory the held records use and MaxBytes its
+	// ceiling. Both are absent from a collector that bounds only the count.
+	Bytes    int `json:"bytes,omitempty"`
+	MaxBytes int `json:"maxBytes,omitempty"`
+	// Dropped counts records deleted at either ceiling in this generation,
+	// not those that reached the end of their retention.
 	Dropped         uint64     `json:"dropped"`
 	OldestRemovedAt *time.Time `json:"oldestRemovedAt,omitempty"`
 }

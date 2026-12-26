@@ -70,10 +70,10 @@ When an accepted snapshot from a node no longer lists a container, the collector
 
 - One record is kept for each Pod UID and container name. A container the agent could not match to a Pod has no record.
 - A record is deleted one hour after the removal, or earlier if the container is listed again.
-- At most 2,000 records are held. Past that, the oldest removals are deleted and counted. This ceiling is separate from the container ceiling, so removed records never cause a live snapshot to be refused.
+- At most 2,000 records are held, and at most 8 MiB of estimated memory. A record is as large as the container entry it copies, so a cluster whose Pods carry many long labels reaches the memory ceiling first. Past either ceiling, the oldest removals are deleted and counted. Both ceilings are separate from the container ceiling, so removed records never cause a live snapshot to be refused.
 - Records live in the collector's memory and are lost when it restarts.
 
-`kubectl memlens status` reports the records held, the ceiling, the number dropped at the ceiling in this generation and the oldest removal time. A collector from before this change reports none of these, and `status` then prints no "Removed containers" section. Removed records are not included in any total, ranking or metric.
+`kubectl memlens status` reports the records held and their ceiling, their estimated memory and its ceiling, the number dropped at either ceiling in this generation and the oldest removal time. A collector from before this change reports none of these, and `status` then prints no "Removed containers" section. Removed records are not included in any total, ranking or metric.
 
 `kubectl memlens explain pod <name> -n <namespace>` answers from them when no node reports that Pod any more. The output is headed "Removed Pod", with when it was last seen and when its removal was observed, and then shows its last recorded state. In structured output the document carries a `removed` block with `removedAt` and `lastSeenAt`, and `nextCommands` is empty. Read that block before using any figure: nothing in such a document is a current value. The same permission to read the Pod applies. When several Pods have had the name, the one removed last is shown, and a Pod that is current is always shown in preference to a removed one. With `--volumes`, in restricted mode, or against a collector from before this change, a removed Pod is reported as not found, as before.
 

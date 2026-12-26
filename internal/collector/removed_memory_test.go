@@ -52,7 +52,8 @@ func heapInUse() uint64 {
 }
 
 // TestRemovedRecordMemory measures what a full removed store holds on the Go
-// heap, for ADR 0038. It prints figures and asserts nothing, so it runs only
+// heap, for ADR 0038, and checks the store's size estimate against it. A heap
+// reading depends on the platform and on what else is running, so it runs only
 // when asked: REMOVED_MEMORY=1 go test ./internal/collector -run TestRemovedRecordMemory -v
 func TestRemovedRecordMemory(t *testing.T) {
 	if os.Getenv("REMOVED_MEMORY") == "" {
@@ -66,7 +67,8 @@ func TestRemovedRecordMemory(t *testing.T) {
 	}
 	const records = 2000
 	for _, shape := range shapes {
-		store := newStore(DefaultHistoryOptions(), DefaultStoreLimits())
+		// The byte ceiling is lifted so that every shape holds 2,000 records.
+		store := newStore(DefaultHistoryOptions(), StoreLimits{MaxRemovedBytes: 1 << 30})
 		clock := time.Unix(1_800_000_000, 0).UTC()
 		store.now = func() time.Time { return clock }
 		empty := heapInUse()
@@ -93,6 +95,13 @@ func TestRemovedRecordMemory(t *testing.T) {
 		}
 		expired := heapInUse()
 		perRecord := float64(removed-expired) / records
+		estimate := float64(estimateRemovedBytes(RemovedRecord{Container: new(shape.record(0))}))
+		// An estimate that runs low lets the store hold more than its byte
+		// ceiling says, so it is the direction that matters.
+		if estimate < 0.9*perRecord || estimate > 1.2*perRecord {
+			t.Errorf("%s: a record is estimated at %.0f bytes but measured at %.0f; refit estimateRemovedBytes", shape.name, estimate, perRecord)
+		}
+		t.Logf("%-40s estimate %6.2f KiB per record, %+.1f%% against measured", shape.name, estimate/1024, 100*(estimate-perRecord)/perRecord)
 		t.Logf("%-40s live+history %6.2f MiB | removed store full %6.2f MiB | per record %6.2f KiB | after expiry %+.2f MiB against empty",
 			shape.name, float64(live-empty)/(1<<20), float64(removed-expired)/(1<<20), perRecord/1024, (float64(expired)-float64(empty))/(1<<20))
 		runtime.KeepAlive(store)
