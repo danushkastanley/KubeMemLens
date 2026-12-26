@@ -49,7 +49,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and status holds counts and times only. The
   # explanation names the kind node, which is deleted with the cluster.
-  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/triage-all.* "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-all.* "${artifact_dir}/" 2>/dev/null || true
   if [ "${created}" = true ]; then
     kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
   fi
@@ -145,6 +145,38 @@ memlens explain pod "${pod_name}" -n "${namespace}" --output json > "${work_dir}
 jq -e --arg pod "${pod_name}" '.target.name == $pod and (.removed.removedAt | type == "string")
   and (.removed.lastSeenAt | type == "string") and .nextCommands == []' "${work_dir}/explain-removed.json" >/dev/null ||
   fail "structured explain lacks the removed block or offers next commands; see explain-removed.json"
+# recommend pod answers the same way, and so do the two MCP tools an agent
+# would call for a Pod it saw in an earlier reading.
+memlens recommend pod "${pod_name}" -n "${namespace}" > "${work_dir}/recommend-removed.txt" 2>"${work_dir}/recommend-removed.err" ||
+  fail "recommend pod did not answer for the removed Pod ${pod_name}; see recommend-removed.err"
+if ! grep -q '^Removed Pod: ' "${work_dir}/recommend-removed.txt" || ! grep -q "^Recommendation: Pod/${namespace}/${pod_name}" "${work_dir}/recommend-removed.txt"; then
+  fail "text recommend does not head the removed Pod as removed; see recommend-removed.txt"
+fi
+memlens recommend pod "${pod_name}" -n "${namespace}" --output json > "${work_dir}/recommend-removed.json" ||
+  fail "recommend pod --output json did not answer for the removed Pod ${pod_name}"
+jq -e --arg pod "${pod_name}" '.target.name == $pod and (.removed.removedAt | type == "string") and (.removed.lastSeenAt | type == "string")
+  and ([.finding.caveats[]? | select(startswith("No node reports this Pod any more"))] | length == 1)' "${work_dir}/recommend-removed.json" >/dev/null ||
+  fail "structured recommend lacks the removed block or its caveat; see recommend-removed.json"
+if memlens recommend pod "${pod_name}" -n "${namespace}" --profilers >/dev/null 2>&1; then
+  fail "recommend pod --profilers answered for a Pod that no longer runs"
+fi
+mcp_call() {
+  local tool=$1
+  {
+    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"removed-check","version":"0"}}}'
+    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    jq -cn --arg tool "${tool}" --arg pod "${pod_name}" --arg namespace "${namespace}" \
+      '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:$tool,arguments:{kind:"pod",name:$pod,namespace:$namespace}}}'
+    # The server answers while its input is open; give it time before EOF.
+    sleep 15
+  } | memlens mcp 2>"${work_dir}/mcp-${tool}.err" | jq -c 'select(.id == 2)' > "${work_dir}/mcp-${tool}.json"
+}
+for tool in memlens_explain memlens_recommend; do
+  mcp_call "${tool}" || fail "${tool} did not answer over stdio; see mcp-${tool}.err"
+  jq -e --arg pod "${pod_name}" '.result.isError != true and (.result.structuredContent | .scope.target.name == $pod
+    and (.data.removed.removedAt | type == "string") and (.data.removed.lastSeenAt | type == "string"))' "${work_dir}/mcp-${tool}.json" >/dev/null ||
+    fail "${tool} does not return the removed Pod with its removed block; see mcp-${tool}.json"
+done
 # An all-namespaces triage says removed evidence is held and does not rank it.
 memlens triage --all-namespaces --output json > "${work_dir}/triage-all.json" || fail "triage --all-namespaces failed"
 jq -e --arg pod "${pod_name}" '.coverage.removedRecords >= 1 and ([.data.findings[]? | select(.target.name? == $pod)] | length == 0)' \
