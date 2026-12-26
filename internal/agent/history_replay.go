@@ -53,7 +53,7 @@ func (r *historyReplay) page(schema int, now time.Time) *api.HistoryReplayPage {
 	if page.Series == nil {
 		page.Series = []api.PodHistory{}
 	}
-	return page
+	return api.ReplayPageForSchema(page, schema)
 }
 
 // accepted records that the collector accepted a post: its snapshot, and the

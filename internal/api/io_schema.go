@@ -19,6 +19,9 @@ func containerForSchema(container ContainerSnapshot, version int) ContainerSnaps
 		container.PodCgroup = model.PodCgroupMemory{}
 		container.Memory = memoryWithoutSchema8Evidence(container.Memory)
 	}
+	if version < PodDisruptionSnapshotSchemaVersion {
+		container.Context.PodDisruption = PodDisruption{}
+	}
 	return container
 }
 
@@ -32,10 +35,11 @@ func podForSchema(pod PodSnapshot, version int) PodSnapshot {
 	if version < PodCgroupSnapshotSchemaVersion {
 		pod.PodCgroup = model.PodCgroupMemory{}
 		pod.Memory = memoryWithoutSchema8Evidence(pod.Memory)
-		pod.Containers = containersForSchema(pod.Containers, version)
 	}
-	if version < NotRunningSnapshotSchemaVersion {
-		pod.NotRunning = nil
+	if version < PodDisruptionSnapshotSchemaVersion {
+		pod.Context.Disruption = PodDisruption{}
+		pod.Containers = containersForSchema(pod.Containers, version)
+		pod.NotRunning = notRunningForSchema(pod.NotRunning, version)
 	}
 	return pod
 }
@@ -45,7 +49,7 @@ func podForSchema(pod PodSnapshot, version int) PodSnapshot {
 // Not-running containers and schema 8 evidence are dropped first, each with
 // its own caveat, because no incident schema keeps them.
 func WithoutIOIncident(bundle IncidentBundle) IncidentBundle {
-	bundle = withoutPodCgroupIncident(withoutNotRunningIncident(bundle))
+	bundle = withoutPodCgroupIncident(withoutNotRunningIncident(withoutDisruptionIncident(bundle)))
 	omitted := false
 	for _, pod := range bundle.Pods {
 		omitted = omitted || pod.Memory.IOPressure.State != ""

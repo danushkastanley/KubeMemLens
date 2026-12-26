@@ -135,5 +135,10 @@ func (idx PodIndex) ReducedContextPods() int {
 			reduced[ref.PodUID] = struct{}{}
 		}
 	}
+	for _, ref := range idx.EvictedWithoutID {
+		if ref.ContextReduced {
+			reduced[ref.PodUID] = struct{}{}
+		}
+	}
 	return len(reduced)
 }

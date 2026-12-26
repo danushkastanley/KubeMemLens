@@ -27,6 +27,14 @@ func WithNotRunning(pods []api.PodSnapshot, entries []api.NotRunningContainer) [
 	return sortPods(append(items, unmeasured...))
 }
 
+// addDisruptionContext gives the Pod the first eviction or disruption one of
+// its containers reports. It is a fact about the Pod, the same on each.
+func addDisruptionContext(pod *api.PodContext, container api.ContainerContext) {
+	if pod.Disruption.IsZero() {
+		pod.Disruption = container.PodDisruption
+	}
+}
+
 // addRestartContext adds a container's restarts and last termination to its
 // Pod's context, as addContainerContext does, and nothing else.
 func addRestartContext(pod *api.PodContext, container api.ContainerContext) {
