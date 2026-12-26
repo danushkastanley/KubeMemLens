@@ -169,6 +169,11 @@ func (c *Coordinator) Accept(claims AgentClaims, request api.NodeSnapshotRequest
 	if request.APIVersion != api.MemoryAPIGroup+"/"+api.MemoryAPIVersion || request.Kind != "NodeSnapshot" {
 		return api.NodeSnapshotResponse{}, false, reject(400, "invalid_type", "request apiVersion or kind is invalid", "invalid_snapshot")
 	}
+	// A page is a protocol error from anything but an agent at schema 10. What
+	// a well-formed page holds is judged by the store, which drops and counts.
+	if request.Replay != nil && (claims.Role == NodeContextProducer || request.Snapshot.SchemaVersion < api.HistoryReplaySnapshotSchemaVersion) {
+		return api.NodeSnapshotResponse{}, false, reject(400, "invalid_snapshot", fmt.Sprintf("replay requires an agent snapshot at schema %d", api.HistoryReplaySnapshotSchemaVersion), "invalid_snapshot")
+	}
 	if err := collector.ValidateSnapshot(request.Snapshot, c.opts.Now(), c.opts.Handler); err != nil {
 		return api.NodeSnapshotResponse{}, false, reject(400, "invalid_snapshot", err.Error(), "invalid_snapshot")
 	}
@@ -213,6 +218,10 @@ func (c *Coordinator) Accept(claims AgentClaims, request api.NodeSnapshotRequest
 		Accepted:   true,
 		Duplicate:  resent,
 		Containers: count,
+	}
+	// The node's live snapshot is stored, so the store knows what is older.
+	if request.Replay != nil {
+		c.store.AcceptHistoryReplay(claims.NodeName, *request.Replay, c.opts.Now())
 	}
 	if newOwner {
 		delete(c.nodes, c.agents[owner].nodeKey)

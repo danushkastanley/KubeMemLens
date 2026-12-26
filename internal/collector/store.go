@@ -72,6 +72,11 @@ type nodeSnapshot struct {
 	// notRunning is the schema 9 list of containers that are not running and
 	// were not measured. It is never summed, stored in history or exported.
 	notRunning []api.NotRunningContainer
+	// firstCapturedAt is the capture time of the first snapshot this
+	// generation stored for the node. A replayed history point must be older.
+	firstCapturedAt time.Time
+	// replayed says this generation took replayed history from the node.
+	replayed bool
 }
 
 // records is what the node holds against the store's container capacity.
@@ -163,13 +168,21 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 		notRunning[index] = entry
 	}
 	withPodCgroupDeltas(containers, notRunning, previousNode)
+	// previousNode is empty for a node this generation has not seen, and for
+	// a node replaced under the same name, whose agent has a new buffer.
+	firstCapturedAt := previousNode.firstCapturedAt
+	if firstCapturedAt.IsZero() {
+		firstCapturedAt = snapshot.CapturedAt
+	}
 	s.nodes[snapshot.NodeName] = nodeSnapshot{
-		uid:         uid,
-		capturedAt:  snapshot.CapturedAt,
-		receivedAt:  s.now(),
-		environment: snapshot.Environment,
-		containers:  containers,
-		notRunning:  notRunning,
+		uid:             uid,
+		capturedAt:      snapshot.CapturedAt,
+		receivedAt:      s.now(),
+		environment:     snapshot.Environment,
+		containers:      containers,
+		notRunning:      notRunning,
+		firstCapturedAt: firstCapturedAt,
+		replayed:        previousNode.replayed,
 	}
 	s.containerCount = projectedContainers
 	stored := s.nodes[snapshot.NodeName]
@@ -197,16 +210,20 @@ func NewStoreWithHistoryAndLimits(historyOpts HistoryOptions, limits StoreLimits
 	return newStore(historyOpts, limits)
 }
 
+// ListPodHistory returns the points this collector saw arrive live.
 func (s *Store) ListPodHistory(namespace, podName, nodeName string, now time.Time) []api.PodHistory {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.history.list(namespace, podName, nodeName, now)
+	return s.history.list(namespace, podName, nodeName, now, false)
 }
 
-func (s *Store) ListPodHistoryWithReliability(namespace, podName, nodeName string, now time.Time) ([]api.PodHistory, api.HistoryReliability) {
+// ListPodHistoryWithReliability returns a Pod's series for a reader at the
+// given snapshot schema. A reader at schema 10 or later also gets the points
+// agents replayed, each marked; an older reader gets live points only.
+func (s *Store) ListPodHistoryWithReliability(namespace, podName, nodeName string, now time.Time, schema int) ([]api.PodHistory, api.HistoryReliability) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	series := s.history.list(namespace, podName, nodeName, now)
+	series := s.history.list(namespace, podName, nodeName, now, schema >= api.HistoryReplaySnapshotSchemaVersion)
 	return series, s.history.scopedReliability(namespace, podName, nodeName, now)
 }
 

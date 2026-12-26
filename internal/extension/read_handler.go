@@ -119,7 +119,7 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 			return
 		}
 		now := h.now()
-		series, reliability := h.store.ListPodHistoryWithReliability(info.Namespace, info.Name, "", now)
+		series, reliability := h.store.ListPodHistoryWithReliability(info.Namespace, info.Name, "", now, schema)
 		if len(series) == 0 && !h.podExists(info.Namespace, info.Name, now, schema) {
 			writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 			return

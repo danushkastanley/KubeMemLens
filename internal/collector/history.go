@@ -31,6 +31,11 @@ type historyStore struct {
 	droppedSeries uint64
 	evictedPoints uint64
 	lastLossAt    time.Time
+	// replayed holds the series this generation has taken from an agent's
+	// replay, with the cutoff that applied, so that each is taken once.
+	replayed       map[string]time.Time
+	replayAccepted uint64
+	replayRejected uint64
 }
 
 type historyCoverage struct {
@@ -69,7 +74,7 @@ func newHistoryStore(opts HistoryOptions) *historyStore {
 	}
 	return &historyStore{
 		opts: opts, series: map[string]*api.PodHistory{}, coverage: map[string]*historyCoverage{},
-		dropped: map[string]*historyDrop{}, resetAt: time.Now().UTC(),
+		dropped: map[string]*historyDrop{}, replayed: map[string]time.Time{}, resetAt: time.Now().UTC(),
 	}
 }
 
@@ -121,15 +126,25 @@ func (h *historyStore) record(capturedAt time.Time, containers []api.ContainerSn
 	}
 }
 
-func (h *historyStore) list(namespace, podName, nodeName string, now time.Time) []api.PodHistory {
+// list returns a Pod's series. Replayed points are left out unless asked for:
+// a reader older than snapshot schema 10 does not know the mark, and would
+// read them as points this collector saw arrive.
+func (h *historyStore) list(namespace, podName, nodeName string, now time.Time, replayed bool) []api.PodHistory {
 	h.prune(now)
 	items := []api.PodHistory{}
 	for _, series := range h.series {
 		if series.Namespace != namespace || series.PodName != podName || (nodeName != "" && series.NodeName != nodeName) {
 			continue
 		}
+		points := series.Points
+		if !replayed {
+			points = withoutReplayed(points)
+		}
+		if len(points) == 0 {
+			continue
+		}
 		copy := *series
-		copy.Points = append([]api.MemoryHistoryPoint(nil), series.Points...)
+		copy.Points = append([]api.MemoryHistoryPoint(nil), points...)
 		items = append(items, copy)
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -171,7 +186,7 @@ func (h *historyStore) reliability(now time.Time) api.HistoryReliability {
 		tailCurrent := now.Sub(coverage.lastRecordedAt) <= h.opts.ContinuityGap
 		lossOutsideWindow := coverage.lastLossAt.IsZero() || !coverage.lastLossAt.After(now.Add(-h.opts.Duration))
 		complete = complete && windowAvailable && tailCurrent && lossOutsideWindow
-		for _, point := range series.Points {
+		for _, point := range withoutReplayed(series.Points) {
 			if result.AvailableFrom.IsZero() || point.CapturedAt.Before(result.AvailableFrom) {
 				result.AvailableFrom = point.CapturedAt
 			}
@@ -199,7 +214,7 @@ func (h *historyStore) scopedReliability(namespace, podName, nodeName string, no
 		if coverage.lastLossAt.After(result.LastLossAt) {
 			result.LastLossAt = coverage.lastLossAt
 		}
-		for _, point := range series.Points {
+		for _, point := range withoutReplayed(series.Points) {
 			if result.AvailableFrom.IsZero() || point.CapturedAt.Before(result.AvailableFrom) {
 				result.AvailableFrom = point.CapturedAt
 			}
@@ -244,6 +259,14 @@ func (h *historyStore) prune(now time.Time) {
 	for key, dropped := range h.dropped {
 		if dropped.lastLossAt.Before(cutoff) {
 			delete(h.dropped, key)
+		}
+	}
+	// A replayed point must be older than its node's first live snapshot and
+	// inside the window. Once that snapshot has left the window no point can
+	// be both, so the record that a series was taken is no longer needed.
+	for key, replayCutoff := range h.replayed {
+		if replayCutoff.Before(cutoff) {
+			delete(h.replayed, key)
 		}
 	}
 }

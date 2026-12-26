@@ -83,8 +83,10 @@ func (s *Store) retainedPodMemory(target memoryhistory.Target, q memoryhistory.Q
 	if series == nil {
 		return nil, true
 	}
-	samples := make([]retainedMemorySample, 0, len(series.Points))
-	for _, point := range series.Points {
+	// Replayed points are not served here: this report has no mark for them.
+	live := withoutReplayed(series.Points)
+	samples := make([]retainedMemorySample, 0, len(live))
+	for _, point := range live {
 		if !point.CapturedAt.Before(target.PodCreatedAt) {
 			samples = append(samples, retainedMemorySample{point.CapturedAt, point.TotalBytes})
 		}
