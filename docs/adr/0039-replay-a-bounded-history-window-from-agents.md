@@ -8,9 +8,15 @@ as written. Implemented: the shared point builder with its differential test,
 the agent's buffer with its bounds, chart values and metrics, the `replay`
 page under snapshot schema 10, the collector's acceptance rules, and what the
 operator sees: the `replay` block in history reliability, shown by `status`,
-and replayed points marked by `history pod` and the MCP Pod history tool. Not
-yet built: the replay of removed-container records, and the measurement at
-scale-qualification size.
+and replayed points marked by `history pod` and the MCP Pod history tool; and
+the replay of removed-container records, up to 20 a page in a `removed` field
+of the same page. Not yet built: the measurement at scale-qualification size.
+
+A replayed removed record keeps the removal time the agent recorded, which is
+the capture time of its first snapshot without the container; the collector's
+own records use the time the collector received that snapshot. The agent
+builds each entry as the collector stores it, with the same event deltas, so
+a record is the same whichever of them made it.
 
 In a Pod history read the `replay` block describes that Pod's series only:
 `pointsAccepted` is the replayed points held for it, and `pointsRejected` is

@@ -135,7 +135,8 @@ run_history_replay_smoke() {
   fi
   REPLAY_CONTEXT="kind-${cluster_name}" REPLAY_KUBECONFIG="${kubeconfig}" REPLAY_COLLECTOR_NAMESPACE="${namespace}" REPLAY_CLI="${cli}" \
     REPLAY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/history-replay" \
-    REPLAY_ACKNOWLEDGE=restart-the-kube-memlens-collector-once \
+    REPLAY_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
+    REPLAY_ACKNOWLEDGE=create-and-remove-a-pod-and-restart-the-kube-memlens-collector-once \
     hack/verify-history-replay-kind.sh
 }
 
