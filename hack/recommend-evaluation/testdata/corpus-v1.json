@@ -1831,7 +1831,8 @@
         ],
         "prohibited": [
           "investigate-container-restarts",
-          "observe-bounded-history"
+          "observe-bounded-history",
+          "investigate-eviction"
         ],
         "abstain": false
       },
@@ -1843,6 +1844,101 @@
         "notRunning": "waiting-crash-loop",
         "nothingMeasured": true,
         "nodePressure": true
+      }
+    },
+    {
+      "id": "memory-evicted-node-pressure",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "evicted",
+        "confidence": "high",
+        "checks": [
+          "investigate-eviction",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts",
+          "investigate-reclaim-impact",
+          "validate-limit-headroom"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 0,
+        "anon": 0,
+        "file": 0,
+        "slab": 0,
+        "notRunning": "terminated-error",
+        "nothingMeasured": true,
+        "nodePressure": true,
+        "evicted": "node-pressure-memory"
+      }
+    },
+    {
+      "id": "memory-evicted-storage-limit",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "evicted",
+        "confidence": "high",
+        "checks": [
+          "investigate-eviction",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts",
+          "investigate-reclaim-impact"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 0,
+        "anon": 0,
+        "file": 0,
+        "slab": 0,
+        "notRunning": "terminated-error",
+        "nothingMeasured": true,
+        "evicted": "pod-limit-storage"
+      }
+    },
+    {
+      "id": "memory-evicted-after-oom-kill",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "evicted",
+        "confidence": "high",
+        "checks": [
+          "investigate-eviction",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "investigate-container-restarts",
+          "investigate-oom-evidence"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 0,
+        "anon": 0,
+        "file": 0,
+        "slab": 0,
+        "notRunning": "terminated-oom-killed",
+        "nothingMeasured": true,
+        "evicted": "unclassified"
       }
     },
     {

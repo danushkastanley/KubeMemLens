@@ -108,6 +108,7 @@ namespace you can read. It returns the same document as
 | `workload` | Only Pods of this workload, as `kind/name`. Needs a namespace |
 | `labelSelector` | Only Pods matching this label selector |
 | `minSeverity` | `critical`, `high`, `medium` (the default) or `info` |
+| `sinceMinutes` | Also return, under `data.removed`, the Pods removed in the last so many minutes (1 to 60) after an OOM kill or an eviction. They are not ranked |
 | `limit` | Most findings to list: 1 to 100, or 1 to 20 with `detail` `full`. Left out: 20, in a document kept under 32 KiB. The CLI allows more; a tool result goes into the agent's context |
 | `detail` | `summary` (the default) or `full`, which adds each finding's explanation and a glossary of every number |
 

@@ -60,6 +60,7 @@ always the diagnosis `explain pod` gives for the same Pod at the same moment.
 | --- | --- | --- |
 | `oom-risk` | critical | yes |
 | `memory-pressure` | high | yes |
+| `evicted` | high | yes |
 | `limit-risk` | medium | yes |
 | `not-running` | medium | yes |
 | `cache-heavy`, `rss-heavy`, `tmpfs-heavy`, `dirty-writeback-heavy`, `slab-heavy`, `mixed` | info | no; counted |
@@ -73,6 +74,10 @@ shows its restarts and no byte values: nothing was measured, which is not zero.
 In JSON, the finding carries the same `notRunning` list as
 [`explain pod`](explanation-schema.md#containers-that-are-not-running-in-version-7).
 A crash loop straight after an OOM kill is `oom-risk`, not `not-running`.
+
+`evicted` is a Pod the kubelet evicted and Kubernetes still lists. Its
+`explain pod` output says which resource and whether the node or the Pod's own
+limit was the cause; see [Evictions](explanation-schema.md#evictions).
 
 The info diagnoses describe what memory is made of. They do not say anything
 is wrong, so a cache-heavy Pod never sits in a list of problems unless you ask
@@ -112,6 +117,43 @@ reporting, so it never calls a read with no Pods complete.
 When coverage is not complete, the output ends with the command that explains
 it: `doctor` for `-A`, `status -n <namespace>` otherwise, and `status` with
 `--mode=restricted` for restricted evidence.
+
+## Pods that are already gone
+
+A Pod that was OOM killed or evicted is often deleted before anyone looks.
+`--since` adds them:
+
+```sh
+kubectl memlens triage -n payments --since 30m
+```
+
+After the findings, the output lists the Pods in the scope that no node
+reports any more, were removed in that time, and whose last recorded state
+was an OOM kill or an eviction. Each line gives when the Pod was removed, how
+it ended, its workload and its Node. In JSON and YAML they are
+`data.removed.pods`, each with `outcome` (`oom-killed` or `evicted`),
+`removedAt`, `lastSeenAt` and, for an eviction, `evictionResource` and
+`evictionCause`.
+
+- They are **not ranked** and not counted in the summary. Nothing about them
+  is a current reading.
+- The newest 20 are listed; `data.removed.podsNotListed` counts the rest.
+- `--since` goes back at most one hour, which is how long the collector keeps
+  a removed Pod's last state.
+- A Pod deleted while healthy is not listed.
+- "OOM killed" is the last termination Kubernetes reported for one of the
+  Pod's containers. It can be older than the removal: a Pod killed once last
+  week and deleted in today's rollout is listed.
+- `--node`, `--workload` and `-l` apply to them as they do to findings.
+
+Run `kubectl memlens explain pod <name> -n <namespace>` for one Pod's last
+recorded state.
+
+Removed Pods are kept by the collector. In restricted mode, with `--from`,
+over a direct collector URL or against a collector older than this command,
+`--since` is not answered: the output carries the warning
+`removed-pods-not-available` and no removed section. No section is not the
+same as none removed.
 
 ## Without deep access
 

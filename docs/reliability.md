@@ -81,7 +81,9 @@ When an accepted snapshot from a node no longer lists a container, the collector
 
 `kubectl memlens recommend pod <name> -n <namespace>` answers the same way: the text is headed "Removed Pod", structured output carries the same `removed` block, and a caveat says the steps come from the Pod's last recorded state and apply to its workload or to the Pod that replaced it. With `--profilers` or `--volumes` a removed Pod is still reported as not found, because both need a running Pod. The MCP tools `memlens_explain` and `memlens_recommend` return the same documents, so an agent asking about a deleted Pod gets its last state with the `removed` block and not an error.
 
-`kubectl memlens history pod` is unchanged while the Pod's series is still held, which is 15 minutes by default. After that, and until the removed record expires, it says that the history has aged out and names the `explain pod` command to run.
+`kubectl memlens history pod` shows the series while it is still held, which is 15 minutes by default, and for a removed Pod ends with one line: when it was removed and whether its last recorded state was an OOM kill, an eviction or neither. After that, and until the removed record expires, it says that the history has aged out and names the `explain pod` command to run.
+
+`kubectl memlens triage --since <duration>` lists the removed Pods of its scope that ended in an OOM kill or an eviction, apart from the ranking; see [triage](triage.md#pods-that-are-already-gone).
 
 `kubectl memlens triage --all-namespaces` never ranks a removed Pod. Its coverage reports how many removed records the collector holds, as `coverage.removedRecords` in structured output, so a reader knows there is evidence to ask for. The count is for the whole cluster. A triage of one namespace does not report it, because a namespace reader may not read the collector's cluster-wide status; absent means not known, not zero.
 

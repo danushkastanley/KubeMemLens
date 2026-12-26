@@ -138,6 +138,13 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 	}
 	scope := collector.ReadScope{Namespace: info.Namespace}
 	if info.Verb == "list" && info.Name == "" {
+		if removed, err := removedRequested(r.URL.Query().Get("removed")); err != nil {
+			writeReadError(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+			return
+		} else if removed {
+			h.serveRemovedPods(w, scope, r.URL.Query().Get("since"), schema)
+			return
+		}
 		summary, err := podSummaryRequested(r.URL.Query().Get("summary"))
 		if err != nil {
 			writeReadError(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())

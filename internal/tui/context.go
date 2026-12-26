@@ -40,6 +40,12 @@ func podContextLines(pod api.PodSnapshot) []string {
 	if context.LastTerminationKnown {
 		lines = append(lines, fmt.Sprintf("Last termination:      %s (exit %d)", tuiValue(context.LastTerminationReason), context.LastTerminationExitCode))
 	}
+	if disruption := context.Disruption; disruption.Evicted {
+		lines = append(lines, fmt.Sprintf("Evicted:               resource %s, cause %s", tuiValue(disruption.EvictionResource), tuiValue(disruption.EvictionCause)))
+	}
+	if reason := context.Disruption.DisruptionReason; reason != "" {
+		lines = append(lines, "Disruption:            "+tuiValue(reason))
+	}
 	lines = append(lines, resourceview.PodLines(pod)...)
 	return append(lines, qosview.PodLines(pod)...)
 }

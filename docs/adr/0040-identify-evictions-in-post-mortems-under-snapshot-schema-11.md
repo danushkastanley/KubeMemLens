@@ -2,9 +2,44 @@
 
 Date: 26 December 2026
 
-Status: proposed. Merging the pull request that adds this file accepts the six
-recommendations under [Decisions for the owner](#decisions-for-the-owner) as
-written. Nothing here is built yet.
+Status: accepted on 26 December 2026 by the merge of pull request 552, with the
+six recommendations under [Decisions for the owner](#decisions-for-the-owner)
+as written. Implemented: the OOM kill fixture on kind (pull request 553), and
+snapshot schema 11 with the classification in the agent, the collector's
+validation, the diagnosis `evicted` in `explain pod`, `recommend pod`, `triage`
+and the dashboard, the eviction fixture on kind, the closing line of
+`history pod` and `triage --since`.
+
+`triage --since` needed a read this ADR did not spell out: a list of Pods with
+`removed=true`, served by the same resource and authorised as the list it is.
+The collector, not the CLI, keeps only the Pods that ended in an OOM kill or an
+eviction, so a rollout that removes many healthy Pods cannot fill the list. A
+removed Pod is listed even when a current Pod has taken its name, as a
+StatefulSet's replacement does. An OOM kill is read from the last termination
+Kubernetes reported, which can be older than the removal. The MCP history
+tool's document is unchanged.
+
+The kind fixture showed that Kubernetes reports an evicted Pod's containers
+with no container ID (state `terminated`, reason `ContainerStatusUnknown`).
+[ADR 0037](0037-report-containers-that-are-not-running-under-snapshot-schema-9.md)
+leaves out a container with no ID, so the agent stopped listing an evicted Pod
+and its eviction was never seen. The owner decided on 26 December 2026 to add
+an exception: at schema 11, a not-running container of an evicted Pod may have
+no container ID. The collector accepts an empty `containerID` only when the
+entry's `podDisruption.evicted` is true, and identifies the entry within its
+Pod by container name. An agent leaves these entries out of a post, and of a
+replay page, to a collector below schema 11, which would refuse the whole
+snapshot for one. A reader below schema 11 is given them without the
+`podDisruption` object, so an evicted Pod reads there as not running.
+
+Three more things are implemented differently from what is written below.
+
+- The glossary gains no entry. It is at its 16 KiB budget, and it is attached
+  to `triage` documents only, which do not carry the eviction fields. The
+  fields are defined in the explanation schema guide instead.
+- `evicted` is high severity. The text below does not give one.
+- The object is `podDisruption` on a container's context and `disruption` on a
+  Pod's context, where the Pod's other fields drop the `pod` prefix too.
 
 This serves roadmap item B3 (issue 310): "Why was this Pod OOMKilled last
 night?" should have an answer after the container, and the Pod, are gone. It

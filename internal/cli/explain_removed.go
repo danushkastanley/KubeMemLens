@@ -96,3 +96,19 @@ func removedPodHistoryNotice(ctx context.Context, reader client.SnapshotReader, 
 	return fmt.Errorf("no history for Pod %s/%s: no node reports it any more and its history has aged out; run kubectl memlens explain pod %s -n %s for its last recorded state",
 		namespace, name, name, namespace)
 }
+
+// removedPodHistoryLine closes the history of a Pod no node reports any more:
+// when it was removed and how its last recorded state ended (ADR 0040). It is
+// empty for a Pod that is still current.
+func removedPodHistoryLine(ctx context.Context, reader client.SnapshotReader, namespace, name string) string {
+	removed, found := readRemovedPod(ctx, reader, namespace, name)
+	if !found {
+		return ""
+	}
+	outcome := api.PodEndedOutcome(removed.Snapshot)
+	resource := ""
+	if disruption := removed.Snapshot.Context.Disruption; disruption.Validate() == nil {
+		resource = disruption.EvictionResource
+	}
+	return fmt.Sprintf("Removed at %s; last recorded outcome: %s.\n", removed.RemovedAt.UTC().Format(time.RFC3339), removedOutcomeText(outcome, resource))
+}

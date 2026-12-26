@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-const CurrentSnapshotSchemaVersion = HistoryReplaySnapshotSchemaVersion
+const CurrentSnapshotSchemaVersion = PodDisruptionSnapshotSchemaVersion
 const CurrentIncidentSchemaVersion = 2
 const CurrentExplanationSchemaVersion = 3
 const CurrentRecommendationSchemaVersion = 1
@@ -106,6 +106,8 @@ type ContainerContext struct {
 	MemoryEmptyDirLimited      int               `json:"memoryEmptyDirLimited"`
 	MemoryEmptyDirLimitBytes   uint64            `json:"memoryEmptyDirLimitBytes"`
 	Labels                     map[string]string `json:"labels,omitempty"`
+	// PodDisruption is the Pod's eviction or disruption; schema 11 only.
+	PodDisruption PodDisruption `json:"podDisruption,omitzero"`
 }
 
 type PodSnapshot struct {
@@ -156,6 +158,8 @@ type PodContext struct {
 	MemoryEmptyDirLimited      int               `json:"memoryEmptyDirLimited"`
 	MemoryEmptyDirLimitBytes   uint64            `json:"memoryEmptyDirLimitBytes"`
 	Labels                     map[string]string `json:"labels,omitempty"`
+	// Disruption is the Pod's eviction or disruption; schema 11 only.
+	Disruption PodDisruption `json:"disruption,omitzero"`
 }
 
 type NodeContext struct {
@@ -297,8 +301,9 @@ type PodMemory struct {
 }
 
 // RemovedPodMemory is the last known state of a Pod that no node reports any
-// more (ADR 0038). It is served only when a reader asks for it by name with
-// removed=true, never in a list, and its snapshot is not a current value.
+// more (ADR 0038). It is served only when a reader asks with removed=true, by
+// name or in a RemovedPodMemoryList, never in the ordinary list, and its
+// snapshot is not a current value.
 type RemovedPodMemory struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata"`

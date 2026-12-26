@@ -58,6 +58,9 @@ type Memory struct {
 	NotRunning      string `json:"notRunning,omitempty"`
 	NothingMeasured bool   `json:"nothingMeasured,omitempty"`
 	NodePressure    bool   `json:"nodePressure,omitempty"`
+	// Evicted marks the Pod as evicted by the kubelet (ADR 0040):
+	// node-pressure-memory, pod-limit-storage or unclassified.
+	Evicted string `json:"evicted,omitempty"`
 }
 type Volume struct {
 	Capacity     *uint64 `json:"capacity,omitempty"`
@@ -105,6 +108,7 @@ var rules = []Rule{
 	{"inspect-kernel-facing-behaviour", "memory", "Measured slab, socket or page-table charge.", false},
 	{"inspect-writeback-path", "memory", "Measured dirty/writeback charge; storage cause not asserted.", false},
 	{"investigate-container-restarts", "memory", "A container Kubernetes reports as not running, without stronger memory evidence; its exit code and restarts are the evidence, not bytes.", false},
+	{"investigate-eviction", "memory", "Kubernetes reports the Pod's status reason as Evicted; the classified cause decides whether the Node or the Pod's own storage limit is the next check.", false},
 	{"observe-bounded-history", "memory", "No unique dominant signal; absence of evidence is not healthy history.", false},
 	{"no-automatic-mutation", "memory", "Required read-only guard for every primary memory recommendation.", true},
 	{"inspect-filesystem-headroom", "volume", "Reported filesystem bytes/inodes; retain source time and separate memory charge.", false},

@@ -55,6 +55,7 @@ func newHistoryCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 				}
 			}
 			printPodHistory(cmd.OutOrStdout(), series)
+			fmt.Fprint(cmd.OutOrStdout(), removedPodHistoryLine(cmd.Context(), reader, namespace, args[0]))
 			return nil
 		},
 	}

@@ -823,6 +823,27 @@
                 "string"
               ]
             },
+            "eviction": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "resource": {
+                  "type": "string"
+                },
+                "cause": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "resource",
+                "cause"
+              ]
+            },
+            "disruptionReason": {
+              "type": "string"
+            },
             "memoryRequestBytes": {
               "type": "integer",
               "minimum": 0

@@ -47,6 +47,8 @@ func ForFinding(finding explain.Result) []Recommendation {
 		primary.Action = "Correlate dirty/writeback memory with write throughput, filesystem latency, and node storage pressure."
 		primary.Rationale = "Buffered writes and slow flushes can raise charged memory without application heap retention."
 		primary.Conditions = []string{"Inspect the storage path before changing memory resources.", "Check whether the pattern is bursty or sustained."}
+	case explain.DiagnosisEvicted:
+		primary = evictionRecommendation(finding)
 	case explain.DiagnosisNotRunning:
 		primary.ID = "investigate-container-restarts"
 		primary.Action = "Read the previous run's logs, the Pod's events and the last termination reason before changing any resource."

@@ -182,7 +182,8 @@ func (s *mcpSession) triage(ctx context.Context, input mcpserver.TriageInput) (a
 func (s *mcpSession) triageFlags(input mcpserver.TriageInput) (triageFlags, string, error) {
 	flags := triageFlags{namespace: input.Namespace, allNamespaces: input.AllNamespaces, node: input.Node, workload: input.Workload,
 		selector: input.LabelSelector, minSeverity: input.MinSeverity, groupBy: string(triage.GroupByWorkload), detail: input.Detail,
-		limit: input.Limit, limitSet: input.Limit != 0, namespaceSet: input.Namespace != "", output: "json"}
+		limit: input.Limit, limitSet: input.Limit != 0, namespaceSet: input.Namespace != "", output: "json",
+		since: time.Duration(input.SinceMinutes) * time.Minute}
 	if flags.minSeverity == "" {
 		flags.minSeverity = string(explain.SeverityMedium)
 	}

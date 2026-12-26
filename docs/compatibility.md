@@ -273,3 +273,43 @@ what it showed before. Metrics, baselines, `history trends` and current
 readings never use replayed points. No permission, path, port or host mount
 changes. See
 [ADR 0039](adr/0039-replay-a-bounded-history-window-from-agents.md).
+
+### Listing removed Pods
+
+A list of Pods with `removed=true` returns the removed Pods of the scope whose
+last recorded state was an OOM kill or an eviction, as `RemovedPodMemoryList`,
+at most 100 with a count of the rest. `since` is a duration of at most one
+hour. It is authorised as the list of Pods it is, so no role changes. It is
+served at snapshot schema 11 and above; an older reader gets 404. A collector
+from before this read ignores the parameter and returns the ordinary list,
+which the CLI does not take for removed Pods: `triage --since` then reports
+`removed-pods-not-available`. The collector's own API (`--collector-url`) does
+not serve the list.
+
+### Evictions and disruptions
+
+Snapshot schema 11 adds `podDisruption` to a container's context and
+`disruption` to a Pod's context: whether Kubernetes reports the Pod as evicted,
+the resource and cause the agent classified from the kubelet's message, and the
+reason of the Pod's `DisruptionTarget` condition. The agent reads these from
+the Pod status it already lists; no permission, path, port or host mount
+changes.
+
+Kubernetes usually reports an evicted Pod's containers with no container ID.
+At schema 11 the agent reports them all the same, which no earlier schema
+allows, and the collector accepts an empty `containerID` only for an evicted
+Pod.
+
+An agent at schema 11 posting to an older collector negotiates down and leaves
+the object out, of its snapshot and of any removed record it replays, along
+with every entry that has no container ID. An older
+agent posting to a newer collector sends none, and its Pods are diagnosed as
+before. A reader below schema 11 is given every value without the object: an
+evicted Pod reads there as `not-running`. The collector refuses the object below schema 11, and any
+value outside its vocabulary. The CLI asks for schema 11: `explain pod`,
+`recommend pod`, `triage`, the dashboard and the MCP tools give the diagnosis
+`evicted` for an evicted Pod. Against an older collector the CLI negotiates
+down, and an evicted Pod is not named as evicted, as before. Incident files do
+not keep the object. An export to incident schema 1 or 2 that drops it records
+a caveat; a volume incident leaves it out as it does schema 8 evidence. See
+[ADR 0040](adr/0040-identify-evictions-in-post-mortems-under-snapshot-schema-11.md).

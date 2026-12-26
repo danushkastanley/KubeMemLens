@@ -12,6 +12,11 @@ import (
 type PodIndex struct {
 	ByPodUID      map[string][]PodRef
 	ByContainerID map[string]PodRef
+	// EvictedWithoutID lists the containers of evicted Pods that Kubernetes
+	// reports with no container ID. An evicted Pod's containers usually have
+	// none, so without this list the Pod would not be reported at all
+	// (ADR 0040).
+	EvictedWithoutID []PodRef
 	// PodUIDs maps every identity a Pod's cgroup path can carry to the Pod's
 	// UID. It includes Pods that have no container ID yet, and a static Pod's
 	// configuration hash, which names its cgroup in place of the UID.
@@ -61,7 +66,7 @@ func BuildPodIndexFromPods(pods []corev1.Pod) PodIndex {
 
 		for _, status := range statuses {
 			containerID := NormalizeContainerID(status.ContainerID)
-			if containerID == "" {
+			if containerID == "" && pod.Status.Reason != evictedReason {
 				continue
 			}
 
@@ -78,6 +83,10 @@ func BuildPodIndexFromPods(pods []corev1.Pod) PodIndex {
 				State:          containerState(status.State),
 				Context:        context,
 				ContextReduced: reduced,
+			}
+			if containerID == "" {
+				idx.EvictedWithoutID = append(idx.EvictedWithoutID, ref)
+				continue
 			}
 			idx.ByContainerID[containerID] = ref
 			idx.ByPodUID[ref.PodUID] = append(idx.ByPodUID[ref.PodUID], ref)
@@ -115,6 +124,7 @@ func containerContext(pod corev1.Pod, status corev1.ContainerStatus) api.Contain
 		PodCreatedAt:     pod.CreationTimestamp.Time,
 		RuntimeClassName: runtimeClassName(pod),
 		Labels:           copyLabels(pod.Labels),
+		PodDisruption:    podDisruption(pod),
 	}
 	context.MemoryEmptyDirCount, context.MemoryEmptyDirLimited, context.MemoryEmptyDirLimitBytes = memoryEmptyDirContext(pod)
 	if owner := controllerOwner(pod); owner != nil {

@@ -3,7 +3,9 @@
 # Removes one Pod from a disposable namespace and checks that the collector
 # keeps a removed record for its container and reports it in `status`
 # (ADR 0038). Then lets the kernel OOM-kill a second Pod, removes it, and
-# checks that its post-mortem can still be read (issue 310). Opt-in from hack/e2e-kind.sh; it creates and deletes only the
+# checks that its post-mortem can still be read (issue 310). Last, it lets the
+# kubelet evict a third Pod for its emptyDir sizeLimit and checks that the
+# eviction is named, and told apart from the OOM kill (ADR 0040). Opt-in from hack/e2e-kind.sh; it creates and deletes only the
 # namespace named below.
 set -Eeuo pipefail
 
@@ -50,7 +52,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and status holds counts and times only. The
   # explanation names the kind node, which is deleted with the cluster.
-  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-all.* "${work_dir}"/explain-oom-* "${work_dir}"/recommend-oom-* "${work_dir}"/history-oom-* "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-since.* "${work_dir}"/triage-all.* "${work_dir}"/explain-oom-* "${work_dir}"/recommend-oom-* "${work_dir}"/history-oom-* "${work_dir}"/explain-evicted-* "${work_dir}"/recommend-evicted-* "${work_dir}"/evicted-pod-status.json "${artifact_dir}/" 2>/dev/null || true
   if [ "${created}" = true ]; then
     kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
   fi
@@ -258,7 +260,107 @@ jq -e '(.removed.removedAt | type == "string") and .finding.diagnosis == "oom-ri
 memlens history pod "${oom_pod}" -n "${namespace}" > "${work_dir}/history-oom-removed.txt" 2>"${work_dir}/history-oom-removed.err" ||
   fail "history pod did not answer for the removed Pod ${oom_pod} inside the history window; see history-oom-removed.err"
 
+# An eviction is told apart from an OOM kill, before and after the Pod is
+# deleted (ADR 0040). The Pod writes past the sizeLimit of a disk-backed
+# emptyDir, so the kubelet evicts it without any pressure on the node.
+evicted_pod=evicted-check
+evicted_explained() {
+  memlens explain pod "${evicted_pod}" -n "${namespace}" --output json > "${work_dir}/explain-evicted-$1.json" 2>"${work_dir}/explain-evicted-$1.err" &&
+    jq -e --arg pod "${evicted_pod}" '.target.name == $pod and .finding.diagnosis == "evicted" and .finding.severity == "high"
+      and .kubernetes.eviction == {resource: "ephemeral-storage", cause: "pod-limit"} and .kubernetes.phase == "Failed"' \
+      "${work_dir}/explain-evicted-$1.json" >/dev/null
+}
+kctl apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${evicted_pod}
+  namespace: ${namespace}
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+  volumes:
+    - name: scratch
+      emptyDir: {sizeLimit: 4Mi}
+  containers:
+    - name: app
+      image: ${image}
+      command: ["sh", "-c", "dd if=/dev/zero of=/scratch/fill bs=1M count=32 && sleep 3600"]
+      volumeMounts: [{name: scratch, mountPath: /scratch}]
+      resources:
+        requests: {memory: 16Mi, cpu: 10m}
+        limits: {memory: 16Mi, cpu: 100m}
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+YAML
+evicted_reason=
+for _ in $(seq 1 60); do
+  evicted_reason=$(kctl get pod "${evicted_pod}" -n "${namespace}" -o jsonpath='{.status.reason}' 2>/dev/null || true)
+  [ -n "${evicted_reason}" ] && break
+  sleep 5
+done
+kctl get pod "${evicted_pod}" -n "${namespace}" -o json 2>/dev/null |
+  jq '{phase: .status.phase, reason: .status.reason, message: .status.message, conditions: [.status.conditions[]? | {type, status, reason}],
+    containers: [.status.containerStatuses[]? | {name, hasID: ((.containerID // "") != ""), state}]}' > "${work_dir}/evicted-pod-status.json" || true
+[ "${evicted_reason}" = Evicted ] ||
+  fail "the kubelet did not evict Pod ${evicted_pod} for its emptyDir sizeLimit in five minutes (status reason \"${evicted_reason:-none}\"); see evicted-pod-status.json"
+evicted_seen=false
+for _ in $(seq 1 24); do
+  if evicted_explained current; then evicted_seen=true; break; fi
+  sleep 5
+done
+[ "${evicted_seen}" = true ] ||
+  fail "explain pod did not report ${evicted_pod} as evicted for its own storage limit while the Pod existed; see explain-evicted-current.json, .err and evicted-pod-status.json"
+kctl delete pod "${evicted_pod}" -n "${namespace}" --wait=true --timeout=1m >/dev/null || fail "Pod ${evicted_pod} was not deleted"
+evicted_kept=false
+for _ in $(seq 1 24); do
+  if evicted_explained removed && jq -e '(.removed.removedAt | type == "string") and .nextCommands == []' "${work_dir}/explain-evicted-removed.json" >/dev/null; then
+    evicted_kept=true
+    break
+  fi
+  sleep 5
+done
+[ "${evicted_kept}" = true ] ||
+  fail "explain pod did not keep the eviction of ${evicted_pod} after the Pod was deleted; see explain-evicted-removed.json and .err"
+memlens explain pod "${evicted_pod}" -n "${namespace}" > "${work_dir}/explain-evicted-removed.txt" || fail "explain pod failed in text mode for the removed Pod ${evicted_pod}"
+if ! grep -q '^Removed Pod: ' "${work_dir}/explain-evicted-removed.txt" || ! grep -q '^  evicted: resource ephemeral-storage, cause pod-limit$' "${work_dir}/explain-evicted-removed.txt"; then
+  fail "text explain does not show the removed Pod ${evicted_pod} as removed and evicted for its storage limit; see explain-evicted-removed.txt"
+fi
+memlens recommend pod "${evicted_pod}" -n "${namespace}" --output json > "${work_dir}/recommend-evicted-removed.json" ||
+  fail "recommend pod did not answer for the removed Pod ${evicted_pod}"
+jq -e '.finding.diagnosis == "evicted" and .recommendations[0].id == "investigate-eviction"' "${work_dir}/recommend-evicted-removed.json" >/dev/null ||
+  fail "recommend pod does not give the eviction step for the removed Pod ${evicted_pod}; see recommend-evicted-removed.json"
+# The OOM-killed Pod above must not have been called an eviction.
+jq -e '.kubernetes.eviction == null' "${work_dir}/explain-oom-removed.json" >/dev/null ||
+  fail "the OOM-killed Pod ${oom_pod} carries an eviction; see explain-oom-removed.json"
+
+# triage --since lists both Pods by how they ended, and not the Pod that was
+# deleted while healthy (ADR 0040).
+memlens triage -n "${namespace}" --since 30m --output json > "${work_dir}/triage-since.json" 2>"${work_dir}/triage-since.err" ||
+  fail "triage --since failed; see triage-since.err"
+jq -e --arg oom "${oom_pod}" --arg evicted "${evicted_pod}" --arg healthy "${pod_name}" '
+  (.data.removed.pods | map({key: .target.name, value: .}) | from_entries) as $pods
+  | $pods[$oom].outcome == "oom-killed" and $pods[$evicted].outcome == "evicted"
+    and $pods[$evicted].evictionResource == "ephemeral-storage" and $pods[$evicted].evictionCause == "pod-limit"
+    and ($pods | has($healthy) | not) and (.data.removed.podsNotListed == 0)
+    and ([.data.findings[].target.name] | index($oom) == null and index($evicted) == null)
+    and ([.warnings[].code] | index("removed-pods-not-available") == null)' "${work_dir}/triage-since.json" >/dev/null ||
+  fail "triage --since does not list ${oom_pod} as oom-killed and ${evicted_pod} as evicted, apart from the findings; see triage-since.json"
+memlens triage -n "${namespace}" --since 30m > "${work_dir}/triage-since.txt" || fail "triage --since failed in text mode"
+if ! grep -q '^Removed in the last 30m after an OOM kill or an eviction (last recorded state, not ranked):$' "${work_dir}/triage-since.txt" ||
+  ! grep -Eq "OOM killed +${namespace}/${oom_pod} " "${work_dir}/triage-since.txt" ||
+  ! grep -Eq "evicted \\(ephemeral-storage\\) +${namespace}/${evicted_pod} " "${work_dir}/triage-since.txt"; then
+  fail "text triage --since does not list both removed Pods; see triage-since.txt"
+fi
+memlens triage -n "${namespace}" --output json | jq -e '.data | has("removed") | not' >/dev/null ||
+  fail "triage without --since carries a removed section"
+grep -Eq '^Removed at [0-9T:Z-]+; last recorded outcome: OOM killed\.$' "${work_dir}/history-oom-removed.txt" ||
+  fail "history pod for the removed Pod ${oom_pod} does not end with its removal and outcome; see history-oom-removed.txt"
+
 echo "removed record check: records held went from ${before} to ${after}"
+echo "removed record check: triage --since lists ${oom_pod} as oom-killed and ${evicted_pod} as evicted, not ranked"
+echo "removed record check: ${evicted_pod} was evicted for its emptyDir sizeLimit, deleted, and is still explained as evicted"
 echo "removed record check: ${oom_pod} was OOM-killed, deleted, and is still explained as oom-risk with its kill"
 outcome=passed
 echo "removed record verification passed"

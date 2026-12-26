@@ -37,10 +37,16 @@ func validateNotRunning(snapshot api.AgentSnapshot, opts HandlerOptions) error {
 		if err := validateNotRunningEntry(entry, snapshot.NodeName); err != nil {
 			return fmt.Errorf("notRunning[%d].%w", i, err)
 		}
-		if _, exists := containerIDs[entry.ContainerID]; exists {
+		identity := entry.ContainerID
+		if identity == "" {
+			// Only an evicted Pod's container may have no ID; it is
+			// identified within its Pod by name (ADR 0040).
+			identity = "\x00" + entry.PodUID + "\x00" + entry.ContainerName
+		}
+		if _, exists := containerIDs[identity]; exists {
 			return fmt.Errorf("notRunning[%d].containerID is duplicated", i)
 		}
-		containerIDs[entry.ContainerID] = struct{}{}
+		containerIDs[identity] = struct{}{}
 		if err := agreement.add(entry.Namespace, entry.PodName, entry.PodUID, entry.Context.Resources.Pod, entry.PodCgroup); err != nil {
 			return fmt.Errorf("notRunning[%d]: %w", i, err)
 		}
@@ -58,6 +64,9 @@ func validateNotRunningEntry(entry api.NotRunningContainer, nodeName string) err
 		{"containerName", entry.ContainerName, 63}, {"containerID", entry.ContainerID, 256},
 	} {
 		if strings.TrimSpace(field.value) == "" {
+			if field.name == "containerID" && field.value == "" && entry.Context.PodDisruption.Evicted {
+				continue
+			}
 			return fmt.Errorf("%s is required", field.name)
 		}
 		if len(field.value) > field.limit {

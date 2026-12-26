@@ -384,6 +384,9 @@ func ValidateSnapshot(snapshot api.AgentSnapshot, now time.Time, opts HandlerOpt
 	if err := validatePodResourceAgreement(snapshot.Containers); err != nil {
 		return err
 	}
+	if err := validatePodDisruption(snapshot); err != nil {
+		return err
+	}
 	return validateNotRunning(snapshot, opts)
 }
 

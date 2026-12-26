@@ -551,6 +551,107 @@
           "items": {
             "type": "string"
           }
+        },
+        "removed": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "since": {
+              "type": "string"
+            },
+            "pods": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "namespace": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "namespace",
+                      "name"
+                    ]
+                  },
+                  "workload": {
+                    "type": [
+                      "null",
+                      "object"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ]
+                  },
+                  "node": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "string"
+                  },
+                  "evictionResource": {
+                    "type": "string"
+                  },
+                  "evictionCause": {
+                    "type": "string"
+                  },
+                  "removedAt": {
+                    "type": "string"
+                  },
+                  "lastSeenAt": {
+                    "type": "string"
+                  },
+                  "nextCommands": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "target",
+                  "outcome",
+                  "removedAt",
+                  "lastSeenAt",
+                  "nextCommands"
+                ]
+              }
+            },
+            "podsNotListed": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "since",
+            "pods",
+            "podsNotListed"
+          ]
         }
       },
       "required": [

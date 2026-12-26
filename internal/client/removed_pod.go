@@ -74,3 +74,45 @@ func (c *CollectorClient) RemovedPod(ctx context.Context, namespace, podName str
 func (c *KubeProxyCollectorClient) RemovedPod(ctx context.Context, namespace, podName string) (RemovedPod, error) {
 	return removedPodFromCollector(ctx, c.getJSON, c.scope, namespace, podName)
 }
+
+// RemovedPodList is the removed Pods of a scope whose last recorded state was
+// an OOM kill or an eviction, newest removal first.
+type RemovedPodList struct {
+	Pods []RemovedPod
+	// NotListed counts the matching Pods the collector left out of the list.
+	NotListed int
+}
+
+// RemovedPodsReader is implemented by connections that can list the removed
+// Pods of their read scope. A not-found error means the collector does not
+// serve the list.
+type RemovedPodsReader interface {
+	RemovedPods(ctx context.Context, since time.Duration) (RemovedPodList, error)
+}
+
+const removedPodListKind = "RemovedPodMemoryList"
+
+func (c *KubernetesAPIClient) RemovedPods(ctx context.Context, since time.Duration) (RemovedPodList, error) {
+	path, err := c.scope.resourcePath("pods")
+	if err != nil {
+		return RemovedPodList{}, err
+	}
+	var list api.RemovedPodMemoryList
+	query := url.Values{"removed": {"true"}, "since": {since.String()}}
+	if err := c.get(ctx, "list removed Pods", path+"?"+query.Encode(), &list); err != nil {
+		return RemovedPodList{}, err
+	}
+	// A collector from before this read ignores the parameter and answers
+	// with the current Pods. Those are not removed evidence.
+	if list.Kind != removedPodListKind {
+		return RemovedPodList{}, &ReadError{Kind: ReadErrorNotFound, Operation: "list removed Pods"}
+	}
+	result := RemovedPodList{NotListed: list.NotListed, Pods: make([]RemovedPod, 0, len(list.Items))}
+	for _, item := range list.Items {
+		if item.RemovedAt.IsZero() {
+			continue
+		}
+		result.Pods = append(result.Pods, RemovedPod{RemovedAt: item.RemovedAt, LastSeenAt: item.LastSeenAt, Snapshot: item.Snapshot})
+	}
+	return result, nil
+}

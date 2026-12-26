@@ -164,6 +164,7 @@ func addContainerContext(pod *api.PodContext, container api.ContainerContext) {
 	addRestartContext(pod, container)
 	setFirst(&pod.QoSClass, container.QoSClass)
 	setFirst(&pod.Phase, container.PodPhase)
+	addDisruptionContext(pod, container)
 	if pod.CreatedAt.IsZero() || (!container.PodCreatedAt.IsZero() && container.PodCreatedAt.Before(pod.CreatedAt)) {
 		pod.CreatedAt = container.PodCreatedAt
 	}

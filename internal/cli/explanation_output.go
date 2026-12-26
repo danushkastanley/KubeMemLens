@@ -133,13 +133,32 @@ type kubernetesEvidence struct {
 	RestartCount          int32      `json:"restartCount"`
 	LastTerminationReason string     `json:"lastTerminationReason,omitempty"`
 	LastTerminationAt     *time.Time `json:"lastTerminationAt,omitempty"`
-	MemoryRequestBytes    uint64     `json:"memoryRequestBytes"`
-	MemoryLimitBytes      uint64     `json:"memoryLimitBytes"`
-	NodeMemoryAllocatable uint64     `json:"nodeMemoryAllocatable"`
-	RuntimeClassName      string     `json:"runtimeClassName"`
-	MemoryEmptyDirCount   int        `json:"memoryEmptyDirCount"`
-	MemoryEmptyDirLimited int        `json:"memoryEmptyDirLimited"`
-	MemoryEmptyDirLimits  uint64     `json:"memoryEmptyDirLimitBytes"`
+	// Eviction is set for a Pod the kubelet evicted (ADR 0040).
+	Eviction *evictionEvidence `json:"eviction,omitempty"`
+	// DisruptionReason is the reason of the Pod's DisruptionTarget condition.
+	DisruptionReason      string `json:"disruptionReason,omitempty"`
+	MemoryRequestBytes    uint64 `json:"memoryRequestBytes"`
+	MemoryLimitBytes      uint64 `json:"memoryLimitBytes"`
+	NodeMemoryAllocatable uint64 `json:"nodeMemoryAllocatable"`
+	RuntimeClassName      string `json:"runtimeClassName"`
+	MemoryEmptyDirCount   int    `json:"memoryEmptyDirCount"`
+	MemoryEmptyDirLimited int    `json:"memoryEmptyDirLimited"`
+	MemoryEmptyDirLimits  uint64 `json:"memoryEmptyDirLimitBytes"`
+}
+
+// evictionEvidence is how the agent classified the kubelet's eviction
+// message. Both values are from closed vocabularies or a validated resource
+// name; the message itself is never kept.
+type evictionEvidence struct {
+	Resource string `json:"resource"`
+	Cause    string `json:"cause"`
+}
+
+func evictionOutput(disruption api.PodDisruption) *evictionEvidence {
+	if !disruption.Evicted {
+		return nil
+	}
+	return &evictionEvidence{Resource: disruption.EvictionResource, Cause: disruption.EvictionCause}
 }
 
 type containerEvidence struct {
@@ -188,7 +207,8 @@ func podExplanationDocumentAt(pod api.PodSnapshot, at time.Time) explanationDocu
 			NodeMemoryPressure: pod.Context.NodeMemoryPressure,
 			WorkloadKind:       pod.Context.WorkloadKind, WorkloadName: pod.Context.WorkloadName,
 			RestartCount: pod.Context.RestartCount, LastTerminationReason: pod.Context.LastTerminationReason,
-			LastTerminationAt:  optionalTime(pod.Context.LastTerminationKnown, pod.Context.LastTerminationFinishedAt),
+			LastTerminationAt: optionalTime(pod.Context.LastTerminationKnown, pod.Context.LastTerminationFinishedAt),
+			Eviction:          evictionOutput(pod.Context.Disruption), DisruptionReason: pod.Context.Disruption.DisruptionReason,
 			MemoryRequestBytes: pod.Context.MemoryRequestBytes, MemoryLimitBytes: pod.Context.MemoryLimitBytes,
 			NodeMemoryAllocatable: pod.Context.NodeMemoryAllocatable,
 			RuntimeClassName:      pod.Context.RuntimeClassName,

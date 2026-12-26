@@ -40,6 +40,7 @@ type TriageInput struct {
 	Workload      string `json:"workload,omitempty" jsonschema:"only Pods of this workload, written as kind/name, for example deployment/api. Needs a namespace."`
 	LabelSelector string `json:"labelSelector,omitempty" jsonschema:"only Pods matching this Kubernetes label selector, for example app=api"`
 	MinSeverity   string `json:"minSeverity,omitempty" jsonschema:"lowest severity to list. The default, medium, lists problems only; info also lists memory composition such as cache-heavy, which is not a problem by itself."`
+	SinceMinutes  int    `json:"sinceMinutes,omitempty" jsonschema:"also return, under data.removed, the Pods removed in the last so many minutes whose last recorded state was an OOM kill or an eviction, at most 60. They are not ranked and are not current readings. Leave it out for none."`
 	Limit         int    `json:"limit,omitempty" jsonschema:"most findings to list, at most 100, or at most 20 with detail full. Leave it out for 20 findings in a document kept under 32 KiB. For more, narrow the scope instead."`
 	Detail        string `json:"detail,omitempty" jsonschema:"summary, the default, or full to add each finding's whole explanation and a glossary that defines every number. Full is many times larger and allows a limit of at most 20."`
 }
@@ -57,6 +58,8 @@ func narrowTriageInput(schema *jsonschema.Schema) {
 	schema.Properties["minSeverity"].Enum = []any{"critical", "high", "medium", "info"}
 	schema.Properties["detail"].Enum = []any{"summary", "full"}
 	schema.Properties["limit"].Minimum, schema.Properties["limit"].Maximum = &minimum, &maximum
+	sinceMinimum, sinceMaximum := 1.0, 60.0
+	schema.Properties["sinceMinutes"].Minimum, schema.Properties["sinceMinutes"].Maximum = &sinceMinimum, &sinceMaximum
 }
 
 // ExplainInput is the input of memlens_explain.

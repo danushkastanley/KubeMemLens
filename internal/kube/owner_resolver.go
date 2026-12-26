@@ -84,8 +84,7 @@ func (r *WorkloadOwnerResolver) ResolveIndex(ctx context.Context, idx PodIndex, 
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	for _, key := range keys {
-		ref := idx.ByContainerID[key]
+	withOwner := func(ref PodRef) PodRef {
 		ownerKey := strings.Join([]string{ref.Namespace, ref.Context.OwnerKind, ref.Context.OwnerName}, "\x00")
 		result, ok := resolved[ownerKey]
 		if !ok {
@@ -102,8 +101,16 @@ func (r *WorkloadOwnerResolver) ResolveIndex(ctx context.Context, idx PodIndex, 
 			ref.Context.WorkloadKind = ""
 			ref.Context.WorkloadName = ""
 		}
-		idx.ByContainerID[key] = ref
+		return ref
 	}
+	for _, key := range keys {
+		idx.ByContainerID[key] = withOwner(idx.ByContainerID[key])
+	}
+	evicted := make([]PodRef, len(idx.EvictedWithoutID))
+	for index, ref := range idx.EvictedWithoutID {
+		evicted[index] = withOwner(ref)
+	}
+	idx.EvictedWithoutID = evicted
 	idx.ByPodUID = map[string][]PodRef{}
 	for _, key := range keys {
 		ref := idx.ByContainerID[key]

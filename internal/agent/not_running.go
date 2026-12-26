@@ -42,12 +42,12 @@ func (s *notRunningScan) sandbox(entry cgroup.Entry, idx kube.PodIndex) {
 // same cluster state always gives the same post.
 func (s *notRunningScan) containers(idx kube.PodIndex, nodeName string, capturedAt time.Time, podCgroups *podCgroupReader) []api.NotRunningContainer {
 	var items []api.NotRunningContainer
-	for containerID, ref := range idx.ByContainerID {
+	report := func(containerID string, ref kube.PodRef) {
 		if !reportedNotRunning(ref, nodeName) {
-			continue
+			return
 		}
 		if _, measured := s.measured[containerID]; measured {
-			continue
+			return
 		}
 		ref.Context.NodeMemoryPressure = idx.NodeContext.MemoryPressureStatus
 		ref.Context.NodeMemoryAllocatable = idx.NodeContext.MemoryAllocatableBytes
@@ -64,6 +64,14 @@ func (s *notRunningScan) containers(idx kube.PodIndex, nodeName string, captured
 			Context:       ref.Context,
 			PodCgroup:     s.podCgroup(ref.PodUID, podCgroups),
 		})
+	}
+	for containerID, ref := range idx.ByContainerID {
+		report(containerID, ref)
+	}
+	// An evicted Pod's containers usually have no container ID. They are
+	// reported without one so the eviction can be seen at all (ADR 0040).
+	for _, ref := range idx.EvictedWithoutID {
+		report("", ref)
 	}
 	slices.SortFunc(items, func(a, b api.NotRunningContainer) int {
 		return cmp.Or(cmp.Compare(a.Namespace, b.Namespace), cmp.Compare(a.PodName, b.PodName),

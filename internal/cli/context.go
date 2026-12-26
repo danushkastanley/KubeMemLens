@@ -52,6 +52,12 @@ func printPodContext(w interface{ Write([]byte) (int, error) }, pod api.PodSnaps
 		}
 		fmt.Fprintln(w, ")")
 	}
+	if disruption := context.Disruption; disruption.Evicted {
+		fmt.Fprintf(w, "  evicted: resource %s, cause %s\n", disruption.EvictionResource, disruption.EvictionCause)
+	}
+	if reason := context.Disruption.DisruptionReason; reason != "" {
+		fmt.Fprintf(w, "  disruption: %s\n", reason)
+	}
 	// A Pod with no measured container takes its requests and limits from its
 	// not-running containers (internal/aggregate), so it counts those.
 	containers := len(pod.Containers)
