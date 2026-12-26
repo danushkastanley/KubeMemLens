@@ -161,14 +161,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 			return 0, ErrSnapshotAlreadyStored
 		}
 	}
-	containers := podhistory.WithDeltas(snapshot, previousNode.containers, previousNode.capturedAt)
-	notRunning := make([]api.NotRunningContainer, len(snapshot.NotRunning))
-	for index, entry := range snapshot.NotRunning {
-		entry.CapturedAt, entry.NodeName = snapshot.CapturedAt, snapshot.NodeName
-		entry.Freshness, entry.Completeness = "", ""
-		notRunning[index] = entry
-	}
-	withPodCgroupDeltas(containers, notRunning, previousNode)
+	containers, notRunning := podhistory.Stored(snapshot, previousNode.containers, previousNode.notRunning, previousNode.capturedAt)
 	// previousNode is empty for a node this generation has not seen, and for
 	// a node replaced under the same name, whose agent has a new buffer.
 	firstCapturedAt := previousNode.firstCapturedAt
