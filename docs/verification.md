@@ -74,6 +74,7 @@ Each item came from a shipped fix. Ask the question only when the trigger matche
 | A test assigns a process-wide variable (`time.Local`, an environment variable, a package-level default) | Can another test in the package read it while this one runs? Run `go test -race` on the package | history test set `time.Local` under parallel tests |
 | Container-to-Pod mapping | Does it hold on nested runtimes and for idle Pod sandboxes? | nested cgroup layout; sandbox as infrastructure |
 | A limit in the collector's snapshot validation | Can a Pod the API server accepts exceed it, and does the agent stay inside it before posting? | one Pod with 65 labels made the collector reject its node's snapshots |
+| A shell script's `EXIT` trap ends with `exit` on a status it read from `$?` | Does a crash on an unbound variable still exit non-zero under bash 3.2, the macOS default? Fail unless the script reached its last line. | the agent evaluation verifier crashed and the kind harness reported a pass |
 
 ## Which tests to write
 

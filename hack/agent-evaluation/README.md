@@ -11,7 +11,9 @@ model yet, and nothing here is built into a KubeMemLens binary.
   causes an answer may give, and the three values for "is it a leak".
 - `scenarios/*.json`: one incident each. A scenario holds the question, the Pods
   to run, the condition that shows the incident is observable, and the expected
-  answer. Expected answers are written before any agent is run.
+  answer. Expected answers are written before any agent is run. A scenario
+  about change over time also states `growth`: how many bytes the target's
+  anonymous memory must gain, as `top pods` reports it, and within how long.
 - `check_scenarios.py`: fails, naming the scenario and the defect, when an
   expected answer is not one the format allows or when a Pod name or the
   question would give the answer away.

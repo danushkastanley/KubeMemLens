@@ -33,6 +33,8 @@ class ScenarioCheck(unittest.TestCase):
             "no ready condition": lambda s: s.update(ready=""),
             "must match the file name": lambda s: s.update(id="other"),
             "does not name the namespace": lambda s: s.update(question="Which Pod stands out?"),
+            "it must be a whole number above zero": lambda s: s.update(growth={"minAnonBytes": 0, "withinSeconds": 60}),
+            "no growth is stated": lambda s: s["expected"].update(cause=["anonymous-growing"]),
         }
         for text, change in cases.items():
             with self.subTest(defect=text):

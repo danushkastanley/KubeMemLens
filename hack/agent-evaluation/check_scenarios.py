@@ -39,6 +39,15 @@ def problems(scenario, answer_format, name):
     if not scenario.get("ready"):
         bad("no ready condition, so nothing shows the incident is observable")
 
+    growth = scenario.get("growth")
+    if growth is not None:
+        for key in ("minAnonBytes", "withinSeconds"):
+            value = growth.get(key) if isinstance(growth, dict) else None
+            if type(value) is not int or value <= 0:
+                bad(f"growth.{key} is {value!r}; it must be a whole number above zero")
+    if "anonymous-growing" in scenario.get("expected", {}).get("cause", []) and growth is None:
+        bad("the expected cause is anonymous-growing but no growth is stated, so nothing shows the memory grows")
+
     pods = scenario.get("pods", [])
     names = [pod.get("name", "") for pod in pods]
     for pod in pods:
