@@ -9,8 +9,8 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/aggregate"
 	"github.com/danushkastanley/kube-memlens/internal/api"
-	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/nodecontext"
+	"github.com/danushkastanley/kube-memlens/internal/podhistory"
 )
 
 var ErrSnapshotOutOfOrder = errors.New("snapshot is older than the latest snapshot for this node")
@@ -155,25 +155,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 			return 0, ErrSnapshotAlreadyStored
 		}
 	}
-	previousByContainer := map[string]api.ContainerSnapshot{}
-	for _, container := range previousNode.containers {
-		previousByContainer[container.ContainerID] = container
-	}
-	containers := make([]api.ContainerSnapshot, 0, len(snapshot.Containers))
-	for _, container := range snapshot.Containers {
-		container.CapturedAt = snapshot.CapturedAt
-		container.NodeName = snapshot.NodeName
-		container.DeltaStartedAt = time.Time{}
-		container.DeltaWindowKnown = false
-		previous, ok := previousByContainer[container.ContainerID]
-		ok = ok && sameContainerInstance(container, previous)
-		container.Memory = model.WithEventDeltas(container.Memory, previous.Memory, ok)
-		if ok {
-			container.DeltaStartedAt = previousNode.capturedAt
-			container.DeltaWindowKnown = true
-		}
-		containers = append(containers, container)
-	}
+	containers := podhistory.WithDeltas(snapshot, previousNode.containers, previousNode.capturedAt)
 	notRunning := make([]api.NotRunningContainer, len(snapshot.NotRunning))
 	for index, entry := range snapshot.NotRunning {
 		entry.CapturedAt, entry.NodeName = snapshot.CapturedAt, snapshot.NodeName
