@@ -119,7 +119,11 @@ done
   fail "removed records held stayed at ${before} for two minutes after Pod ${pod_name} was deleted; see status-after.json"
 jq -e '.store.removed | .max > 0 and .held <= .max and (.oldestRemovedAt | type == "string")' "${work_dir}/status-after.json" >/dev/null ||
   fail "the removed block lacks a ceiling or an oldest removal time; see status-after.json"
+jq -e '.store.removed | .maxBytes > 0 and .bytes > 0 and .bytes <= .maxBytes' "${work_dir}/status-after.json" >/dev/null ||
+  fail "the removed block lacks an estimated size within its byte ceiling; see status-after.json"
 memlens status > "${work_dir}/status-after.txt" || fail "status failed in text mode"
+grep -q '^  estimated memory: ' "${work_dir}/status-after.txt" ||
+  fail "text status does not report the estimated memory of removed records; see status-after.txt"
 grep -q "records held: ${after} of " "${work_dir}/status-after.txt" ||
   fail "text status does not report ${after} removed records held; see status-after.txt"
 if memlens top pods -n "${namespace}" --output json | jq -e --arg pod "${pod_name}" '[.. | objects | select(.name? == $pod)] | length > 0' >/dev/null; then

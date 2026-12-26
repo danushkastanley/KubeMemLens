@@ -96,7 +96,7 @@ record is deleted. This covers an agent that missed a container for one scan.
 | --- | --- | --- |
 | Time | 1 hour after `removedAt` | The record is deleted at the next prune |
 | Count | 2,000 records | The record with the oldest `removedAt` is deleted and counted |
-| Bytes | Follows from the count; see below | Not enforced separately |
+| Bytes | 8 MiB of estimated record size (added 26 December 2026; see Measured below) | The records with the oldest `removedAt` are deleted and counted |
 
 The count is separate from the 100,000 live container records, so retention
 can never cause a live snapshot to be refused.
@@ -138,6 +138,15 @@ What this says:
   accepts would hold 87 MiB in the removed store alone, a third of the
   collector's limit. The table under Bounds says bytes are "not enforced
   separately"; this measurement says they need to be.
+
+**Decision, 26 December 2026.** The owner left the choice to the implementer
+after seeing the three options: a byte ceiling, dropping labels from removed
+records, or a lower count. A byte ceiling of 8 MiB was added beside the count.
+The store estimates each record's size from its strings and labels, and drops
+the oldest removals while either ceiling is exceeded. The estimate is within
+8% of the measured heap for the four shapes above, and the measurement fails
+if it drifts below 90% of it. With ordinary records the store still holds
+2,000; with the largest records the collector accepts it holds about 190.
 
 Not measured: the `rc-5000` profile itself with the store full. Its reviewed
 workload replaces 10 Pods of 50 containers, so it can make 500 removed records

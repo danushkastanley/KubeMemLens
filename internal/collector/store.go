@@ -26,10 +26,13 @@ type StoreLimits struct {
 	// MaxRemoved bounds the removed records, apart from MaxContainers, so
 	// retention can never cause a live snapshot to be refused (ADR 0038).
 	MaxRemoved int
+	// MaxRemovedBytes bounds the estimated heap the removed records hold. The
+	// count alone does not: a record is as large as its labels.
+	MaxRemovedBytes int
 }
 
 func DefaultStoreLimits() StoreLimits {
-	return StoreLimits{MaxNodes: 5000, MaxContainers: 100000, MaxRemoved: 2000}
+	return StoreLimits{MaxNodes: 5000, MaxContainers: 100000, MaxRemoved: 2000, MaxRemovedBytes: 8 << 20}
 }
 
 type Store struct {
@@ -91,6 +94,9 @@ func newStore(historyOpts HistoryOptions, limits StoreLimits) *Store {
 	if limits.MaxRemoved <= 0 {
 		limits.MaxRemoved = defaults.MaxRemoved
 	}
+	if limits.MaxRemovedBytes <= 0 {
+		limits.MaxRemovedBytes = defaults.MaxRemovedBytes
+	}
 	startedAt := time.Now().UTC()
 	history := newHistoryStore(historyOpts)
 	history.resetAt = startedAt
@@ -98,7 +104,7 @@ func newStore(historyOpts HistoryOptions, limits StoreLimits) *Store {
 		nodes:            map[string]nodeSnapshot{},
 		ingestionResults: map[string]uint64{},
 		history:          history,
-		removed:          newRemovedStore(limits.MaxRemoved),
+		removed:          newRemovedStore(limits.MaxRemoved, limits.MaxRemovedBytes),
 		limits:           limits,
 		startedAt:        startedAt,
 		transitionedAt:   startedAt,

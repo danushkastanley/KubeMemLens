@@ -3,6 +3,7 @@ package collector
 import (
 	"sort"
 	"time"
+	"unsafe"
 
 	"github.com/danushkastanley/kube-memlens/internal/aggregate"
 	"github.com/danushkastanley/kube-memlens/internal/api"
@@ -23,6 +24,8 @@ type RemovedRecord struct {
 	LastSeenAt time.Time
 	Container  *api.ContainerSnapshot
 	NotRunning *api.NotRunningContainer
+	// bytes is the estimated heap the record holds; see estimateRemovedBytes.
+	bytes int
 }
 
 // Namespace is the namespace the container had, which is what a scoped read
@@ -44,24 +47,57 @@ func (r RemovedRecord) key() removedKey {
 // RemovedStats describes the removed records held in this generation.
 type RemovedStats struct {
 	Held int
-	// Dropped counts records deleted at the count ceiling, not those that
-	// reached the end of their retention.
+	// Bytes is the estimated heap the held records use.
+	Bytes int
+	// Dropped counts records deleted at the count or byte ceiling, not those
+	// that reached the end of their retention.
 	Dropped         uint64
 	OldestRemovedAt time.Time
+}
+
+// A record is as large as the container entry it copies, and labels dominate:
+// 2,000 records measured from 5.8 MiB to 87 MiB depending on their labels
+// (ADR 0038). The estimate below was fitted to those measurements and stays
+// within about 8% of them; TestRemovedRecordMemory prints both.
+const (
+	removedRecordOverheadBytes = 512 // map entry, record and allocator rounding
+	removedLabelOverheadBytes  = 64  // map slot and string headers per label
+)
+
+func estimateRemovedBytes(record RemovedRecord) int {
+	size := removedRecordOverheadBytes
+	var labels map[string]string
+	if record.Container != nil {
+		c := record.Container
+		size += int(unsafe.Sizeof(*c)) + len(c.Namespace) + len(c.PodName) + len(c.PodUID) + len(c.ContainerName) +
+			len(c.ContainerID) + len(c.NodeName) + len(c.CgroupPath) + len(c.Context.OwnerName) + len(c.Context.WorkloadName)
+		labels = c.Context.Labels
+	} else {
+		n := record.NotRunning
+		size += int(unsafe.Sizeof(*n)) + len(n.Namespace) + len(n.PodName) + len(n.PodUID) + len(n.ContainerName) +
+			len(n.ContainerID) + len(n.NodeName) + len(n.Context.OwnerName) + len(n.Context.WorkloadName)
+		labels = n.Context.Labels
+	}
+	for key, value := range labels {
+		size += len(key) + len(value) + removedLabelOverheadBytes
+	}
+	return size
 }
 
 type removedKey struct{ podUID, container string }
 
 // removedStore holds one record per Pod UID and container name, bounded by
-// RemovedRetention and by max. It is guarded by the Store's lock.
+// RemovedRetention, by a count and by estimated bytes. It is guarded by the
+// Store's lock.
 type removedStore struct {
-	max     int
-	records map[removedKey]RemovedRecord
-	dropped uint64
+	max      int
+	maxBytes int
+	records  map[removedKey]RemovedRecord
+	dropped  uint64
 }
 
-func newRemovedStore(max int) *removedStore {
-	return &removedStore{max: max, records: map[removedKey]RemovedRecord{}}
+func newRemovedStore(max, maxBytes int) *removedStore {
+	return &removedStore{max: max, maxBytes: maxBytes, records: map[removedKey]RemovedRecord{}}
 }
 
 // replaceNode records what previous listed and current does not, and forgets
@@ -84,6 +120,7 @@ func (r *removedStore) replaceNode(previous, current nodeSnapshot, removedAt tim
 			return
 		}
 		record.RemovedAt, record.LastSeenAt = removedAt, previous.capturedAt
+		record.bytes = estimateRemovedBytes(record)
 		r.records[key] = record
 	}
 	for _, container := range previous.containers {
@@ -99,16 +136,19 @@ func expiredRemoval(record RemovedRecord, now time.Time) bool {
 	return !now.Before(record.RemovedAt.Add(RemovedRetention))
 }
 
-// prune deletes records past their retention, then the oldest records over
-// the count ceiling. Only the second kind is counted as dropped.
+// prune deletes records past their retention, then the oldest records until
+// the store is within both its count and its byte ceiling. Only the second
+// kind is counted as dropped.
 func (r *removedStore) prune(now time.Time) {
+	total := 0
 	for key, record := range r.records {
 		if expiredRemoval(record, now) {
 			delete(r.records, key)
+			continue
 		}
+		total += record.bytes
 	}
-	over := len(r.records) - r.max
-	if over <= 0 {
+	if len(r.records) <= r.max && total <= r.maxBytes {
 		return
 	}
 	keys := make([]removedKey, 0, len(r.records))
@@ -125,10 +165,14 @@ func (r *removedStore) prune(now time.Time) {
 		}
 		return keys[i].container < keys[j].container
 	})
-	for _, key := range keys[:over] {
+	for _, key := range keys {
+		if len(r.records) <= r.max && total <= r.maxBytes {
+			break
+		}
+		total -= r.records[key].bytes
 		delete(r.records, key)
+		r.dropped++
 	}
-	r.dropped += uint64(over)
 }
 
 // ListRemoved returns the removed records a scope may read, newest removal
@@ -171,6 +215,7 @@ func (r *removedStore) stats(now time.Time) RemovedStats {
 			continue
 		}
 		stats.Held++
+		stats.Bytes += record.bytes
 		if stats.OldestRemovedAt.IsZero() || record.RemovedAt.Before(stats.OldestRemovedAt) {
 			stats.OldestRemovedAt = record.RemovedAt
 		}
@@ -180,7 +225,7 @@ func (r *removedStore) stats(now time.Time) RemovedStats {
 
 func (r *removedStore) debug(now time.Time) *api.RemovedDebug {
 	stats := r.stats(now)
-	debug := &api.RemovedDebug{Held: stats.Held, Max: r.max, Dropped: stats.Dropped}
+	debug := &api.RemovedDebug{Held: stats.Held, Max: r.max, Bytes: stats.Bytes, MaxBytes: r.maxBytes, Dropped: stats.Dropped}
 	if stats.Held > 0 {
 		debug.OldestRemovedAt = &stats.OldestRemovedAt
 	}

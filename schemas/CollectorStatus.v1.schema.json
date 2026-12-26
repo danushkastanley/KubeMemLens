@@ -493,6 +493,12 @@
                 "max": {
                   "type": "integer"
                 },
+                "bytes": {
+                  "type": "integer"
+                },
+                "maxBytes": {
+                  "type": "integer"
+                },
                 "dropped": {
                   "type": "integer",
                   "minimum": 0
