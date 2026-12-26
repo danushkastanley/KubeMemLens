@@ -24,7 +24,7 @@ fail() {
   exit 1
 }
 
-for command in kubectl jq; do
+for command in curl kubectl jq; do
   command -v "${command}" >/dev/null 2>&1 || fail "required command not found: ${command}"
 done
 [ "${TRIAGE_ACKNOWLEDGE:-}" = "${required_acknowledgement}" ] || fail "set TRIAGE_ACKNOWLEDGE=${required_acknowledgement}"
@@ -50,7 +50,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and carry no cluster identity, so the triage
   # output is kept as evidence whether the run passed or failed.
-  cp "${work_dir}"/triage-*.json "${work_dir}"/triage-*.txt "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/triage-*.json "${work_dir}"/triage-*.txt "${work_dir}"/pod-cpu-*.json "${work_dir}"/pod-cpu-*.err "${artifact_dir}/" 2>/dev/null || true
   if [ "${status}" -ne 0 ]; then
     kctl get pods -n "${namespace}" -o wide > "${artifact_dir}/pods.txt" 2>&1 || true
   fi
@@ -196,5 +196,35 @@ wait_for_ranking viewer "${cli}" --kubeconfig "${work_dir}/viewer.json" ||
 jq -e '.coverage.nodesExpected == null' "${work_dir}/triage-viewer.json" >/dev/null ||
   fail "a namespace viewer's triage claimed collector Node coverage"
 
+# Every seeded container has a 100m CPU limit. anon-tight runs dd without a
+# pause, so its cgroup is throttled in most periods; idle-0 sleeps and is not.
+# The agent reads both from cpu.max and cpu.stat and the collector sets the
+# interval between two scans (ADR 0041). No command prints the evidence yet,
+# so this reads the Pod as the CLI does: through the aggregated API, as the
+# namespace viewer, asking for snapshot schema 12.
+jq -r '.clusters[0].cluster["certificate-authority-data"]' "${work_dir}/viewer.json" | base64 --decode > "${work_dir}/ca.crt"
+api_server=$(jq -r '.clusters[0].cluster.server' "${work_dir}/viewer.json")
+cpu_of() {
+  curl -fsS --cacert "${work_dir}/ca.crt" -H "X-KubeMemLens-Snapshot-Schema: 12" \
+    -H "Authorization: Bearer $(jq -r '.users[0].user.token' "${work_dir}/viewer.json")" \
+    "${api_server}/apis/memory.kubememlens.io/v1alpha1/namespaces/${namespace}/pods/$1" 2>"${work_dir}/pod-cpu-$1.err" |
+    jq '[.. | objects | select(has("cpu")) | .cpu | select(type == "object" and has("quotaMicros"))]' > "${work_dir}/pod-cpu-$1.json"
+}
+cpu_seen=false
+for _ in $(seq 1 24); do
+  if cpu_of anon-tight && cpu_of idle-0 &&
+    jq -e 'any(.[]; .quotaMicros == 10000 and .periodMicros == 100000 and .deltaKnown == true and .periodsDelta >= 20 and (.throttledPeriodsDelta * 2) > .periodsDelta)' \
+      "${work_dir}/pod-cpu-anon-tight.json" >/dev/null &&
+    jq -e 'any(.[]; .quotaMicros == 10000 and .throttlingKnown == true and .deltaKnown == true and (.throttledPeriodsDelta // 0) == 0)' \
+      "${work_dir}/pod-cpu-idle-0.json" >/dev/null; then
+    cpu_seen=true
+    break
+  fi
+  sleep 5
+done
+[ "${cpu_seen}" = true ] ||
+  fail "the busy Pod was not read as throttled under its 100m quota, or the idle Pod was; see pod-cpu-anon-tight.json and pod-cpu-idle-0.json"
+
 outcome=passed
+echo "triage scenario: anon-tight was throttled in $(jq -r '[.[] | select(.deltaKnown == true)][0] | "\(.throttledPeriodsDelta) of \(.periodsDelta)"' "${work_dir}/pod-cpu-anon-tight.json") periods of its last interval; idle-0 in none"
 echo "triage scenario verification passed"
