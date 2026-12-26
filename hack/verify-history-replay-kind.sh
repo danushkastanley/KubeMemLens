@@ -4,14 +4,15 @@
 # It reads one agent's loopback metrics through a port-forward and requires
 # its history buffer to be on, filling and inside its byte ceiling. It then
 # restarts the collector once, which starts a new collector generation, and
-# requires that agent to replay its buffered Pods to it. Opt-in from
-# hack/e2e-kind.sh. It creates nothing; the restart loses the collector's
+# requires that agent to replay its buffered Pods to it, and status and
+# history pod to show what was replayed. Opt-in from hack/e2e-kind.sh. It creates nothing; the restart loses the collector's
 # in-memory state, which is what it is there to test.
 set -Eeuo pipefail
 
 required_acknowledgement=restart-the-kube-memlens-collector-once
 context=${REPLAY_CONTEXT:-}
 kubeconfig=${REPLAY_KUBECONFIG:-}
+cli=${REPLAY_CLI:-}
 artifact_dir=${REPLAY_ARTIFACT_DIR:-}
 collector_namespace=${REPLAY_COLLECTOR_NAMESPACE:-kube-memlens}
 local_port=${REPLAY_LOCAL_PORT:-18482}
@@ -25,15 +26,17 @@ fail() {
   exit 1
 }
 
-for command in kubectl curl awk; do
+for command in kubectl curl awk jq; do
   command -v "${command}" >/dev/null 2>&1 || fail "required command not found: ${command}"
 done
 [ "${REPLAY_ACKNOWLEDGE:-}" = "${required_acknowledgement}" ] || fail "set REPLAY_ACKNOWLEDGE=${required_acknowledgement}"
 [ -n "${context}" ] || fail "REPLAY_CONTEXT is required"
 [ -f "${kubeconfig}" ] || fail "REPLAY_KUBECONFIG must be a file"
+[ -x "${cli}" ] || fail "REPLAY_CLI must be executable"
 [ -n "${artifact_dir}" ] || fail "REPLAY_ARTIFACT_DIR is required"
 
 kctl() { kubectl --kubeconfig "${kubeconfig}" --context "${context}" "$@"; }
+memlens() { "${cli}" --kubeconfig "${kubeconfig}" --context "${context}" --collector-namespace "${collector_namespace}" "$@"; }
 
 stop_port_forward() {
   if [ -n "${port_forward_pid}" ]; then
@@ -55,7 +58,7 @@ cleanup() {
   stop_port_forward
   mkdir -p "${artifact_dir}"
   # The metrics hold counts and sizes only, no workload names.
-  cp "${work_dir}"/agent-metrics-*.txt "${work_dir}"/agent-args.txt "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/agent-metrics-*.txt "${work_dir}"/agent-args.txt "${work_dir}"/status.json "${work_dir}"/status.txt "${artifact_dir}/" 2>/dev/null || true
   rm -rf -- "${work_dir:?}"
   exit "${status}"
 }
@@ -143,5 +146,24 @@ if [ "${agent_pod}" != "$(kctl get pods -n "${collector_namespace}" -l app.kuber
   fail "the agent Pod changed during the check, so its buffer was not the one replayed"
 fi
 echo "collector restart: agent replayed ${replayed} Pod series to the new collector generation"
+
+# What the operator sees. The agent Pod itself ran through the restart, so its
+# own series is one the agent gave back.
+memlens status -o json > "${work_dir}/status.json" 2> "${work_dir}/status.err" ||
+  fail "status failed after the replay: $(tr '\n' ' ' < "${work_dir}/status.err")"
+jq -e '.store.reliability.history as $history | $history.replay
+  | .nodesReplayed >= 1 and .nodesReplayed <= .nodesExpected and .pointsAccepted > 0
+    and (.replayedFrom | sub("\\.[0-9]+"; "") | fromdateiso8601) < ($history.resetAt | sub("\\.[0-9]+"; "") | fromdateiso8601)' \
+  "${work_dir}/status.json" > /dev/null ||
+  fail "status does not report the replay, or reports points from after this generation started: $(jq -c '.store.reliability.history' "${work_dir}/status.json")"
+memlens status > "${work_dir}/status.txt" 2>> "${work_dir}/status.err" || fail "status failed in text"
+grep -q '^  history replayed by agents: [1-9]' "${work_dir}/status.txt" ||
+  fail "status text has no replay line: $(grep -i 'history' "${work_dir}/status.txt" | tr '\n' ' ')"
+memlens history pod "${agent_pod}" -n "${collector_namespace}" > "${work_dir}/history-pod.txt" 2> "${work_dir}/history-pod.err" ||
+  fail "history pod failed for ${agent_pod}: $(tr '\n' ' ' < "${work_dir}/history-pod.err")"
+if ! grep -q ' \*  ' "${work_dir}/history-pod.txt" || ! grep -q 'are marked \*' "${work_dir}/history-pod.txt"; then
+  fail "history pod marks no replayed point for ${agent_pod}, which ran through the restart: $(tail -3 "${work_dir}/history-pod.txt" | tr '\n' ' ')"
+fi
+echo "operator view: $(grep '^  history replayed by agents' "${work_dir}/status.txt" | sed 's/^  //'); $(tail -1 "${work_dir}/history-pod.txt")"
 outcome=passed
 echo "history replay verification passed"

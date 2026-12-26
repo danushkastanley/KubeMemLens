@@ -166,3 +166,100 @@ func withoutReplayed(points []api.MemoryHistoryPoint) []api.MemoryHistoryPoint {
 	}
 	return points[first:]
 }
+
+// coveredFrom is when a series' unbroken record starts. It is this
+// generation's first sample, moved back over the replayed points that join it
+// with no gap longer than the continuity gap: a series that is continuous
+// across a collector restart is covered from before the restart.
+func (h *historyStore) coveredFrom(series *api.PodHistory, coverage *historyCoverage) time.Time {
+	from := coverage.firstRecordedAt
+	live := withoutReplayed(series.Points)
+	if len(live) == 0 || len(live) == len(series.Points) {
+		return from
+	}
+	edge := live[0].CapturedAt
+	for index := len(series.Points) - len(live) - 1; index >= 0; index-- {
+		at := series.Points[index].CapturedAt
+		if edge.Sub(at) > h.opts.ContinuityGap {
+			break
+		}
+		edge = at
+	}
+	if edge.Before(from) {
+		return edge
+	}
+	return from
+}
+
+// earliestReplayed is the earliest replayed point held, or zero.
+func (h *historyStore) earliestReplayed() time.Time {
+	var earliest time.Time
+	for _, series := range h.series {
+		if len(series.Points) > 0 && series.Points[0].Replayed && (earliest.IsZero() || series.Points[0].CapturedAt.Before(earliest)) {
+			earliest = series.Points[0].CapturedAt
+		}
+	}
+	return earliest
+}
+
+// scopedReplay gathers the replay block for the series of one read.
+type scopedReplay struct {
+	nodes  map[string]bool
+	from   time.Time
+	points uint64
+}
+
+func (r *scopedReplay) add(series *api.PodHistory) {
+	held := len(series.Points) - len(withoutReplayed(series.Points))
+	r.nodes[series.NodeName] = r.nodes[series.NodeName] || held > 0
+	if held == 0 {
+		return
+	}
+	r.points += uint64(held)
+	if at := series.Points[0].CapturedAt; r.from.IsZero() || at.Before(r.from) {
+		r.from = at
+	}
+}
+
+func (r *scopedReplay) block() *api.HistoryReplay {
+	if r.points == 0 {
+		return nil
+	}
+	block := &api.HistoryReplay{NodesExpected: len(r.nodes), ReplayedFrom: r.from, PointsAccepted: r.points}
+	for _, replayed := range r.nodes {
+		if replayed {
+			block.NodesReplayed++
+		}
+	}
+	return block
+}
+
+// replayReliabilityLocked is the collector-wide replay block, or nil when no
+// agent has replayed anything to this generation.
+func (s *Store) replayReliabilityLocked() *api.HistoryReplay {
+	block := &api.HistoryReplay{
+		PointsAccepted: s.history.replayAccepted, PointsRejected: s.history.replayRejected,
+		ReplayedFrom: s.history.earliestReplayed(),
+	}
+	for _, node := range s.nodes {
+		if node.capturedAt.IsZero() {
+			continue
+		}
+		block.NodesExpected++
+		if node.replayed {
+			block.NodesReplayed++
+		}
+	}
+	if block.NodesReplayed == 0 && block.PointsAccepted == 0 && block.PointsRejected == 0 {
+		return nil
+	}
+	return block
+}
+
+// historyReliabilityLocked is the collector-wide history reliability with its
+// replay block.
+func (s *Store) historyReliabilityLocked(now time.Time) api.HistoryReliability {
+	reliability := s.history.reliability(now)
+	reliability.Replay = s.replayReliabilityLocked()
+	return reliability
+}

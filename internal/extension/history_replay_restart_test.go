@@ -109,7 +109,7 @@ func TestANewCollectorGenerationGetsItsNodesHistoryBack(t *testing.T) {
 		t.Fatalf("Pod series sent beside each post were %v, want %v", pages, want)
 	}
 	for pod := range pods {
-		live := history(newStore, pod, api.ReaderSnapshotSchemaVersion)
+		live := history(newStore, pod, api.NotRunningSnapshotSchemaVersion)
 		all := history(newStore, pod, api.HistoryReplaySnapshotSchemaVersion)
 		if len(live) != scansAfter || len(all) != scansBefore+scansAfter {
 			t.Fatalf("pod-%02d: the new generation holds %d live and %d total points, want %d and %d", pod, len(live), len(all), scansAfter, scansBefore+scansAfter)

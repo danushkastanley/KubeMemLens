@@ -182,7 +182,7 @@ func (h *historyStore) reliability(now time.Time) api.HistoryReliability {
 	for key, series := range h.series {
 		found = true
 		coverage := h.coverage[key]
-		windowAvailable := now.Sub(coverage.firstRecordedAt) >= h.opts.Duration
+		windowAvailable := now.Sub(h.coveredFrom(series, coverage)) >= h.opts.Duration
 		tailCurrent := now.Sub(coverage.lastRecordedAt) <= h.opts.ContinuityGap
 		lossOutsideWindow := coverage.lastLossAt.IsZero() || !coverage.lastLossAt.After(now.Add(-h.opts.Duration))
 		complete = complete && windowAvailable && tailCurrent && lossOutsideWindow
@@ -203,6 +203,7 @@ func (h *historyStore) scopedReliability(namespace, podName, nodeName string, no
 	result := api.HistoryReliability{ResetAt: h.resetAt, Completeness: api.EvidencePartial}
 	complete := true
 	found := false
+	replay := scopedReplay{nodes: map[string]bool{}}
 	for key, series := range h.series {
 		if series.Namespace != namespace || series.PodName != podName || (nodeName != "" && series.NodeName != nodeName) {
 			continue
@@ -219,11 +220,13 @@ func (h *historyStore) scopedReliability(namespace, podName, nodeName string, no
 				result.AvailableFrom = point.CapturedAt
 			}
 		}
-		windowAvailable := now.Sub(coverage.firstRecordedAt) >= h.opts.Duration
+		windowAvailable := now.Sub(h.coveredFrom(series, coverage)) >= h.opts.Duration
 		tailCurrent := now.Sub(coverage.lastRecordedAt) <= h.opts.ContinuityGap
 		lossOutsideWindow := coverage.lastLossAt.IsZero() || !coverage.lastLossAt.After(now.Add(-h.opts.Duration))
 		complete = complete && windowAvailable && tailCurrent && lossOutsideWindow
+		replay.add(series)
 	}
+	result.Replay = replay.block()
 	for _, dropped := range h.dropped {
 		if dropped.namespace != namespace || dropped.podName != podName || (nodeName != "" && dropped.nodeName != nodeName) {
 			continue

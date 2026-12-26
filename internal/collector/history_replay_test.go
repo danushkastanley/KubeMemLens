@@ -65,11 +65,11 @@ func TestReplayedPointsFillTheTimeBeforeThisGeneration(t *testing.T) {
 			t.Fatalf("point %d at %s has replayed=%t", index, point.CapturedAt, point.Replayed)
 		}
 	}
-	older, _ := store.ListPodHistoryWithReliability("team-a", "api", "", now, api.ReaderSnapshotSchemaVersion)
+	older, _ := store.ListPodHistoryWithReliability("team-a", "api", "", now, api.NotRunningSnapshotSchemaVersion)
 	if len(older) != 1 || len(older[0].Points) != 2 || older[0].Points[0].Replayed {
 		t.Fatalf("a schema 9 reader got %+v, want the two live points only", older)
 	}
-	if gone, _ := store.ListPodHistoryWithReliability("team-a", "gone", "", now, api.ReaderSnapshotSchemaVersion); len(gone) != 0 {
+	if gone, _ := store.ListPodHistoryWithReliability("team-a", "gone", "", now, api.NotRunningSnapshotSchemaVersion); len(gone) != 0 {
 		t.Fatalf("a schema 9 reader was given a series it cannot tell is replayed: %+v", gone)
 	}
 	if gone, _ := store.ListPodHistoryWithReliability("team-a", "gone", "", now, replaySchema); len(gone) != 1 || len(gone[0].Points) != 3 || gone[0].NodeName != "node-a" {
@@ -235,7 +235,7 @@ func checkReplayPages(t testing.TB, seed uint64) {
 		}
 		return held
 	}
-	liveBefore, currentBefore := read(api.ReaderSnapshotSchemaVersion), store.ListContainers(now, time.Hour)
+	liveBefore, currentBefore := read(api.NotRunningSnapshotSchemaVersion), store.ListContainers(now, time.Hour)
 	taken := map[string][]api.MemoryHistoryPoint{}
 	var pages []api.HistoryReplayPage
 	for round := 0; round < 12; round++ {
@@ -253,7 +253,7 @@ func checkReplayPages(t testing.TB, seed uint64) {
 			node = "node-b"
 		}
 		result := store.AcceptHistoryReplay(node, page, now)
-		if live := read(api.ReaderSnapshotSchemaVersion); !reflect.DeepEqual(live, liveBefore) {
+		if live := read(api.NotRunningSnapshotSchemaVersion); !reflect.DeepEqual(live, liveBefore) {
 			t.Fatalf("seed %d round %d: live history changed\nbefore: %v\nafter: %v", seed, round, liveBefore, live)
 		}
 		if current := store.ListContainers(now, time.Hour); !reflect.DeepEqual(current, currentBefore) {
