@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 
+	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
 )
@@ -83,6 +84,12 @@ func checkExplanationShapes(document *explanationDocument, podTarget bool) {
 		check.owner("kubernetes.workload", &kubernetes.WorkloadKind, &kubernetes.WorkloadName)
 		check.name("kubernetes.runtimeClassName", &kubernetes.RuntimeClassName)
 		check.reason("kubernetes.lastTerminationReason", &kubernetes.LastTerminationReason)
+		check.reason("kubernetes.disruptionReason", &kubernetes.DisruptionReason)
+		if eviction := kubernetes.Eviction; eviction != nil && (api.PodDisruption{Evicted: true, EvictionResource: eviction.Resource, EvictionCause: eviction.Cause}).Validate() != nil {
+			// A reader other than the collector built this context; keep only
+			// what is inside the vocabulary.
+			eviction.Resource, eviction.Cause = api.EvictionResourceUnknown, api.EvictionCauseUnknown
+		}
 	}
 	check.notRunning(document.NotRunning)
 	for index := range document.Containers {

@@ -49,13 +49,15 @@ type Result struct {
 	// OOMKilledNotRunning is true when the OOM evidence is a container that is
 	// not running now, and no running container has OOM events of its own.
 	OOMKilledNotRunning bool
+	// EvictionCause is set with DiagnosisEvicted: node-pressure, pod-limit or unknown.
+	EvictionCause string
 }
 
 func AnalyzePod(pod api.PodSnapshot) Result {
 	return AnalyzePodAt(pod, time.Now().UTC())
 }
 
-func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
+func analyzePodMemoryAt(pod api.PodSnapshot, now time.Time) Result {
 	if entry, found := currentOOMKill(pod.NotRunning); found {
 		return finalisePod(withCurrentOOMKillNotRunning(currentOOMKillResult(entry, now), pod), pod)
 	}

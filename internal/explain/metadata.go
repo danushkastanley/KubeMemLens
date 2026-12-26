@@ -83,7 +83,7 @@ func Severities() []Severity {
 func Diagnoses() []Diagnosis {
 	return []Diagnosis{
 		DiagnosisCacheHeavy, DiagnosisRSSHeavy, DiagnosisTmpfsHeavy, DiagnosisDirtyWritebackHeavy, DiagnosisSlabHeavy,
-		DiagnosisOOMRisk, DiagnosisPressure, DiagnosisLimitRisk, DiagnosisNotRunning, DiagnosisMixed, DiagnosisNormal,
+		DiagnosisOOMRisk, DiagnosisPressure, DiagnosisLimitRisk, DiagnosisNotRunning, DiagnosisEvicted, DiagnosisMixed, DiagnosisNormal,
 	}
 }
 
@@ -91,7 +91,7 @@ func severityFor(diagnosis Diagnosis) Severity {
 	switch diagnosis {
 	case DiagnosisOOMRisk:
 		return SeverityCritical
-	case DiagnosisPressure:
+	case DiagnosisPressure, DiagnosisEvicted:
 		return SeverityHigh
 	case DiagnosisLimitRisk, DiagnosisNotRunning:
 		return SeverityMedium
@@ -111,6 +111,8 @@ func diagnosisCaveats(diagnosis Diagnosis, memory model.MemoryBreakdown) []strin
 		return []string{"Pressure signals show reclaim impact or node contention, but do not identify which workload or allocation caused it."}
 	case DiagnosisLimitRisk:
 		return []string{"Limit headroom is a point-in-time value; a future burst or reclaim response cannot be predicted from one sample."}
+	case DiagnosisEvicted:
+		return []string{evictedCaveat}
 	case DiagnosisNotRunning:
 		return []string{"Memory is measured only while a container runs; the state of a container that is not running comes from Kubernetes status."}
 	case DiagnosisNormal:
