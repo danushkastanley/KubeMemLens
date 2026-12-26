@@ -51,6 +51,8 @@ Keeping last-known evidence avoids a false empty cluster during an outage. It al
 
 Current snapshots, event-delta baselines and Pod history live only in the collector process. A collector restart, upgrade or Pod eviction starts a new `generation` and loses all three. An opaque page token from an old generation is invalid. [ADR 0033](adr/0033-collector-state-across-restarts.md) proposes options for keeping bounded state across a restart; none is decided.
 
+Each agent also keeps the Pod history of its own node in memory, for the collector's history window and under its own ceilings (`agent.historyReplay`), so that a new collector generation can be given its window back ([ADR 0039](adr/0039-replay-a-bounded-history-window-from-agents.md)). The agents only keep this buffer so far: nothing sends it to the collector yet, so a collector restart still loses history. An agent restart loses that node's buffer.
+
 Collector rollouts use the Deployment `Recreate` strategy. The old generation drains and exits before the new one starts, so the Service never routes across two independent stores or ingestion epochs. This creates a deliberate availability gap during upgrades; it is not zero-downtime or highly available.
 
 History reports:

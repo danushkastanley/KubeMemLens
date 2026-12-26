@@ -176,6 +176,14 @@
         "updateStrategy": {"type": "object"},
         "podAnnotations": {"type": "object", "additionalProperties": {"type": "string"}},
         "affinity": {"type": "object"},
+        "historyReplay": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "maxPods": {"type": "integer", "minimum": 1, "maximum": 1024}
+          }
+        },
         "probes": {
           "type": "object",
           "additionalProperties": false,

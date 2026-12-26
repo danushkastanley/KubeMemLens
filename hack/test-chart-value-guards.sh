@@ -108,6 +108,14 @@ rejects 'a Pod Security level that does not exist' 'podSecurityEnforce' \
   --set namespace.create=true --set namespace.podSecurityEnforce=open
 renders_without 'the agent health listener by default' 'health-listen'
 renders_with 'the agent liveness probe when asked' 'health-listen=:8083' --set agent.probes.enabled=true
+renders_with 'the agent history buffer by default, sized to the collector history' 'history-replay-window=15m'
+renders_with 'the agent history buffer following a changed collector history' 'history-replay-max-points=61' \
+  --set collector.history.maxPoints=61
+renders_with 'the agent history buffer Pod ceiling' 'history-replay-max-pods=64' --set agent.historyReplay.maxPods=64
+renders_with 'the agent history buffer switched off' 'history-replay=false' --set agent.historyReplay.enabled=false
+renders_without 'buffer sizes when the agent history buffer is off' 'history-replay-max-pods' \
+  --set agent.historyReplay.enabled=false
+rejects 'an agent history buffer with no Pods' 'maxPods' --set agent.historyReplay.maxPods=0
 renders_with 'the agent priority class' 'priorityClassName: "system-node-critical"' \
   --set agent.priorityClassName=system-node-critical
 renders_with 'the agent update strategy' 'maxUnavailable: 10%' \

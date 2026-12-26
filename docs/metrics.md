@@ -137,10 +137,14 @@ Source collection time and collector receive time are separate. Use the source t
 - `kubememlens_agent_last_scan_containers{kind="found|mapped|unmapped"}`
 - `kubememlens_agent_metadata_cache_pods`
 - `kubememlens_agent_metadata_reduced_pods`
+- `kubememlens_agent_history_buffer{kind="pods|points|estimated_bytes"}`
+- `kubememlens_agent_history_buffer_losses_total{kind="pod_samples_over_pod_ceiling|points_over_byte_ceiling"}`
 
 A scan can succeed and still not be published. The agent withholds a snapshot while its Pod metadata cache has not synchronised (`metadata_cache_unsynchronised`) and when the cgroup walk was incomplete (`partial_scan_not_published`), so the collector keeps the last complete data. A withheld snapshot counts as a successful scan and as no post attempt, so alert on `kubememlens_agent_snapshots_withheld_total` rising while `kubememlens_agent_snapshot_posts_total{result="success"}` stays flat. Both reasons are always present, starting at zero, and match the `reason` in the agent log line.
 
 `kubememlens_agent_metadata_reduced_pods` is the number of Pods in the agent's metadata cache whose metadata the agent reduces to stay inside the collector's snapshot limits: more than 64 labels, a label key or value over 253 bytes, an over-length owner, workload, runtime class or termination reason, or more than 256 memory-backed `emptyDir` volumes. For those Pods an omitted value reads as absent, and label selectors see only the labels that were sent; see [security-model.md](security-model.md). It counts Pods that have a container ID, including Pods whose containers have exited and are no longer in the snapshot. Like `kubememlens_agent_metadata_cache_pods`, it is zero until the metadata cache has synchronised, so read the two together. The gauge is always present.
+
+`kubememlens_agent_history_buffer` is the Pod history the agent holds in memory for its own node, to replay to a new collector ([ADR 0039](adr/0039-replay-a-bounded-history-window-from-agents.md)): the Pods buffered, their points and the estimated bytes, which stay under 16 MiB. `kubememlens_agent_history_buffer_losses_total` counts what the ceilings cost: a Pod sample left out because the node runs more Pods than `agent.historyReplay.maxPods`, and a point dropped at the byte ceiling. Points that age out of the window are not losses. Both families are absent when `agent.historyReplay.enabled=false`.
 
 The chart binds agent metrics to `127.0.0.1:8082` inside each agent Pod. It does not declare a metrics container port or add Prometheus scrape annotations, so another workload cannot scrape node-local density counts through the Pod network by default. Set `agent.metrics.enabled=false` to disable even this loopback diagnostics endpoint.
 

@@ -6,6 +6,9 @@
 {{- fail "security.readOnlyRootFilesystem must remain true for the standard cgroup-read profile" }}
 {{- end }}
 {{- $probes := .Values.agent.probes | default dict }}
+{{- $replay := .Values.agent.historyReplay | default dict }}
+{{- $replayEnabled := true }}
+{{- if hasKey $replay "enabled" }}{{- $replayEnabled = $replay.enabled }}{{- end }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -62,6 +65,15 @@ spec:
             - "--interval={{ .Values.agent.interval }}"
             - "--ingestion-mode=authenticated"
             - "--node-name=$(NODE_NAME)"
+{{- if $replayEnabled }}
+            # The window and points are the collector's own, so an agent holds
+            # exactly the history a new collector would ask it for.
+            - "--history-replay-max-pods={{ int ($replay.maxPods | default 256) }}"
+            - "--history-replay-window={{ .Values.collector.history.duration }}"
+            - "--history-replay-max-points={{ .Values.collector.history.maxPoints }}"
+{{- else }}
+            - "--history-replay=false"
+{{- end }}
 {{- if .Values.agent.metrics.enabled }}
             - "--metrics-listen=127.0.0.1:{{ .Values.agent.metrics.port }}"
 {{- else }}
