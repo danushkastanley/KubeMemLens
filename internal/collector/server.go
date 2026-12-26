@@ -184,6 +184,9 @@ func registerReads(mux *http.ServeMux, store *Store, opts HandlerOptions) {
 		}
 		writeBoundedJSON(w, store.ListPodHistory(parts[0], parts[1], "", time.Now().UTC()), opts.MaxResponseBytes)
 	}))
+	mux.HandleFunc(removedPodsPath, method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		writeRemovedPod(w, r, store, opts)
+	}))
 	mux.HandleFunc("/api/v1/debug/store", method(http.MethodGet, func(w http.ResponseWriter, _ *http.Request) {
 		debug := store.Debug(time.Now().UTC(), opts.SnapshotTTL)
 		debug.MaxResponseBytes = opts.MaxResponseBytes
