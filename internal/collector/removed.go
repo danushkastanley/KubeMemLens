@@ -4,6 +4,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/danushkastanley/kube-memlens/internal/aggregate"
 	"github.com/danushkastanley/kube-memlens/internal/api"
 )
 
@@ -184,4 +185,69 @@ func (r *removedStore) debug(now time.Time) *api.RemovedDebug {
 		debug.OldestRemovedAt = &stats.OldestRemovedAt
 	}
 	return debug
+}
+
+// RemovedPod is the last known state of a Pod that no node reports any more,
+// rebuilt from its removed records. Its evidence is marked stale: it describes
+// the Pod as it was at LastSeenAt.
+type RemovedPod struct {
+	// RemovedAt and LastSeenAt are the latest among the Pod's records.
+	RemovedAt  time.Time
+	LastSeenAt time.Time
+	Pod        api.PodSnapshot
+}
+
+// RemovedPod returns the removed Pod with this name in the namespace. When
+// several Pods have had the name, it is the one removed last. A Pod that still
+// has a container in a current snapshot is not a removed Pod; callers read
+// the current Pod first.
+func (s *Store) RemovedPod(namespace, name string, now time.Time) (RemovedPod, bool) {
+	var latest RemovedRecord
+	records := s.ListRemoved(ReadScope{Namespace: namespace}, now)
+	for _, record := range records { // newest removal first
+		if recordPodName(record) == name {
+			latest = record
+			break
+		}
+	}
+	if latest.Container == nil && latest.NotRunning == nil {
+		return RemovedPod{}, false
+	}
+	result := RemovedPod{}
+	var containers []api.ContainerSnapshot
+	var notRunning []api.NotRunningContainer
+	for _, record := range records {
+		if record.key().podUID != latest.key().podUID || recordPodName(record) != name {
+			continue
+		}
+		if record.RemovedAt.After(result.RemovedAt) {
+			result.RemovedAt = record.RemovedAt
+		}
+		if record.LastSeenAt.After(result.LastSeenAt) {
+			result.LastSeenAt = record.LastSeenAt
+		}
+		if record.Container != nil {
+			container := *record.Container
+			container.Freshness = api.EvidenceFreshnessStale
+			containers = append(containers, container)
+		} else {
+			entry := *record.NotRunning
+			entry.Freshness = api.EvidenceFreshnessStale
+			notRunning = append(notRunning, entry)
+		}
+	}
+	sortContainers(containers)
+	pods := aggregate.WithNotRunning(aggregate.Pods(containers), notRunning)
+	if len(pods) != 1 {
+		return RemovedPod{}, false
+	}
+	result.Pod = pods[0]
+	return result, true
+}
+
+func recordPodName(record RemovedRecord) string {
+	if record.Container != nil {
+		return record.Container.PodName
+	}
+	return record.NotRunning.PodName
 }

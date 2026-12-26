@@ -24,7 +24,6 @@ func printUnmeasuredPod(w textWriter, title string, pod api.PodSnapshot, result 
 	printDiagnosis(w, result)
 	printPodContext(w, pod, clock)
 	printNotRunning(w, pod, clock)
-	printNextCommands(w, pod)
 }
 
 // printNotRunning lists the Pod's containers that are not running. Text for

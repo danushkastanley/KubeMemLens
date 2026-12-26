@@ -291,6 +291,19 @@ type PodMemory struct {
 	Snapshot          PodSnapshot `json:"snapshot"`
 }
 
+// RemovedPodMemory is the last known state of a Pod that no node reports any
+// more (ADR 0038). It is served only when a reader asks for it by name with
+// removed=true, never in a list, and its snapshot is not a current value.
+type RemovedPodMemory struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	// RemovedAt is the collector's clock when the removal was observed.
+	RemovedAt time.Time `json:"removedAt"`
+	// LastSeenAt is the capture time of the last snapshot that listed the Pod.
+	LastSeenAt time.Time   `json:"lastSeenAt"`
+	Snapshot   PodSnapshot `json:"snapshot"`
+}
+
 type PodMemoryList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata"`

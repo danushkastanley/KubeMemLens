@@ -17,6 +17,9 @@ type explanationDocument struct {
 	SchemaVersion int               `json:"schemaVersion"`
 	GeneratedAt   time.Time         `json:"generatedAt"`
 	Target        explanationTarget `json:"target"`
+	// Removed is set when the Pod is no longer reported by any node and the
+	// document describes its last recorded state.
+	Removed *removedEvidence `json:"removed,omitempty"`
 	// Memory is absent for a Pod with no measured container (schema 7).
 	Memory     *memoryEvidence     `json:"memory,omitempty"`
 	Finding    findingEvidence     `json:"finding"`

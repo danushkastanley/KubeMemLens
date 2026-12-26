@@ -9,6 +9,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
+	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/nextcommand"
@@ -47,6 +48,11 @@ func newExplainCommand(collectorOptions collectorOptionsProvider) *cobra.Command
 			}
 			reader, description := session.Reader, session.Description
 			pod, err := readPod(cmd.Context(), reader, namespace, args[0])
+			if client.IsNotFound(err) && !includeVolumes {
+				if removed, found := readRemovedPod(cmd.Context(), reader, namespace, args[0]); found {
+					return writeRemovedPodExplanation(cmd.OutOrStdout(), podOutput, removed)
+				}
+			}
 			if err != nil {
 				return collectorUnavailableError(opts, description, err)
 			}
@@ -147,6 +153,12 @@ func printWorkloadExplanation(w interface{ Write([]byte) (int, error) }, workloa
 }
 
 func printPodExplanation(w interface{ Write([]byte) (int, error) }, pod api.PodSnapshot, clock evidenceClock) {
+	printPodExplanationBody(w, pod, clock)
+	printNextCommands(w, pod)
+}
+
+// printPodExplanationBody prints everything but the next commands.
+func printPodExplanationBody(w interface{ Write([]byte) (int, error) }, pod api.PodSnapshot, clock evidenceClock) {
 	result := explain.AnalyzePodAt(pod, clock.at)
 	title := fmt.Sprintf("Pod: %s/%s", pod.Namespace, pod.PodName)
 	if !api.PodIsMeasured(pod) {
@@ -174,7 +186,6 @@ func printPodExplanation(w interface{ Write([]byte) (int, error) }, pod api.PodS
 		)
 	}
 	_ = tw.Flush()
-	printNextCommands(w, pod)
 }
 
 func printNextCommands(w interface{ Write([]byte) (int, error) }, pod api.PodSnapshot) {

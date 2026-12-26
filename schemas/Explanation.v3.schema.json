@@ -195,6 +195,24 @@
             "name"
           ]
         },
+        "removed": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "removedAt": {
+              "type": "string"
+            },
+            "lastSeenAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "removedAt",
+            "lastSeenAt"
+          ]
+        },
         "memory": {
           "type": [
             "null",
