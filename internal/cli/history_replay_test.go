@@ -76,3 +76,14 @@ func TestStatusSaysWhatAgentsReplayed(t *testing.T) {
 		t.Fatalf("status does not report the 7 refused points:\n%s", text)
 	}
 }
+
+func TestStatusCountsTheRemovedRecordsAgentsGaveBack(t *testing.T) {
+	report := statusReport{Store: &api.StoreDebug{Removed: &api.RemovedDebug{Held: 5, Max: 2000}}}
+	if text := renderStatusReport(report); strings.Contains(text, "given back") {
+		t.Fatalf("status mentions records given back when there are none:\n%s", text)
+	}
+	report.Store.Removed.Replayed = 3
+	if text := renderStatusReport(report); !strings.Contains(text, "  given back by agents after a collector restart: 3\n") {
+		t.Fatalf("status does not count the 3 records agents gave back:\n%s", text)
+	}
+}

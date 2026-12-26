@@ -33,3 +33,18 @@ func TestHistoryBufferMetricsAppearOnlyWhenTheBufferIsOn(t *testing.T) {
 		t.Errorf("the history buffer metrics were written after the end marker:\n%s", on)
 	}
 }
+
+func TestTelemetryReportsTheRemovedRecordsHeldForReplay(t *testing.T) {
+	telemetry := &Telemetry{}
+	telemetry.RecordHistoryBuffer(HistoryBufferStats{}, 0)
+	telemetry.RecordRemovedBuffer(3, 2)
+	text := telemetry.Render()
+	for _, want := range []string{
+		"kubememlens_agent_history_buffer{kind=\"removed_records\"} 3\n",
+		"kubememlens_agent_history_replay_removed_total 2\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("agent metrics lack %q:\n%s", want, text)
+		}
+	}
+}

@@ -207,6 +207,9 @@ func renderRemoved(removed *api.RemovedDebug) string {
 	if removed.MaxBytes > 0 {
 		text += fmt.Sprintf("  estimated memory: %s of %s\n", model.FormatCompactBytes(uint64(removed.Bytes)), model.FormatCompactBytes(uint64(removed.MaxBytes)))
 	}
+	if removed.Replayed > 0 {
+		text += fmt.Sprintf("  given back by agents after a collector restart: %d\n", removed.Replayed)
+	}
 	if removed.OldestRemovedAt != nil {
 		text += fmt.Sprintf("  oldest removal: %s\n", removed.OldestRemovedAt.UTC().Format(time.RFC3339))
 	}

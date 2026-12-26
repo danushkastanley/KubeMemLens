@@ -11,6 +11,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/nodecontext"
 	"github.com/danushkastanley/kube-memlens/internal/podhistory"
+	"github.com/danushkastanley/kube-memlens/internal/removedrecords"
 )
 
 var ErrSnapshotOutOfOrder = errors.New("snapshot is older than the latest snapshot for this node")
@@ -41,7 +42,7 @@ type Store struct {
 	ingestionResults      map[string]uint64
 	lastIngestionDuration time.Duration
 	history               *historyStore
-	removed               *removedStore
+	removed               *removedrecords.Store
 	limits                StoreLimits
 	containerCount        int
 	startedAt             time.Time
@@ -109,7 +110,7 @@ func newStore(historyOpts HistoryOptions, limits StoreLimits) *Store {
 		nodes:            map[string]nodeSnapshot{},
 		ingestionResults: map[string]uint64{},
 		history:          history,
-		removed:          newRemovedStore(limits.MaxRemoved, limits.MaxRemovedBytes),
+		removed:          removedrecords.NewStore(limits.MaxRemoved, limits.MaxRemovedBytes),
 		limits:           limits,
 		startedAt:        startedAt,
 		transitionedAt:   startedAt,
@@ -160,14 +161,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 			return 0, ErrSnapshotAlreadyStored
 		}
 	}
-	containers := podhistory.WithDeltas(snapshot, previousNode.containers, previousNode.capturedAt)
-	notRunning := make([]api.NotRunningContainer, len(snapshot.NotRunning))
-	for index, entry := range snapshot.NotRunning {
-		entry.CapturedAt, entry.NodeName = snapshot.CapturedAt, snapshot.NodeName
-		entry.Freshness, entry.Completeness = "", ""
-		notRunning[index] = entry
-	}
-	withPodCgroupDeltas(containers, notRunning, previousNode)
+	containers, notRunning := podhistory.Stored(snapshot, previousNode.containers, previousNode.notRunning, previousNode.capturedAt)
 	// previousNode is empty for a node this generation has not seen, and for
 	// a node replaced under the same name, whose agent has a new buffer.
 	firstCapturedAt := previousNode.firstCapturedAt
@@ -186,7 +180,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 	}
 	s.containerCount = projectedContainers
 	stored := s.nodes[snapshot.NodeName]
-	s.removed.replaceNode(replacedNode, stored, stored.receivedAt)
+	s.removed.Replace(replacedNode.listing(), stored.listing(), stored.receivedAt)
 	if s.firstSnapshotAt.IsZero() || snapshot.CapturedAt.Before(s.firstSnapshotAt) {
 		s.firstSnapshotAt = snapshot.CapturedAt
 	}
@@ -278,7 +272,7 @@ func (s *Store) debugWithCounts(now time.Time, ttl time.Duration, totalContainer
 		MaxNodes: s.limits.MaxNodes, MaxContainers: s.limits.MaxContainers,
 		Pods: pods, Namespaces: namespaces, HistorySeries: historySeries, HistoryPoints: historyPoints,
 		Reliability: s.reliabilityLocked(now, ttl),
-		Removed:     s.removed.debug(now),
+		Removed:     s.removedDebugLocked(now),
 	}
 }
 

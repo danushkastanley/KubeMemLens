@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
 
-# Checks the agents' Pod history replay (ADR 0039) on a disposable cluster.
-# It reads one agent's loopback metrics through a port-forward and requires
-# its history buffer to be on, filling and inside its byte ceiling. It then
-# restarts the collector once, which starts a new collector generation, and
-# requires that agent to replay its buffered Pods to it, and status and
-# history pod to show what was replayed. Opt-in from hack/e2e-kind.sh. It creates nothing; the restart loses the collector's
-# in-memory state, which is what it is there to test.
+# Checks the agents' replay (ADR 0039) on a disposable cluster. It reads one
+# agent's loopback metrics through a port-forward and requires its history
+# buffer to be on, filling and inside its byte ceiling. It creates one Pod in
+# a namespace of its own and deletes it, so the agent holds a removed-
+# container record. It then restarts the collector once, which starts a new
+# collector generation, and requires the agent to give it back its buffered
+# Pod history and that removed record, and status, history pod and explain
+# pod to show them. Opt-in from hack/e2e-kind.sh. The restart loses the
+# collector's in-memory state, which is what it is there to test.
 set -Eeuo pipefail
 
-required_acknowledgement=restart-the-kube-memlens-collector-once
+required_acknowledgement=create-and-remove-a-pod-and-restart-the-kube-memlens-collector-once
 context=${REPLAY_CONTEXT:-}
 kubeconfig=${REPLAY_KUBECONFIG:-}
 cli=${REPLAY_CLI:-}
+image=${REPLAY_WORKLOAD_IMAGE:-}
+namespace=kube-memlens-replay-check
+pod_name=replay-check-gone
+created=false
 artifact_dir=${REPLAY_ARTIFACT_DIR:-}
 collector_namespace=${REPLAY_COLLECTOR_NAMESPACE:-kube-memlens}
 local_port=${REPLAY_LOCAL_PORT:-18482}
@@ -33,6 +39,7 @@ done
 [ -n "${context}" ] || fail "REPLAY_CONTEXT is required"
 [ -f "${kubeconfig}" ] || fail "REPLAY_KUBECONFIG must be a file"
 [ -x "${cli}" ] || fail "REPLAY_CLI must be executable"
+[[ "${image}" =~ @sha256:[a-f0-9]{64}$ ]] || fail "REPLAY_WORKLOAD_IMAGE must be digest-pinned"
 [ -n "${artifact_dir}" ] || fail "REPLAY_ARTIFACT_DIR is required"
 
 kctl() { kubectl --kubeconfig "${kubeconfig}" --context "${context}" "$@"; }
@@ -56,9 +63,12 @@ cleanup() {
     status=1
   fi
   stop_port_forward
+  if [ "${created}" = true ]; then
+    kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
+  fi
   mkdir -p "${artifact_dir}"
   # The metrics hold counts and sizes only, no workload names.
-  cp "${work_dir}"/agent-metrics-*.txt "${work_dir}"/agent-args.txt "${work_dir}"/status.json "${work_dir}"/status.txt "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/agent-metrics-*.txt "${work_dir}"/agent-args.txt "${work_dir}"/status.json "${work_dir}"/status.txt "${work_dir}"/explain-removed.txt "${artifact_dir}/" 2>/dev/null || true
   rm -rf -- "${work_dir:?}"
   exit "${status}"
 }
@@ -118,9 +128,62 @@ done
 
 echo "agent history buffer: ${pods_before} Pods, points went from ${points_before} to ${points_after}, ${bytes_after} estimated bytes"
 
-replayed_before=$(value "${work_dir}/agent-metrics-2.txt" 'kubememlens_agent_history_replay_series_total')
+# One Pod that is gone before the collector restarts. Its name and namespace
+# are fixed and are this check's own.
+kctl get namespace "${namespace}" >/dev/null 2>&1 && fail "namespace ${namespace} already exists; refusing to reuse it"
+created=true
+kctl apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${namespace}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${pod_name}
+  namespace: ${namespace}
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: app
+      image: ${image}
+      command: ["sleep", "3600"]
+      resources:
+        requests: {memory: 16Mi, cpu: 10m}
+        limits: {memory: 16Mi, cpu: 100m}
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+YAML
+kctl wait --for=condition=Ready "pod/${pod_name}" -n "${namespace}" --timeout=2m >/dev/null ||
+  fail "Pod ${pod_name} did not become ready"
+listed=false
+for _ in $(seq 1 24); do
+  if memlens top pods -n "${namespace}" --output json 2>/dev/null |
+    jq -e --arg pod "${pod_name}" '[.. | objects | select(.name? == $pod)] | length > 0' >/dev/null; then
+    listed=true
+    break
+  fi
+  sleep 5
+done
+[ "${listed}" = true ] || fail "the collector did not list Pod ${pod_name} in two minutes"
+kctl delete pod "${pod_name}" -n "${namespace}" --wait=true --timeout=1m >/dev/null || fail "Pod ${pod_name} was not deleted"
+removed_held=0
+for _ in $(seq 1 24); do
+  sleep 5
+  read_metrics "${work_dir}/agent-metrics-before-restart.txt"
+  removed_held=$(value "${work_dir}/agent-metrics-before-restart.txt" 'kubememlens_agent_history_buffer{kind="removed_records"}')
+  [ "${removed_held:-0}" -ge 1 ] && break
+done
+[ "${removed_held:-0}" -ge 1 ] ||
+  fail "agent Pod ${agent_pod} holds ${removed_held:-no} removed records two minutes after Pod ${pod_name} was deleted"
+
+replayed_before=$(value "${work_dir}/agent-metrics-before-restart.txt" 'kubememlens_agent_history_replay_series_total')
 [ -n "${replayed_before}" ] || fail "agent Pod ${agent_pod} does not report kubememlens_agent_history_replay_series_total"
-pods_buffered=$(value "${work_dir}/agent-metrics-2.txt" 'kubememlens_agent_history_buffer{kind="pods"}')
+removals_before=$(value "${work_dir}/agent-metrics-before-restart.txt" 'kubememlens_agent_history_replay_removed_total')
+[ -n "${removals_before}" ] || fail "agent Pod ${agent_pod} does not report kubememlens_agent_history_replay_removed_total"
+pods_buffered=$(value "${work_dir}/agent-metrics-before-restart.txt" 'kubememlens_agent_history_buffer{kind="pods"}')
 
 # A new collector Pod is a new generation and a new ingestion epoch.
 kctl rollout restart -n "${collector_namespace}" deployment/kube-memlens-collector > /dev/null
@@ -130,11 +193,13 @@ kctl rollout status -n "${collector_namespace}" deployment/kube-memlens-collecto
 # The agent adopts the new epoch on its next post, and sends a page of up to
 # 20 Pods beside each post after that.
 replayed_after=${replayed_before}
+removals_after=${removals_before}
 for _ in $(seq 1 30); do
   sleep 5
   read_metrics "${work_dir}/agent-metrics-3.txt"
   replayed_after=$(value "${work_dir}/agent-metrics-3.txt" 'kubememlens_agent_history_replay_series_total')
-  if [ "$((replayed_after - replayed_before))" -ge "${pods_buffered}" ]; then
+  removals_after=$(value "${work_dir}/agent-metrics-3.txt" 'kubememlens_agent_history_replay_removed_total')
+  if [ "$((replayed_after - replayed_before))" -ge "${pods_buffered}" ] && [ "$((removals_after - removals_before))" -ge "${removed_held}" ]; then
     break
   fi
 done
@@ -145,7 +210,11 @@ fi
 if [ "${agent_pod}" != "$(kctl get pods -n "${collector_namespace}" -l app.kubernetes.io/name=kube-memlens-agent --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')" ]; then
   fail "the agent Pod changed during the check, so its buffer was not the one replayed"
 fi
-echo "collector restart: agent replayed ${replayed} Pod series to the new collector generation"
+removals=$((removals_after - removals_before))
+if [ "${removals}" -lt "${removed_held}" ]; then
+  fail "agent Pod ${agent_pod} held ${removed_held} removed records before the collector restart and, 150 seconds after it, had sent ${removals}"
+fi
+echo "collector restart: agent replayed ${replayed} Pod series and ${removals} removed records to the new collector generation"
 
 # What the operator sees. The agent Pod itself ran through the restart, so its
 # own series is one the agent gave back.
@@ -164,6 +233,13 @@ memlens history pod "${agent_pod}" -n "${collector_namespace}" > "${work_dir}/hi
 if ! grep -q ' \*  ' "${work_dir}/history-pod.txt" || ! grep -q 'are marked \*' "${work_dir}/history-pod.txt"; then
   fail "history pod marks no replayed point for ${agent_pod}, which ran through the restart: $(tail -3 "${work_dir}/history-pod.txt" | tr '\n' ' ')"
 fi
+jq -e '.store.removed | .replayed >= 1 and .replayed <= .held' "${work_dir}/status.json" > /dev/null ||
+  fail "status does not report a removed record given back by an agent: $(jq -c '.store.removed' "${work_dir}/status.json")"
+memlens explain pod "${pod_name}" -n "${namespace}" > "${work_dir}/explain-removed.txt" 2> "${work_dir}/explain-removed.err" ||
+  fail "explain pod failed for the Pod deleted before the restart: $(tr '\n' ' ' < "${work_dir}/explain-removed.err")"
+grep -q '^Removed Pod' "${work_dir}/explain-removed.txt" ||
+  fail "explain pod does not present ${pod_name} as a removed Pod: $(head -3 "${work_dir}/explain-removed.txt" | tr '\n' ' ')"
+echo "removed Pod after the restart: $(grep -i 'given back by agents' "${work_dir}/status.txt" | sed 's/^  *//'); explain pod says: $(head -1 "${work_dir}/explain-removed.txt")"
 echo "operator view: $(grep '^  history replayed by agents' "${work_dir}/status.txt" | sed 's/^  //'); $(tail -1 "${work_dir}/history-pod.txt")"
 outcome=passed
 echo "history replay verification passed"

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
+	"github.com/danushkastanley/kube-memlens/internal/removedrecords"
 )
 
 type removedExpectation struct {
@@ -25,17 +26,17 @@ type removedRun struct {
 	clock     time.Time
 	wide      *Store
 	narrow    *Store
-	live      map[string]map[removedKey]removedExpectation // by node
+	live      map[string]map[removedrecords.Key]removedExpectation // by node
 	captured  map[string]time.Time
-	expected  map[removedKey]removedExpectation
+	expected  map[removedrecords.Key]removedExpectation
 	narrowMax int
 }
 
 func newRemovedRun(t *testing.T, seed uint64) *removedRun {
 	run := &removedRun{t: t, random: rand.New(rand.NewPCG(seed, seed^0x5851f42d4c957f2d)),
 		clock: time.Unix(1_800_000_000, 0).UTC(), narrowMax: 5,
-		live: map[string]map[removedKey]removedExpectation{}, captured: map[string]time.Time{},
-		expected: map[removedKey]removedExpectation{}}
+		live: map[string]map[removedrecords.Key]removedExpectation{}, captured: map[string]time.Time{},
+		expected: map[removedrecords.Key]removedExpectation{}}
 	run.wide = newStore(DefaultHistoryOptions(), StoreLimits{MaxRemoved: 100000})
 	run.narrow = newStore(DefaultHistoryOptions(), StoreLimits{MaxRemoved: run.narrowMax})
 	for _, store := range []*Store{run.wide, run.narrow} {
@@ -44,9 +45,9 @@ func newRemovedRun(t *testing.T, seed uint64) *removedRun {
 	return run
 }
 
-func (run *removedRun) leave(node string, listed map[removedKey]removedExpectation) {
+func (run *removedRun) leave(node string, listed map[removedrecords.Key]removedExpectation) {
 	for key, was := range run.live[node] {
-		if _, still := listed[key]; !still && key.podUID != "" {
+		if _, still := listed[key]; !still && key.PodUID != "" {
 			was.removedAt, was.lastSeenAt = run.clock, run.captured[node]
 			run.expected[key] = was
 		}
@@ -59,7 +60,7 @@ func (run *removedRun) leave(node string, listed map[removedKey]removedExpectati
 
 func (run *removedRun) post(node string) {
 	snapshot := api.AgentSnapshot{SchemaVersion: api.CurrentSnapshotSchemaVersion, NodeName: node, CapturedAt: run.clock}
-	listed := map[removedKey]removedExpectation{}
+	listed := map[removedrecords.Key]removedExpectation{}
 	for pod := range 6 {
 		if run.random.IntN(2) == 0 {
 			continue
@@ -79,7 +80,7 @@ func (run *removedRun) post(node string) {
 				snapshot.Containers = append(snapshot.Containers, api.ContainerSnapshot{Namespace: namespace, PodName: name,
 					PodUID: uid, ContainerName: containerName, ContainerID: name + containerName})
 			}
-			listed[removedKey{uid, containerName}] = removedExpectation{namespace: namespace, notRunning: notRunning}
+			listed[removedrecords.Key{PodUID: uid, Container: containerName}] = removedExpectation{namespace: namespace, notRunning: notRunning}
 		}
 	}
 	for _, store := range []*Store{run.wide, run.narrow} {
@@ -103,13 +104,13 @@ func (run *removedRun) removeNode(node string, nodes []string) {
 			run.t.Fatalf("inventory without %s at %s was refused: %v", node, run.clock, err)
 		}
 	}
-	run.leave(node, map[removedKey]removedExpectation{})
+	run.leave(node, map[removedrecords.Key]removedExpectation{})
 }
 
 func (run *removedRun) check(step int) {
 	t := run.t
 	t.Helper()
-	want := map[removedKey]removedExpectation{}
+	want := map[removedrecords.Key]removedExpectation{}
 	for key, expectation := range run.expected {
 		if run.clock.Sub(expectation.removedAt) < RemovedRetention {
 			want[key] = expectation
@@ -120,7 +121,7 @@ func (run *removedRun) check(step int) {
 		t.Fatalf("step %d: %d removed records held, want %d", step, len(got), len(want))
 	}
 	for _, record := range got {
-		key := record.key()
+		key := record.Key()
 		expectation, found := want[key]
 		if !found {
 			t.Fatalf("step %d: record for %v is held but that container is listed, expired or was never removed", step, key)
@@ -144,21 +145,21 @@ func (run *removedRun) check(step int) {
 	if len(held) > run.narrowMax {
 		t.Fatalf("step %d: store with a ceiling of %d holds %d records", step, run.narrowMax, len(held))
 	}
-	kept := map[removedKey]bool{}
+	kept := map[removedrecords.Key]bool{}
 	for _, record := range held {
-		if _, found := want[record.key()]; !found {
-			t.Fatalf("step %d: the store with a ceiling holds %v, which the store without one does not", step, record.key())
+		if _, found := want[record.Key()]; !found {
+			t.Fatalf("step %d: the store with a ceiling holds %v, which the store without one does not", step, record.Key())
 		}
-		kept[record.key()] = true
+		kept[record.Key()] = true
 	}
 	missing := 0
 	for _, record := range got {
-		if kept[record.key()] {
+		if kept[record.Key()] {
 			continue
 		}
 		missing++
 		if len(held) > 0 && held[len(held)-1].RemovedAt.Before(record.RemovedAt) {
-			t.Fatalf("step %d: the ceiling dropped %v, removed at %s, and kept an older record from %s", step, record.key(),
+			t.Fatalf("step %d: the ceiling dropped %v, removed at %s, and kept an older record from %s", step, record.Key(),
 				record.RemovedAt, held[len(held)-1].RemovedAt)
 		}
 	}

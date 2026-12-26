@@ -22,7 +22,7 @@ func (h *Handler) boundIngestWire(role ProducerRole, body []byte) *IngestionErro
 	}
 	err := collector.BoundIngestWire(body, collector.WireLimits{
 		Containers:   h.coordinator.opts.Handler.MaxContainers,
-		ReplaySeries: api.MaxHistoryReplaySeries,
+		ReplaySeries: api.MaxHistoryReplaySeries, ReplayRemoved: api.MaxHistoryReplayRemoved,
 		ReplayPoints: h.coordinator.store.HistoryMaxPoints(),
 	})
 	if errors.Is(err, collector.ErrSnapshotContainerLimit) || errors.Is(err, collector.ErrSnapshotReplayLimit) {

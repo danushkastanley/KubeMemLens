@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
+	"github.com/danushkastanley/kube-memlens/internal/removedrecords"
 )
 
 // removedRecordShape describes the strings and labels of one container record.
@@ -95,11 +96,11 @@ func TestRemovedRecordMemory(t *testing.T) {
 		}
 		expired := heapInUse()
 		perRecord := float64(removed-expired) / records
-		estimate := float64(estimateRemovedBytes(RemovedRecord{Container: new(shape.record(0))}))
+		estimate := float64(removedrecords.EstimateBytes(RemovedRecord{Container: new(shape.record(0))}))
 		// An estimate that runs low lets the store hold more than its byte
 		// ceiling says, so it is the direction that matters.
 		if estimate < 0.9*perRecord || estimate > 1.2*perRecord {
-			t.Errorf("%s: a record is estimated at %.0f bytes but measured at %.0f; refit estimateRemovedBytes", shape.name, estimate, perRecord)
+			t.Errorf("%s: a record is estimated at %.0f bytes but measured at %.0f; refit removedrecords.EstimateBytes", shape.name, estimate, perRecord)
 		}
 		t.Logf("%-40s estimate %6.2f KiB per record, %+.1f%% against measured", shape.name, estimate/1024, 100*(estimate-perRecord)/perRecord)
 		t.Logf("%-40s live+history %6.2f MiB | removed store full %6.2f MiB | per record %6.2f KiB | after expiry %+.2f MiB against empty",

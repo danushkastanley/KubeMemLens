@@ -257,6 +257,10 @@ node. An agent sends pages only after it adopts a new collector generation, and
 only points older than the first snapshot that generation accepted from it. The
 collector marks every point it takes as `replayed`.
 
+A page may also carry up to 20 removed-container records (`removed`): the last
+entry the agent held for a container its node stopped listing. This is part of
+schema 10 as first released; no released version has schema 10 without it.
+
 An agent at schema 10 posting to an older collector negotiates down, sends no
 page and keeps its buffer. An older agent posting to a newer collector sends
 none, and that node's history starts again as before. A reader below schema 10

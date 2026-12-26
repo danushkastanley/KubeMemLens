@@ -22,6 +22,8 @@ var (
 	// A replay page (ADR 0039) is a list of series, each a list of points.
 	seriesKey = []byte("series")
 	pointsKey = []byte("points")
+	// It may also list removed-container records, each a whole container.
+	removedKey = []byte("removed")
 )
 
 // WireLimits bounds the arrays of an ingest request that decode to large
@@ -30,6 +32,8 @@ type WireLimits struct {
 	Containers   int
 	ReplaySeries int
 	ReplayPoints int
+	// ReplayRemoved bounds every array under "removed"; zero refuses any.
+	ReplayRemoved int
 }
 
 type wireFrame struct {
@@ -158,6 +162,9 @@ func (l WireLimits) frameFor(raw []byte) wireFrame {
 	}
 	if isKey(raw, pointsKey) {
 		return wireFrame{bounded: true, limit: l.ReplayPoints, exceeded: ErrSnapshotReplayLimit}
+	}
+	if isKey(raw, removedKey) {
+		return wireFrame{bounded: true, limit: l.ReplayRemoved, exceeded: ErrSnapshotReplayLimit}
 	}
 	return wireFrame{}
 }

@@ -123,3 +123,23 @@ func FuzzBoundSnapshotWire(f *testing.F) {
 		}
 	})
 }
+
+func TestBoundIngestWireBoundsReplayedRemovedRecords(t *testing.T) {
+	limits := WireLimits{Containers: 4, ReplaySeries: 2, ReplayPoints: 3, ReplayRemoved: 2}
+	within := []byte(`{"replay":{"series":[],"removed":[{"container":{}},{"notRunning":{}}]}}`)
+	if err := BoundIngestWire(within, limits); err != nil {
+		t.Fatalf("two removed records under a limit of two: %v", err)
+	}
+	for _, body := range []string{
+		`{"replay":{"series":[],"removed":[{},{},{}]}}`,
+		`{"replay":{"series":[],"REMOVED":[0,0,0]}}`,
+		`{"replay":{"series":[],"remov\u0065d":[null,null,null]}}`,
+	} {
+		if err := BoundIngestWire([]byte(body), limits); !errors.Is(err, ErrSnapshotReplayLimit) {
+			t.Errorf("%s: got %v, want the replay limit", body, err)
+		}
+	}
+	if err := BoundSnapshotWire([]byte(`{"replay":{"removed":[{}]}}`), 4); !errors.Is(err, ErrSnapshotReplayLimit) {
+		t.Errorf("a path that takes no replay accepted a removed record: %v", err)
+	}
+}

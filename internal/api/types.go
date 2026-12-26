@@ -405,6 +405,9 @@ type RemovedDebug struct {
 	// not those that reached the end of their retention.
 	Dropped         uint64     `json:"dropped"`
 	OldestRemovedAt *time.Time `json:"oldestRemovedAt,omitempty"`
+	// Replayed is how many of the held records an agent gave back after a
+	// collector restart (ADR 0039).
+	Replayed int `json:"replayed,omitempty"`
 }
 
 type EvidenceFreshness string

@@ -192,9 +192,12 @@ func main() {
 
 	// Only authenticated ingestion can replay, so only it pays for the buffer.
 	var historyBuffer *agent.HistoryBuffer
+	var removedBuffer *agent.RemovedBuffer
 	if *historyReplay && publisher != nil {
 		historyBuffer = agent.NewHistoryBuffer(historyOpts)
 		publisher.ReplayHistoryFrom(historyBuffer)
+		removedBuffer = agent.NewRemovedBuffer()
+		publisher.ReplayRemovedFrom(removedBuffer)
 	}
 
 	ticker := time.NewTicker(*interval)
@@ -243,6 +246,8 @@ func main() {
 		if scanErr == nil && historyBuffer != nil && snapshotPublishBlockReason(metadataSynced, result) == "" {
 			historyBuffer.Record(result.Snapshot)
 			telemetry.RecordHistoryBuffer(historyBuffer.Stats(), publisher.ReplayedSeries())
+			removedBuffer.Record(result.Snapshot)
+			telemetry.RecordRemovedBuffer(removedBuffer.Stats(result.Snapshot.CapturedAt).Held, publisher.ReplayedRemovals())
 		}
 		posted := false
 		if scanErr == nil && (*collectorURL != "" || publisher != nil) {

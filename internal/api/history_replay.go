@@ -12,10 +12,30 @@ const HistoryReplaySnapshotSchemaVersion = 10
 // MaxHistoryReplaySeries is the most Pod series one replay page may carry.
 const MaxHistoryReplaySeries = 20
 
-// HistoryReplayPage is one page of an agent's buffered Pod history. Every
-// series is for the node the request is bound to.
+// MaxHistoryReplayRemoved is the most removed-container records one replay
+// page may carry.
+const MaxHistoryReplayRemoved = 20
+
+// HistoryReplayPage is one page of what an agent buffered for its node: Pod
+// history, and the last entry of containers it stopped reporting. Everything
+// in it is for the node the request is bound to.
 type HistoryReplayPage struct {
 	Series []PodHistory `json:"series"`
+	// Removed is part of schema 10 as first released; a collector built from
+	// an unreleased commit between the two refuses a page that carries it.
+	Removed []ReplayedRemoval `json:"removed,omitempty"`
+}
+
+// ReplayedRemoval is the last entry an agent held for a container its node no
+// longer lists (ADR 0038), as the agent recorded it. Exactly one of Container
+// and NotRunning is set.
+type ReplayedRemoval struct {
+	// RemovedAt is the capture time of the first snapshot without it.
+	RemovedAt time.Time `json:"removedAt"`
+	// LastSeenAt is the capture time of the last snapshot that listed it.
+	LastSeenAt time.Time            `json:"lastSeenAt"`
+	Container  *ContainerSnapshot   `json:"container,omitempty"`
+	NotRunning *NotRunningContainer `json:"notRunning,omitempty"`
 }
 
 // HistoryReplay summarises replayed history for the scope it is reported in:
