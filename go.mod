@@ -3,7 +3,7 @@ module github.com/danushkastanley/kube-memlens
 go 1.27.5
 
 require (
-	charm.land/bubbletea/v2 v2.3.0
+	charm.land/bubbletea/v2 v2.4.1
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/go-logr/logr v1.4.4
