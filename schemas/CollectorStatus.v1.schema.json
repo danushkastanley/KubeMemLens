@@ -474,6 +474,35 @@
                 "snapshotTTLSeconds",
                 "history"
               ]
+            },
+            "removed": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "held": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "dropped": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oldestRemovedAt": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "held",
+                "max",
+                "dropped"
+              ]
             }
           },
           "required": [

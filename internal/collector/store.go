@@ -23,10 +23,13 @@ var ErrStoreCapacity = errors.New("snapshot would exceed collector storage capac
 type StoreLimits struct {
 	MaxNodes      int
 	MaxContainers int
+	// MaxRemoved bounds the removed records, apart from MaxContainers, so
+	// retention can never cause a live snapshot to be refused (ADR 0038).
+	MaxRemoved int
 }
 
 func DefaultStoreLimits() StoreLimits {
-	return StoreLimits{MaxNodes: 5000, MaxContainers: 100000}
+	return StoreLimits{MaxNodes: 5000, MaxContainers: 100000, MaxRemoved: 2000}
 }
 
 type Store struct {
@@ -35,6 +38,7 @@ type Store struct {
 	ingestionResults      map[string]uint64
 	lastIngestionDuration time.Duration
 	history               *historyStore
+	removed               *removedStore
 	limits                StoreLimits
 	containerCount        int
 	startedAt             time.Time
@@ -84,6 +88,9 @@ func newStore(historyOpts HistoryOptions, limits StoreLimits) *Store {
 	if limits.MaxContainers <= 0 {
 		limits.MaxContainers = defaults.MaxContainers
 	}
+	if limits.MaxRemoved <= 0 {
+		limits.MaxRemoved = defaults.MaxRemoved
+	}
 	startedAt := time.Now().UTC()
 	history := newHistoryStore(historyOpts)
 	history.resetAt = startedAt
@@ -91,6 +98,7 @@ func newStore(historyOpts HistoryOptions, limits StoreLimits) *Store {
 		nodes:            map[string]nodeSnapshot{},
 		ingestionResults: map[string]uint64{},
 		history:          history,
+		removed:          newRemovedStore(limits.MaxRemoved),
 		limits:           limits,
 		startedAt:        startedAt,
 		transitionedAt:   startedAt,
@@ -122,6 +130,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 		return 0, ErrNodeIdentityUnavailable
 	}
 	previousNode := s.nodes[snapshot.NodeName]
+	replacedNode := previousNode
 	if previousNode.capturedAt.IsZero() && s.nodeRecordCountLocked(snapshot.NodeName) >= s.limits.MaxNodes {
 		return 0, ErrStoreCapacity
 	}
@@ -175,6 +184,8 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 		notRunning:  notRunning,
 	}
 	s.containerCount = projectedContainers
+	stored := s.nodes[snapshot.NodeName]
+	s.removed.replaceNode(replacedNode, stored, stored.receivedAt)
 	if s.firstSnapshotAt.IsZero() || snapshot.CapturedAt.Before(s.firstSnapshotAt) {
 		s.firstSnapshotAt = snapshot.CapturedAt
 	}
@@ -262,6 +273,7 @@ func (s *Store) debugWithCounts(now time.Time, ttl time.Duration, totalContainer
 		MaxNodes: s.limits.MaxNodes, MaxContainers: s.limits.MaxContainers,
 		Pods: pods, Namespaces: namespaces, HistorySeries: historySeries, HistoryPoints: historyPoints,
 		Reliability: s.reliabilityLocked(now, ttl),
+		Removed:     s.removed.debug(now),
 	}
 }
 

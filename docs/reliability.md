@@ -64,6 +64,17 @@ History reports:
 
 The counters remain cumulative for the collector generation, while completeness can recover after `lastLossAt` is outside the requested window. A complete series also needs a current tail. A collection gap longer than the snapshot TTL starts a new continuity window; stopped collection or one point after an outage cannot present old history as complete.
 
+## Removed containers
+
+When an accepted snapshot from a node no longer lists a container, the collector keeps that container's last stored entry as a removed record ([ADR 0038](adr/0038-retain-bounded-evidence-for-removed-containers.md)). It also does so for every container of a Node that an inventory refresh removes. It does not do so for a node that has only gone quiet: that node's last snapshot is kept and marked stale, as above.
+
+- One record is kept for each Pod UID and container name. A container the agent could not match to a Pod has no record.
+- A record is deleted one hour after the removal, or earlier if the container is listed again.
+- At most 2,000 records are held. Past that, the oldest removals are deleted and counted. This ceiling is separate from the container ceiling, so removed records never cause a live snapshot to be refused.
+- Records live in the collector's memory and are lost when it restarts.
+
+`kubectl memlens status` reports the records held, the ceiling, the number dropped at the ceiling in this generation and the oldest removal time. A collector from before this change reports none of these, and `status` then prints no "Removed containers" section. Removed records are not included in any total, ranking or metric. No command shows their contents yet.
+
 Namespaced history returns only loss counters for that authorised Pod name. The collector keeps at most one scoped series-rejection marker per configured history-series slot, so this explanation path is bounded and cannot expose another namespace's capacity activity.
 
 The defaults retain at most 15 minutes, 181 points per Pod instance and 1,000 series. The extra endpoint lets a five-second series prove a complete inclusive 15-minute window before normal age pruning. One request returns at most 20 Pod instances. These are memory bounds, not a durability promise.

@@ -155,6 +155,7 @@ func renderStatusReport(report statusReport) string {
 			report.Store.Pods,
 			report.Store.Namespaces,
 		)
+		text += renderRemoved(report.Store.Removed)
 		reliability := report.Store.Reliability
 		text += fmt.Sprintf("\nReliability:\n  state: %s\n  completeness: %s\n  generation: %s\n  expected nodes: %d\n  fresh nodes: %d\n  stale nodes: %d\n  missing nodes: %d\n  inventory updated: %s\n  history reset: %s\n  history completeness: %s\n",
 			reliability.State,
@@ -192,4 +193,17 @@ func indentBlock(value string) string {
 		lines[i] = "  " + line
 	}
 	return strings.Join(lines, "\n")
+}
+
+// renderRemoved reports the removed-container records a collector holds. A
+// collector that does not keep them reports nothing, and nothing is printed.
+func renderRemoved(removed *api.RemovedDebug) string {
+	if removed == nil {
+		return ""
+	}
+	text := fmt.Sprintf("\nRemoved containers:\n  records held: %d of %d\n  dropped at the ceiling: %d\n", removed.Held, removed.Max, removed.Dropped)
+	if removed.OldestRemovedAt != nil {
+		text += fmt.Sprintf("  oldest removal: %s\n", removed.OldestRemovedAt.UTC().Format(time.RFC3339))
+	}
+	return text
 }
