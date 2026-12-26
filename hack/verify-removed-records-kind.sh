@@ -2,7 +2,8 @@
 
 # Removes one Pod from a disposable namespace and checks that the collector
 # keeps a removed record for its container and reports it in `status`
-# (ADR 0038). Opt-in from hack/e2e-kind.sh; it creates and deletes only the
+# (ADR 0038). Then lets the kernel OOM-kill a second Pod, removes it, and
+# checks that its post-mortem can still be read (issue 310). Opt-in from hack/e2e-kind.sh; it creates and deletes only the
 # namespace named below.
 set -Eeuo pipefail
 
@@ -49,7 +50,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # The fixture names are fixed and status holds counts and times only. The
   # explanation names the kind node, which is deleted with the cluster.
-  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-all.* "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${work_dir}"/explain-removed.* "${work_dir}"/recommend-removed.* "${work_dir}"/mcp-*.json "${work_dir}"/mcp-*.err "${work_dir}"/triage-all.* "${work_dir}"/explain-oom-* "${work_dir}"/recommend-oom-* "${work_dir}"/history-oom-* "${artifact_dir}/" 2>/dev/null || true
   if [ "${created}" = true ]; then
     kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
   fi
@@ -189,6 +190,75 @@ if memlens explain pod never-existed -n "${namespace}" >/dev/null 2>&1; then
   fail "explain pod answered for a Pod that never existed"
 fi
 
+# A post-mortem outlives the Pod (issue 310): a Pod the kernel OOM-killed is
+# deleted, and explain pod still reports the kill, when it finished and that
+# the Pod is gone. The Pod never restarts, so its state is the same each run.
+oom_pod=oom-killed-check
+oom_explained() {
+  memlens explain pod "${oom_pod}" -n "${namespace}" --output json > "${work_dir}/explain-oom-$1.json" 2>"${work_dir}/explain-oom-$1.err" &&
+    jq -e --arg pod "${oom_pod}" '.target.name == $pod and .finding.diagnosis == "oom-risk"
+      and ([.notRunning[]? | select(.name == "app" and .state == "terminated" and .reason == "OOMKilled" and .exitCode == 137
+        and (.finishedAt | type == "string"))] | length == 1)' "${work_dir}/explain-oom-$1.json" >/dev/null
+}
+kctl apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${oom_pod}
+  namespace: ${namespace}
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: app
+      image: ${image}
+      # Grows anonymous memory by about 1 MiB a second until the kernel ends it.
+      command: ["sh", "-c", "chunk=\$(printf %1048576s x); s=; while :; do s=\$s\$chunk; sleep 1; done"]
+      resources:
+        requests: {memory: 32Mi, cpu: 10m}
+        limits: {memory: 32Mi, cpu: 100m}
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+YAML
+oom_reason=
+for _ in $(seq 1 36); do
+  oom_reason=$(kctl get pod "${oom_pod}" -n "${namespace}" -o jsonpath='{.status.containerStatuses[0].state.terminated.reason}' 2>/dev/null || true)
+  [ -n "${oom_reason}" ] && break
+  sleep 5
+done
+[ "${oom_reason}" = OOMKilled ] ||
+  fail "Pod ${oom_pod} did not end as OOMKilled in three minutes (container ended as \"${oom_reason:-still running}\")"
+oom_seen=false
+for _ in $(seq 1 24); do
+  if oom_explained current; then oom_seen=true; break; fi
+  sleep 5
+done
+[ "${oom_seen}" = true ] ||
+  fail "explain pod did not report the OOM kill of ${oom_pod} while the Pod existed; see explain-oom-current.json and .err"
+kctl delete pod "${oom_pod}" -n "${namespace}" --wait=true --timeout=1m >/dev/null || fail "Pod ${oom_pod} was not deleted"
+oom_kept=false
+for _ in $(seq 1 24); do
+  if oom_explained removed && jq -e '(.removed.removedAt | type == "string") and .nextCommands == []' "${work_dir}/explain-oom-removed.json" >/dev/null; then
+    oom_kept=true
+    break
+  fi
+  sleep 5
+done
+[ "${oom_kept}" = true ] ||
+  fail "explain pod did not keep the OOM kill of ${oom_pod} after the Pod was deleted; see explain-oom-removed.json and .err"
+memlens explain pod "${oom_pod}" -n "${namespace}" > "${work_dir}/explain-oom-removed.txt" || fail "explain pod failed in text mode for the removed Pod ${oom_pod}"
+if ! grep -q '^Removed Pod: ' "${work_dir}/explain-oom-removed.txt" || ! grep -q 'OOMKilled' "${work_dir}/explain-oom-removed.txt"; then
+  fail "text explain does not show the removed Pod ${oom_pod} as removed and OOMKilled; see explain-oom-removed.txt"
+fi
+memlens recommend pod "${oom_pod}" -n "${namespace}" --output json > "${work_dir}/recommend-oom-removed.json" ||
+  fail "recommend pod did not answer for the removed Pod ${oom_pod}"
+jq -e '(.removed.removedAt | type == "string") and .finding.diagnosis == "oom-risk"' "${work_dir}/recommend-oom-removed.json" >/dev/null ||
+  fail "recommend pod does not keep the OOM finding for the removed Pod ${oom_pod}; see recommend-oom-removed.json"
+memlens history pod "${oom_pod}" -n "${namespace}" > "${work_dir}/history-oom-removed.txt" 2>"${work_dir}/history-oom-removed.err" ||
+  fail "history pod did not answer for the removed Pod ${oom_pod} inside the history window; see history-oom-removed.err"
+
 echo "removed record check: records held went from ${before} to ${after}"
+echo "removed record check: ${oom_pod} was OOM-killed, deleted, and is still explained as oom-risk with its kill"
 outcome=passed
 echo "removed record verification passed"
