@@ -86,8 +86,9 @@ agent_pod=$(kctl get pods -n "${collector_namespace}" -l app.kubernetes.io/name=
 [ -n "${agent_pod}" ] || fail "no running agent Pod in namespace ${collector_namespace}"
 
 kctl get pod -n "${collector_namespace}" "${agent_pod}" -o jsonpath='{range .spec.containers[0].args[*]}{@}{"\n"}{end}' > "${work_dir}/agent-args.txt"
-grep -q -- '^--history-replay-window=' "${work_dir}/agent-args.txt" ||
-  fail "agent Pod ${agent_pod} was not started with a history replay window; its arguments: $(tr '\n' ' ' < "${work_dir}/agent-args.txt")"
+if grep -q -- '^--history-replay=false$' "${work_dir}/agent-args.txt"; then
+  fail "agent Pod ${agent_pod} was started with its history buffer off; its arguments: $(tr '\n' ' ' < "${work_dir}/agent-args.txt")"
+fi
 
 read_metrics "${work_dir}/agent-metrics-1.txt"
 pods_before=$(value "${work_dir}/agent-metrics-1.txt" 'kubememlens_agent_history_buffer{kind="pods"}')

@@ -108,7 +108,11 @@ rejects 'a Pod Security level that does not exist' 'podSecurityEnforce' \
   --set namespace.create=true --set namespace.podSecurityEnforce=open
 renders_without 'the agent health listener by default' 'health-listen'
 renders_with 'the agent liveness probe when asked' 'health-listen=:8083' --set agent.probes.enabled=true
-renders_with 'the agent history buffer by default, sized to the collector history' 'history-replay-window=15m'
+renders_without 'any agent argument for the history buffer by default, so an older agent image still starts' 'history-replay'
+renders_with 'the agent history buffer following a changed collector history window' 'history-replay-window=30m' \
+  --set collector.history.duration=30m
+renders_without 'a window argument when the collector history is the default in other units' 'history-replay-window' \
+  --set collector.history.duration=900s
 renders_with 'the agent history buffer following a changed collector history' 'history-replay-max-points=61' \
   --set collector.history.maxPoints=61
 renders_with 'the agent history buffer Pod ceiling' 'history-replay-max-pods=64' --set agent.historyReplay.maxPods=64
