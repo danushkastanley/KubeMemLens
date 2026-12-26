@@ -165,6 +165,13 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
+	if removed, err := removedRequested(r.URL.Query().Get("removed")); err != nil {
+		writeReadError(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+		return
+	} else if removed {
+		h.serveRemovedPod(w, info, schema)
+		return
+	}
 	pod, found, err := h.store.GetPodBounded(info.Namespace, info.Name, h.now(), h.opts.SnapshotTTL, h.nestedReadBudget(), schema)
 	if writeReadPageError(w, err) {
 		return

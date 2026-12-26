@@ -73,7 +73,9 @@ When an accepted snapshot from a node no longer lists a container, the collector
 - At most 2,000 records are held. Past that, the oldest removals are deleted and counted. This ceiling is separate from the container ceiling, so removed records never cause a live snapshot to be refused.
 - Records live in the collector's memory and are lost when it restarts.
 
-`kubectl memlens status` reports the records held, the ceiling, the number dropped at the ceiling in this generation and the oldest removal time. A collector from before this change reports none of these, and `status` then prints no "Removed containers" section. Removed records are not included in any total, ranking or metric. No command shows their contents yet.
+`kubectl memlens status` reports the records held, the ceiling, the number dropped at the ceiling in this generation and the oldest removal time. A collector from before this change reports none of these, and `status` then prints no "Removed containers" section. Removed records are not included in any total, ranking or metric.
+
+`kubectl memlens explain pod <name> -n <namespace>` answers from them when no node reports that Pod any more. The output is headed "Removed Pod", with when it was last seen and when its removal was observed, and then shows its last recorded state. In structured output the document carries a `removed` block with `removedAt` and `lastSeenAt`, and `nextCommands` is empty. Read that block before using any figure: nothing in such a document is a current value. The same permission to read the Pod applies. When several Pods have had the name, the one removed last is shown, and a Pod that is current is always shown in preference to a removed one. With `--volumes`, in restricted mode, or against a collector from before this change, a removed Pod is reported as not found, as before.
 
 Namespaced history returns only loss counters for that authorised Pod name. The collector keeps at most one scoped series-rejection marker per configured history-series slot, so this explanation path is bounded and cannot expose another namespace's capacity activity.
 

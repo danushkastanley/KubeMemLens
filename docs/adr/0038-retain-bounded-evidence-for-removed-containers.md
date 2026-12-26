@@ -4,9 +4,9 @@ Date: 26 December 2026
 
 Status: accepted on 26 December 2026 by the merge of pull request 534, with the
 four recommendations under [Decisions for the owner](#decisions-for-the-owner)
-as written. Implemented so far: the store, its bounds and the counts in
-`status`. Not yet implemented: `explain pod` for a removed Pod, the `history
-pod` notice, the count in `triage` coverage, and the memory measurement at
+as written. Implemented so far: the store, its bounds, the counts in `status`
+and `explain pod` for a removed Pod. Not yet implemented: the `history pod`
+notice, the count in `triage` coverage, and the memory measurement at
 scale-qualification size.
 
 This is stage 2 of [ADR 0033](0033-collector-state-across-restarts.md) and
