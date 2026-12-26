@@ -539,6 +539,9 @@
                     "null",
                     "string"
                   ]
+                },
+                "replayed": {
+                  "type": "integer"
                 }
               },
               "required": [

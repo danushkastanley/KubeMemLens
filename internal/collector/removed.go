@@ -42,7 +42,7 @@ func (s *Store) RemovedStats(now time.Time) RemovedStats {
 
 func (s *Store) removedDebugLocked(now time.Time) *api.RemovedDebug {
 	stats := s.removed.Stats(now)
-	debug := &api.RemovedDebug{Held: stats.Held, Max: s.removed.Max(), Bytes: stats.Bytes, MaxBytes: s.removed.MaxBytes(), Dropped: stats.Dropped}
+	debug := &api.RemovedDebug{Held: stats.Held, Max: s.removed.Max(), Bytes: stats.Bytes, MaxBytes: s.removed.MaxBytes(), Dropped: stats.Dropped, Replayed: stats.Replayed}
 	if stats.Held > 0 {
 		debug.OldestRemovedAt = &stats.OldestRemovedAt
 	}

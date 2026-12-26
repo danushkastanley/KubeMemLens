@@ -222,6 +222,7 @@ func (c *Coordinator) Accept(claims AgentClaims, request api.NodeSnapshotRequest
 	// The node's live snapshot is stored, so the store knows what is older.
 	if request.Replay != nil {
 		c.store.AcceptHistoryReplay(claims.NodeName, *request.Replay, c.opts.Now())
+		c.store.AcceptRemovedReplay(claims.NodeName, request.Replay.Removed, c.opts.Now(), c.opts.Handler)
 	}
 	if newOwner {
 		delete(c.nodes, c.agents[owner].nodeKey)

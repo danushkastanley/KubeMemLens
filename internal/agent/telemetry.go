@@ -29,6 +29,8 @@ type Telemetry struct {
 	reducedPods       int
 	historyBuffer     HistoryBufferStats
 	historyReplayed   uint64
+	removedHeld       int
+	removedReplayed   uint64
 	historyBufferOn   bool
 	recentScans       [scanHistoryLimit]scanTiming
 }

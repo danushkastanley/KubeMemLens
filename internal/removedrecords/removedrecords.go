@@ -27,6 +27,8 @@ type Record struct {
 	LastSeenAt time.Time
 	Container  *api.ContainerSnapshot
 	NotRunning *api.NotRunningContainer
+	// Replayed marks a record an agent gave a new collector generation back.
+	Replayed bool
 	// bytes is the estimated heap the record holds; see EstimateBytes.
 	bytes int
 }
@@ -68,6 +70,8 @@ type Stats struct {
 	// that reached the end of their retention.
 	Dropped         uint64
 	OldestRemovedAt time.Time
+	// Replayed is how many of the held records are marked Replayed.
+	Replayed int
 }
 
 // A record is as large as the container entry it copies, and labels dominate:
@@ -233,6 +237,9 @@ func (r *Store) Stats(now time.Time) Stats {
 			continue
 		}
 		stats.Held++
+		if record.Replayed {
+			stats.Replayed++
+		}
 		stats.Bytes += record.bytes
 		if stats.OldestRemovedAt.IsZero() || record.RemovedAt.Before(stats.OldestRemovedAt) {
 			stats.OldestRemovedAt = record.RemovedAt
@@ -240,3 +247,22 @@ func (r *Store) Stats(now time.Time) Stats {
 	}
 	return stats
 }
+
+// Add stores a record with the removal and last-seen times it carries, unless
+// one is already held for its key or it has no Pod UID. It reports whether the
+// record was stored and survived the ceilings.
+func (r *Store) Add(record Record, now time.Time) bool {
+	key := record.Key()
+	if _, held := r.records[key]; held || key.PodUID == "" {
+		return false
+	}
+	record.bytes = EstimateBytes(record)
+	r.records[key] = record
+	r.Prune(now)
+	_, kept := r.records[key]
+	return kept
+}
+
+// Len is how many records the store holds, expired ones included until the
+// next write prunes them.
+func (r *Store) Len() int { return len(r.records) }

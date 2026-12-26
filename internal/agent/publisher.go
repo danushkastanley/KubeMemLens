@@ -38,6 +38,22 @@ func (p *SnapshotPublisher) ReplayHistoryFrom(buffer *HistoryBuffer) {
 	p.replay.source = buffer
 }
 
+// ReplayRemovedFrom makes the publisher also send the buffer's removed-
+// container records to each new collector generation.
+func (p *SnapshotPublisher) ReplayRemovedFrom(buffer *RemovedBuffer) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.replay.removed = buffer
+}
+
+// ReplayedRemovals is how many removed-container records collectors have
+// accepted a post for.
+func (p *SnapshotPublisher) ReplayedRemovals() uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.replay.removals
+}
+
 // ReplayedSeries is how many Pod series collectors have accepted a post for.
 func (p *SnapshotPublisher) ReplayedSeries() uint64 {
 	p.mu.Lock()
@@ -92,7 +108,7 @@ func (p *SnapshotPublisher) Publish(ctx context.Context, nodeUID string, snapsho
 		Epoch:    p.epoch,
 		Sequence: p.sequence,
 		Snapshot: snapshot,
-		Replay:   p.replay.page(p.schemaVersion),
+		Replay:   p.replay.page(p.schemaVersion, snapshot.CapturedAt),
 	}
 	response, apiErr, err := p.postWithRetry(ctx, request)
 	if err != nil {
