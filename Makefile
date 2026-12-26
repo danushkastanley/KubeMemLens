@@ -50,6 +50,11 @@ vet:
 check-support-contract:
 	hack/check-support-contract.sh
 
+.PHONY: check-agent-evaluation
+check-agent-evaluation:
+	python3 hack/agent-evaluation/test_check_scenarios.py
+	python3 hack/agent-evaluation/check_scenarios.py
+
 check-scale-contract:
 	python3 -m unittest discover -s hack/scale-profiles -p 'test_*.py'
 	python3 hack/test_observe_kind_telemetry.py
