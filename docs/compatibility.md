@@ -286,6 +286,29 @@ which the CLI does not take for removed Pods: `triage --since` then reports
 `removed-pods-not-available`. The collector's own API (`--collector-url`) does
 not serve the list.
 
+### CPU quota and throttling
+
+Snapshot schema 12 adds a `cpu` object to a container's memory evidence and to
+the Pod cgroup: the quota and period from `cpu.max`, and the cumulative usage
+and throttling counters from `cpu.stat`. It also adds a container's CPU
+request and limit to its context, read from the Pod spec the agent already
+lists. The collector sets the change between two snapshots of the same
+container, and refuses a snapshot that claims one. A value that was not read
+is marked not known; it is never zero by default. A cgroup v1 node reports
+none of it.
+
+An agent at schema 12 posting to an older collector negotiates down and leaves
+all of it out, of its snapshot and of any removed record it replays. An older
+agent sends none. A reader below schema 12 is given every value without it.
+The collector refuses it below schema 12. Incident files do not keep it; an
+export records a caveat.
+
+So far the evidence is carried, stored and served to a schema 12 reader. No
+command prints it and no diagnosis uses it yet. The `Explanation` and
+`Recommendation` schemas admit an optional `cpu` object under
+`cgroup.memory`, because they share the type; nothing sets it today. See
+[ADR 0041](adr/0041-diagnose-cpu-throttling-under-snapshot-schema-12.md).
+
 ### Evictions and disruptions
 
 Snapshot schema 11 adds `podDisruption` to a container's context and

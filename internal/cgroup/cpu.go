@@ -120,3 +120,11 @@ func ReadCPU(fsys fs.FS) (model.CPU, error) {
 	}
 	return cpu, nil
 }
+
+// readCPUOrUnknown reads the CPU files beside the memory files. CPU evidence
+// that cannot be read or parsed is not known; it never fails the memory read
+// it accompanies.
+func readCPUOrUnknown(fsys fs.FS) model.CPU {
+	cpu, _ := ReadCPU(fsys) // ReadCPU returns nothing known beside an error
+	return cpu
+}

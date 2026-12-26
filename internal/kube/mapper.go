@@ -144,6 +144,12 @@ func containerContext(pod corev1.Pod, status corev1.ContainerStatus) api.Contain
 			context.MemoryLimitKnown = true
 			context.MemoryLimitBytes = quantityBytes(limit)
 		}
+		if request, exists := resources.Requests[corev1.ResourceCPU]; exists {
+			context.CPU.RequestKnown, context.CPU.RequestMillis = true, max(request.MilliValue(), 0)
+		}
+		if limit, exists := resources.Limits[corev1.ResourceCPU]; exists {
+			context.CPU.LimitKnown, context.CPU.LimitMillis = true, max(limit.MilliValue(), 0)
+		}
 	}
 	if status.LastTerminationState.Terminated != nil {
 		terminated := status.LastTerminationState.Terminated

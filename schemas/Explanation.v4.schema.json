@@ -474,6 +474,69 @@
                         }
                       }
                     },
+                    "cpu": {
+                      "type": "object",
+                      "properties": {
+                        "known": {
+                          "type": "boolean"
+                        },
+                        "quotaMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "periodMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unlimited": {
+                          "type": "boolean"
+                        },
+                        "usageKnown": {
+                          "type": "boolean"
+                        },
+                        "usageMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "throttlingKnown": {
+                          "type": "boolean"
+                        },
+                        "periods": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "throttledPeriods": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "throttledMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "deltaKnown": {
+                          "type": "boolean"
+                        },
+                        "usageMicrosDelta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "periodsDelta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "throttledPeriodsDelta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "throttledMicrosDelta": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "known"
+                      ]
+                    },
                     "TotalBytes": {
                       "type": "integer",
                       "minimum": 0
@@ -1661,6 +1724,69 @@
                             "minimum": 0
                           }
                         }
+                      },
+                      "cpu": {
+                        "type": "object",
+                        "properties": {
+                          "known": {
+                            "type": "boolean"
+                          },
+                          "quotaMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "periodMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unlimited": {
+                            "type": "boolean"
+                          },
+                          "usageKnown": {
+                            "type": "boolean"
+                          },
+                          "usageMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "throttlingKnown": {
+                            "type": "boolean"
+                          },
+                          "periods": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "throttledPeriods": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "throttledMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "deltaKnown": {
+                            "type": "boolean"
+                          },
+                          "usageMicrosDelta": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "periodsDelta": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "throttledPeriodsDelta": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "throttledMicrosDelta": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "known"
+                        ]
                       },
                       "TotalBytes": {
                         "type": "integer",

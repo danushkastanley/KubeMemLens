@@ -2,9 +2,24 @@
 
 Date: 26 December 2026
 
-Status: proposed. Merging the pull request that adds this file accepts the
-eight recommendations under [Decisions for the owner](#decisions-for-the-owner)
-as written. Nothing here is built yet.
+Status: accepted by the owner on 26 December 2026, by the merge of the pull
+request that added this file. Built so far: the parsers and model, and
+snapshot schema 12 (the agent's read, the collector's deltas and validation,
+the projections for older schemas). Not yet built: the diagnosis, its output
+in `explain`, `triage`, `recommend` and the dashboard, the glossary entries
+and the throttled fixtures as findings.
+
+Three things differ from what is written below.
+
+- The object has four flags, not one: `known` for `cpu.max`, `usageKnown`,
+  `throttlingKnown` and `deltaKnown`. A kind node showed that a cgroup can
+  report usage without throttling counters.
+- The Kubernetes request and limit are one `cpu` object in the container's
+  context (`requestMillis`, `limitMillis` and their flags), not four fields.
+- The new fields add 256 bytes to a stored container, measured with
+  `unsafe.Sizeof`, not the 100 estimated under Cost: 2.6 MiB at 10,000
+  containers. The agent's extra CPU time has not been measured, and neither
+  has the `rc-5000` profile; both are owed before 2.0.0 is released.
 
 This serves roadmap item C1 (issue 311): "slow despite low CPU usage" is as
 common a question as an OOM kill, and its evidence sits in the same cgroup the

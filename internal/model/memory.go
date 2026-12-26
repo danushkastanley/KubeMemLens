@@ -13,6 +13,9 @@ type MemoryBreakdown struct {
 	IOPressure   IOPressure   `json:"ioPressure,omitzero"`
 	Zswap        Zswap        `json:"zswap,omitzero"`
 	OOMGroupKill OOMGroupKill `json:"oomGroupKill,omitzero"`
+	// CPU is the cgroup's CPU quota and throttling; snapshot schema 12 only
+	// (ADR 0041). It is a container's own value and is never summed.
+	CPU CPU `json:"cpu,omitzero"`
 
 	TotalBytes             uint64
 	AnonBytes              uint64
@@ -221,8 +224,11 @@ func WithEventDeltas(current MemoryBreakdown, previous MemoryBreakdown, hasPrevi
 	current.LocalEventDeltasKnown = current.LocalEventsKnown
 	current.SwapEventDeltasKnown = current.SwapEventsKnown
 	if !hasPrevious {
+		// Deltas an agent sent are never kept: only this comparison sets them.
+		current.CPU = current.CPU.WithDeltas(CPU{})
 		return current
 	}
+	current.CPU = current.CPU.WithDeltas(previous.CPU)
 	current.ReclaimDeltasKnown = current.ReclaimCountersKnown && previous.ReclaimCountersKnown && countersMonotonic(
 		current.WorkingsetRefaultAnon, previous.WorkingsetRefaultAnon,
 		current.WorkingsetRefaultFile, previous.WorkingsetRefaultFile,
