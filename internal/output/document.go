@@ -61,11 +61,15 @@ type Scope struct {
 // Coverage says what the command could see. Counts are present only when the
 // command knows them.
 type Coverage struct {
-	Completeness   string   `json:"completeness"`
-	Freshness      string   `json:"freshness"`
-	NodesExpected  *int     `json:"nodesExpected,omitempty"`
-	NodesReporting *int     `json:"nodesReporting,omitempty"`
-	NodesStale     *int     `json:"nodesStale,omitempty"`
+	Completeness   string `json:"completeness"`
+	Freshness      string `json:"freshness"`
+	NodesExpected  *int   `json:"nodesExpected,omitempty"`
+	NodesReporting *int   `json:"nodesReporting,omitempty"`
+	NodesStale     *int   `json:"nodesStale,omitempty"`
+	// RemovedRecords counts the removed-container records the collector holds
+	// across the cluster. It is set only for an all-namespaces read of a
+	// collector that keeps them; absent means not known, not zero.
+	RemovedRecords *int     `json:"removedRecords,omitempty"`
 	Reasons        []string `json:"reasons,omitempty"`
 }
 

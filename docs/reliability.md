@@ -77,6 +77,10 @@ When an accepted snapshot from a node no longer lists a container, the collector
 
 `kubectl memlens explain pod <name> -n <namespace>` answers from them when no node reports that Pod any more. The output is headed "Removed Pod", with when it was last seen and when its removal was observed, and then shows its last recorded state. In structured output the document carries a `removed` block with `removedAt` and `lastSeenAt`, and `nextCommands` is empty. Read that block before using any figure: nothing in such a document is a current value. The same permission to read the Pod applies. When several Pods have had the name, the one removed last is shown, and a Pod that is current is always shown in preference to a removed one. With `--volumes`, in restricted mode, or against a collector from before this change, a removed Pod is reported as not found, as before.
 
+`kubectl memlens history pod` is unchanged while the Pod's series is still held, which is 15 minutes by default. After that, and until the removed record expires, it says that the history has aged out and names the `explain pod` command to run.
+
+`kubectl memlens triage --all-namespaces` never ranks a removed Pod. Its coverage reports how many removed records the collector holds, as `coverage.removedRecords` in structured output, so a reader knows there is evidence to ask for. The count is for the whole cluster. A triage of one namespace does not report it, because a namespace reader may not read the collector's cluster-wide status; absent means not known, not zero.
+
 Namespaced history returns only loss counters for that authorised Pod name. The collector keeps at most one scoped series-rejection marker per configured history-series slot, so this explanation path is bounded and cannot expose another namespace's capacity activity.
 
 The defaults retain at most 15 minutes, 181 points per Pod instance and 1,000 series. The extra endpoint lets a five-second series prove a complete inclusive 15-minute window before normal age pruning. One request returns at most 20 Pod instances. These are memory bounds, not a durability promise.
