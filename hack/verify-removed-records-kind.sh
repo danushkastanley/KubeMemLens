@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+
+# Removes one Pod from a disposable namespace and checks that the collector
+# keeps a removed record for its container and reports it in `status`
+# (ADR 0038). Opt-in from hack/e2e-kind.sh; it creates and deletes only the
+# namespace named below.
+set -Eeuo pipefail
+
+required_acknowledgement=run-and-remove-kube-memlens-removed-record-check
+namespace=kube-memlens-removed-check
+pod_name=removed-check
+context=${REMOVED_CONTEXT:-}
+kubeconfig=${REMOVED_KUBECONFIG:-}
+cli=${REMOVED_CLI:-}
+image=${REMOVED_WORKLOAD_IMAGE:-}
+artifact_dir=${REMOVED_ARTIFACT_DIR:-}
+collector_namespace=${REMOVED_COLLECTOR_NAMESPACE:-kube-memlens}
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/kube-memlens-removed.XXXXXX")
+created=false
+outcome=failed
+
+fail() {
+  echo "removed record check error: $*" >&2
+  exit 1
+}
+
+for command in kubectl jq; do
+  command -v "${command}" >/dev/null 2>&1 || fail "required command not found: ${command}"
+done
+[ "${REMOVED_ACKNOWLEDGE:-}" = "${required_acknowledgement}" ] || fail "set REMOVED_ACKNOWLEDGE=${required_acknowledgement}"
+[ -n "${context}" ] || fail "REMOVED_CONTEXT is required"
+[ -f "${kubeconfig}" ] || fail "REMOVED_KUBECONFIG must be a file"
+[ -x "${cli}" ] || fail "REMOVED_CLI must be executable"
+[[ "${image}" =~ @sha256:[a-f0-9]{64}$ ]] || fail "REMOVED_WORKLOAD_IMAGE must be digest-pinned"
+[ -n "${artifact_dir}" ] || fail "REMOVED_ARTIFACT_DIR is required"
+
+kctl() { kubectl --kubeconfig "${kubeconfig}" --context "${context}" "$@"; }
+memlens() { "${cli}" --kubeconfig "${kubeconfig}" --context "${context}" --collector-namespace "${collector_namespace}" "$@"; }
+
+cleanup() {
+  local status=$?
+  trap - EXIT
+  # bash 3.2, the macOS default, leaves $? at 0 here when the script died on an
+  # unbound variable. Only the last line of the script sets the outcome to
+  # passed, so anything else is a failure whatever $? says.
+  if [ "${outcome}" != passed ] && [ "${status}" -eq 0 ]; then
+    status=1
+  fi
+  mkdir -p "${artifact_dir}"
+  # The fixture names are fixed and status holds counts and times only.
+  cp "${work_dir}"/status-*.json "${work_dir}"/status-*.txt "${artifact_dir}/" 2>/dev/null || true
+  if [ "${created}" = true ]; then
+    kctl delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
+  fi
+  rm -rf -- "${work_dir:?}"
+  exit "${status}"
+}
+trap cleanup EXIT
+
+kctl get namespace "${namespace}" >/dev/null 2>&1 && fail "namespace ${namespace} already exists; refusing to reuse it"
+
+created=true
+kctl apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${namespace}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${pod_name}
+  namespace: ${namespace}
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: app
+      image: ${image}
+      command: ["sleep", "3600"]
+      resources:
+        requests: {memory: 16Mi, cpu: 10m}
+        limits: {memory: 16Mi, cpu: 100m}
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+YAML
+kctl wait --for=condition=Ready "pod/${pod_name}" -n "${namespace}" --timeout=2m >/dev/null ||
+  fail "Pod ${pod_name} did not become ready"
+
+# held prints the number of removed records the collector reports, and fails
+# when the collector reports no removed block at all.
+held() {
+  memlens status --output json > "${work_dir}/status-$1.json" || return 1
+  jq -e -r '.store.removed.held' "${work_dir}/status-$1.json"
+}
+
+listed=false
+for _ in $(seq 1 24); do
+  if memlens top pods -n "${namespace}" --output json 2>/dev/null |
+    jq -e --arg pod "${pod_name}" '[.. | objects | select(.name? == $pod)] | length > 0' >/dev/null; then
+    listed=true
+    break
+  fi
+  sleep 5
+done
+[ "${listed}" = true ] || fail "the collector did not list Pod ${pod_name} in two minutes"
+
+before=$(held before) || fail "status reports no removed block before the Pod is deleted; see status-before.json"
+kctl delete pod "${pod_name}" -n "${namespace}" --wait=true --timeout=1m >/dev/null || fail "Pod ${pod_name} was not deleted"
+
+after=${before}
+for _ in $(seq 1 24); do
+  after=$(held after) || fail "status reports no removed block after the Pod is deleted; see status-after.json"
+  [ "${after}" -gt "${before}" ] && break
+  sleep 5
+done
+[ "${after}" -gt "${before}" ] ||
+  fail "removed records held stayed at ${before} for two minutes after Pod ${pod_name} was deleted; see status-after.json"
+jq -e '.store.removed | .max > 0 and .held <= .max and (.oldestRemovedAt | type == "string")' "${work_dir}/status-after.json" >/dev/null ||
+  fail "the removed block lacks a ceiling or an oldest removal time; see status-after.json"
+memlens status > "${work_dir}/status-after.txt" || fail "status failed in text mode"
+grep -q "records held: ${after} of " "${work_dir}/status-after.txt" ||
+  fail "text status does not report ${after} removed records held; see status-after.txt"
+if memlens top pods -n "${namespace}" --output json | jq -e --arg pod "${pod_name}" '[.. | objects | select(.name? == $pod)] | length > 0' >/dev/null; then
+  fail "the deleted Pod ${pod_name} is still listed as a current Pod"
+fi
+
+echo "removed record check: records held went from ${before} to ${after}"
+outcome=passed
+echo "removed record verification passed"
