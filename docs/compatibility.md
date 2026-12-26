@@ -260,8 +260,12 @@ collector marks every point it takes as `replayed`.
 An agent at schema 10 posting to an older collector negotiates down, sends no
 page and keeps its buffer. An older agent posting to a newer collector sends
 none, and that node's history starts again as before. A reader below schema 10
-is given live points only, exactly as before; the CLI still asks for schema 9,
-so no command shows replayed points yet. Metrics, baselines, `history trends`
-and current readings never use them. No permission, path, port or host mount
+is given live points only, exactly as before. The CLI asks for schema 10:
+`history pod` and the MCP Pod history tool show replayed points, each marked
+(`replayed` in structured output), and `status` reports the replay in
+`store.reliability.history.replay`, an optional block that an older collector
+does not send. Against an older collector the CLI negotiates down and shows
+what it showed before. Metrics, baselines, `history trends` and current
+readings never use replayed points. No permission, path, port or host mount
 changes. See
 [ADR 0039](adr/0039-replay-a-bounded-history-window-from-agents.md).

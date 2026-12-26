@@ -6,9 +6,15 @@ Status: accepted on 26 December 2026 by the merge of pull request 545, with the
 seven recommendations under [Decisions for the owner](#decisions-for-the-owner)
 as written. Implemented: the shared point builder with its differential test,
 the agent's buffer with its bounds, chart values and metrics, the `replay`
-page under snapshot schema 10, and the collector's acceptance rules. Not yet
-built: what the operator sees. Replayed points are stored and marked, and
-served only to a reader at schema 10, which no command is yet.
+page under snapshot schema 10, the collector's acceptance rules, and what the
+operator sees: the `replay` block in history reliability, shown by `status`,
+and replayed points marked by `history pod` and the MCP Pod history tool. Not
+yet built: the replay of removed-container records, and the measurement at
+scale-qualification size.
+
+In a Pod history read the `replay` block describes that Pod's series only:
+`pointsAccepted` is the replayed points held for it, and `pointsRejected` is
+not known per Pod and is zero.
 
 One rule is implemented more strictly than written below. The collector
 accepts a point only if it is older than the **node's** first live snapshot in

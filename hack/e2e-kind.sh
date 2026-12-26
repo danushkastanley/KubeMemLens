@@ -133,7 +133,7 @@ run_history_replay_smoke() {
   if [ "${E2E_RUN_HISTORY_REPLAY_SMOKE:-false}" != true ]; then
     return
   fi
-  REPLAY_CONTEXT="kind-${cluster_name}" REPLAY_KUBECONFIG="${kubeconfig}" REPLAY_COLLECTOR_NAMESPACE="${namespace}" \
+  REPLAY_CONTEXT="kind-${cluster_name}" REPLAY_KUBECONFIG="${kubeconfig}" REPLAY_COLLECTOR_NAMESPACE="${namespace}" REPLAY_CLI="${cli}" \
     REPLAY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/history-replay" \
     REPLAY_ACKNOWLEDGE=restart-the-kube-memlens-collector-once \
     hack/verify-history-replay-kind.sh
