@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/client"
 )
 
@@ -28,21 +29,59 @@ func readRemovedPod(ctx context.Context, reader client.SnapshotReader, namespace
 	return removed, err == nil
 }
 
-func writeRemovedPodExplanation(w io.Writer, output string, removed client.RemovedPod) error {
-	// The Pod is judged at the moment it was last seen, so that an OOM kill
-	// that was recent then is not aged by the time since.
-	if output != "text" {
-		document := podExplanationDocumentAt(removed.Snapshot, removed.LastSeenAt)
-		document.Removed = &removedEvidence{RemovedAt: removed.RemovedAt.UTC(), LastSeenAt: removed.LastSeenAt.UTC()}
-		document.NextCommands = []string{}
-		return writeExplanationDocument(w, output, document)
+// readPodOrRemoved reads a Pod and, when no node reports it, the removed
+// record of it. The second result is nil for a current Pod. The original
+// not-found error is returned when nothing is held either.
+func readPodOrRemoved(ctx context.Context, reader client.SnapshotReader, namespace, name string) (api.PodSnapshot, *client.RemovedPod, error) {
+	pod, err := readPod(ctx, reader, namespace, name)
+	if client.IsNotFound(err) {
+		if removed, found := readRemovedPod(ctx, reader, namespace, name); found {
+			return removed.Snapshot, &removed, nil
+		}
 	}
-	now := time.Now().UTC()
+	return pod, nil, err
+}
+
+func removedEvidenceOf(removed client.RemovedPod) *removedEvidence {
+	return &removedEvidence{RemovedAt: removed.RemovedAt.UTC(), LastSeenAt: removed.LastSeenAt.UTC()}
+}
+
+// removedPodExplanation is the explanation of a removed Pod. The Pod is
+// judged at the moment it was last seen, so that an OOM kill that was recent
+// then is not aged by the time since, and no command is offered for a Pod
+// that no longer exists.
+func removedPodExplanation(removed client.RemovedPod) explanationDocument {
+	document := podExplanationDocumentAt(removed.Snapshot, removed.LastSeenAt)
+	document.Removed = removedEvidenceOf(removed)
+	document.NextCommands = []string{}
+	return document
+}
+
+// removedPodRecommendation is the recommendation for a removed Pod, from its
+// last recorded state and judged when it was last seen. The steps are kept:
+// they concern the workload's settings, which outlive the Pod.
+func removedPodRecommendation(target explanationTarget, removed client.RemovedPod) recommendationDocument {
+	document := podRecommendation(target, removed.Snapshot, removed.LastSeenAt.UTC())
+	document.GeneratedAt = time.Now().UTC()
+	document.Removed = removedEvidenceOf(removed)
+	document.Finding.Caveats = append(document.Finding.Caveats,
+		"No node reports this Pod any more. The steps come from its last recorded state; apply them to its workload or to the Pod that replaced it.")
+	return document
+}
+
+func writeRemovedPodHeader(w io.Writer, removed client.RemovedPod) {
 	fmt.Fprintln(w, "Removed Pod: no node reports this Pod any more.")
-	fmt.Fprintf(w, "  last seen: %s (%s ago)\n", removed.LastSeenAt.UTC().Format(time.RFC3339), formatAgeAt(removed.LastSeenAt, now))
+	fmt.Fprintf(w, "  last seen: %s (%s ago)\n", removed.LastSeenAt.UTC().Format(time.RFC3339), formatAgeAt(removed.LastSeenAt, time.Now().UTC()))
 	fmt.Fprintf(w, "  removed:   %s\n", removed.RemovedAt.UTC().Format(time.RFC3339))
 	fmt.Fprintln(w, "  What follows is its last recorded state, not a current reading.")
 	fmt.Fprintln(w)
+}
+
+func writeRemovedPodExplanation(w io.Writer, output string, removed client.RemovedPod) error {
+	if output != "text" {
+		return writeExplanationDocument(w, output, removedPodExplanation(removed))
+	}
+	writeRemovedPodHeader(w, removed)
 	printPodExplanationBody(w, removed.Snapshot, evidenceClock{at: removed.LastSeenAt.UTC(), relation: "before it was last seen"})
 	return nil
 }

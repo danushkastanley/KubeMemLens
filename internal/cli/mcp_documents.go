@@ -34,9 +34,13 @@ func explanationFor(ctx context.Context, opts client.Options, target explanation
 		if session.Plan.Mode == capability.Restricted {
 			return restrictedExplanation(ctx, session, target, capability.PodScope, scope)
 		}
-		pod, err := readPod(ctx, session.Reader, target.Namespace, target.Name)
+		pod, removed, err := readPodOrRemoved(ctx, session.Reader, target.Namespace, target.Name)
 		if err != nil {
 			return output.Document{}, err
+		}
+		if removed != nil {
+			document := removedPodExplanation(*removed)
+			return deepDocument(kindExplanation, document.GeneratedAt, scope, document, []api.PodSnapshot{pod}), nil
 		}
 		document := podExplanationDocument(pod)
 		return deepDocument(kindExplanation, document.GeneratedAt, scope, document, []api.PodSnapshot{pod}), nil

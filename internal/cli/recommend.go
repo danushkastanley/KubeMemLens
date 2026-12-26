@@ -9,6 +9,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
+	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/profiler"
 	"github.com/danushkastanley/kube-memlens/internal/recommend"
@@ -22,10 +23,13 @@ type recommendationDocument struct {
 	Target        explanationTarget `json:"target"`
 	Finding       findingEvidence   `json:"finding"`
 	// NotRunning lists the Pod's containers that are not running (ADR 0037).
-	NotRunning        []explain.NotRunningContainer `json:"notRunning,omitempty"`
-	Recommendations   []recommend.Recommendation    `json:"recommendations"`
-	ProfilerHandoffs  []profiler.Result             `json:"profilerHandoffs,omitempty"`
-	AutomaticMutation bool                          `json:"automaticMutation"`
+	NotRunning []explain.NotRunningContainer `json:"notRunning,omitempty"`
+	// Removed is set when no node reports the Pod any more and the document
+	// is built from its last recorded state (ADR 0038).
+	Removed           *removedEvidence           `json:"removed,omitempty"`
+	Recommendations   []recommend.Recommendation `json:"recommendations"`
+	ProfilerHandoffs  []profiler.Result          `json:"profilerHandoffs,omitempty"`
+	AutomaticMutation bool                       `json:"automaticMutation"`
 }
 
 func newRecommendCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
@@ -61,11 +65,22 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 				return runRestrictedReport(cmd, session, explanationTarget{Kind: "Pod", Namespace: namespace, Name: args[0]}, capability.PodScope, output, restrictedRecommend)
 			}
 			reader, description := session.Reader, session.Description
+			target := explanationTarget{Kind: "Pod", Namespace: namespace, Name: args[0]}
 			pod, err := readPod(cmd.Context(), reader, namespace, args[0])
+			// A profiler handoff needs a running process, so --profilers
+			// keeps reporting a removed Pod as not found.
+			if client.IsNotFound(err) && !includeProfilers {
+				if removed, found := readRemovedPod(cmd.Context(), reader, namespace, args[0]); found {
+					if output == "text" {
+						writeRemovedPodHeader(cmd.OutOrStdout(), removed)
+					}
+					return writeRecommendationDocument(cmd.OutOrStdout(), output, removedPodRecommendation(target, removed))
+				}
+			}
 			if err != nil {
 				return collectorUnavailableError(opts, description, err)
 			}
-			document := podRecommendation(explanationTarget{Kind: "Pod", Namespace: namespace, Name: args[0]}, pod, time.Now().UTC())
+			document := podRecommendation(target, pod, time.Now().UTC())
 			if includeProfilers {
 				document.SchemaVersion = 4
 				document.ProfilerHandoffs = profiler.ForPods([]api.PodSnapshot{pod}, document.GeneratedAt)
