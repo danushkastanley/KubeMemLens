@@ -103,6 +103,14 @@ agent:
   updateStrategy: {}
   podAnnotations: {}
   affinity: {}
+  historyReplay:
+    # Each agent keeps, in memory only, the Pod history of its own node for
+    # collector.history.duration, so that a replaced collector can get its
+    # history window back. It costs about 6 MiB of agent memory on a 110-Pod
+    # node and is held under 16 MiB. Pods beyond maxPods on one node are not
+    # buffered, and the agent counts them.
+    enabled: true
+    maxPods: 256
   probes:
     # Off by default: the probes need a listener on the Pod address, and the
     # agent otherwise listens only on loopback. It serves /livez and /healthz

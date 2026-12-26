@@ -47,6 +47,36 @@ func TestBoundSnapshotWire(t *testing.T) {
 	}
 }
 
+func TestBoundIngestWireBoundsAReplayPage(t *testing.T) {
+	limits := WireLimits{Containers: 2, ReplaySeries: 2, ReplayPoints: 3}
+	tests := map[string]struct {
+		body string
+		want error
+	}{
+		"no replay":                {body: `{"snapshot":{"containers":[{}]}}`},
+		"null replay":              {body: `{"replay":null}`},
+		"at both limits":           {body: `{"replay":{"series":[{"points":[{},{},{}]},{"points":[{},{},{}]}]}}`},
+		"too many series":          {body: `{"replay":{"series":[{},{},{}]}}`, want: ErrSnapshotReplayLimit},
+		"too many points":          {body: `{"replay":{"series":[{"points":[{},{},{},{}]}]}}`, want: ErrSnapshotReplayLimit},
+		"points in a later series": {body: `{"replay":{"series":[{"points":[{}]},{"points":[0,0,0,0]}]}}`, want: ErrSnapshotReplayLimit},
+		"case-insensitive series":  {body: `{"replay":{"SERIES":[{},{},{}]}}`, want: ErrSnapshotReplayLimit},
+		"escaped points":           {body: `{"replay":{"series":[{"po\u0069nts":[{},{},{},{}]}]}}`, want: ErrSnapshotReplayLimit},
+		"duplicate series key":     {body: `{"replay":{"series":[],"Series":[{},{},{}]}}`, want: ErrSnapshotReplayLimit},
+		"series outside replay":    {body: `{"snapshot":{"series":[{},{},{}]}}`, want: ErrSnapshotReplayLimit},
+		"containers still bound":   {body: `{"snapshot":{"containers":[{},{},{}]},"replay":{"series":[]}}`, want: ErrSnapshotContainerLimit},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			if err := BoundIngestWire([]byte(test.body), limits); !errors.Is(err, test.want) {
+				t.Fatalf("BoundIngestWire = %v, want %v", err, test.want)
+			}
+		})
+	}
+	if err := BoundSnapshotWire([]byte(`{"replay":{"series":[{}]}}`), 2); !errors.Is(err, ErrSnapshotReplayLimit) {
+		t.Fatalf("a caller that gives no replay limits accepted a replay series: %v", err)
+	}
+}
+
 // Any valid document the bound accepts must not decode to more containers, or
 // more not-running containers, than the limit, in either the legacy or the
 // authenticated envelope.
@@ -58,9 +88,11 @@ func FuzzBoundSnapshotWire(f *testing.F) {
 	f.Add([]byte(`{"cont\u0061iners":[null,0,{}],"nodeName":"a\"],["}`), uint8(2))
 	f.Add([]byte(`{"notRunning":[{},{}],"NotRunning":[{},{},{}]}`), uint8(2))
 	f.Add([]byte(`{"snapshot":{"notRunn\u0069ng":[{},null,0]}}`), uint8(2))
+	f.Add([]byte(`{"replay":{"series":[{"points":[{},{},{}]},{"points":[{}]}]}}`), uint8(2))
+	f.Add([]byte(`{"replay":{"Series":[{"po\u0069nts":[null,0,{}]}],"series":[{},{},{}]}}`), uint8(2))
 	f.Fuzz(func(t *testing.T, data []byte, rawLimit uint8) {
 		limit := int(rawLimit % 8)
-		if len(data) > maxFuzzSnapshotBytes || BoundSnapshotWire(data, limit) != nil {
+		if len(data) > maxFuzzSnapshotBytes || BoundIngestWire(data, WireLimits{Containers: limit, ReplaySeries: limit, ReplayPoints: limit}) != nil {
 			return
 		}
 		if !json.Valid(data) {
@@ -78,6 +110,16 @@ func FuzzBoundSnapshotWire(f *testing.F) {
 		if len(authenticated.Snapshot.Containers) > limit || len(authenticated.Snapshot.NotRunning) > limit {
 			t.Fatalf("accepted %d authenticated containers and %d not running with a limit of %d",
 				len(authenticated.Snapshot.Containers), len(authenticated.Snapshot.NotRunning), limit)
+		}
+		if authenticated.Replay != nil {
+			if len(authenticated.Replay.Series) > limit {
+				t.Fatalf("accepted %d replay series with a limit of %d", len(authenticated.Replay.Series), limit)
+			}
+			for _, series := range authenticated.Replay.Series {
+				if len(series.Points) > limit {
+					t.Fatalf("accepted a replay series of %d points with a limit of %d", len(series.Points), limit)
+				}
+			}
 		}
 	})
 }

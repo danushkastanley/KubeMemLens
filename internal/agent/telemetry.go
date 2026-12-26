@@ -27,6 +27,9 @@ type Telemetry struct {
 	infrastructure    int
 	metadataCachePods int
 	reducedPods       int
+	historyBuffer     HistoryBufferStats
+	historyReplayed   uint64
+	historyBufferOn   bool
 	recentScans       [scanHistoryLimit]scanTiming
 }
 
@@ -109,6 +112,7 @@ func (t *Telemetry) renderLocked() string {
 	writeMetricHeader(&b, "kubememlens_agent_metadata_cache_pods", "Pods in the node-filtered KubeMemLens agent metadata cache.", "gauge")
 	fmt.Fprintf(&b, "kubememlens_agent_metadata_cache_pods %d\n", t.metadataCachePods)
 	t.writeReducedMetadataLocked(&b)
+	t.writeHistoryBufferLocked(&b)
 	b.WriteString("# EOF\n")
 	return b.String()
 }

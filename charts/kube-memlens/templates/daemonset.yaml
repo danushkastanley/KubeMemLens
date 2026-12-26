@@ -6,6 +6,9 @@
 {{- fail "security.readOnlyRootFilesystem must remain true for the standard cgroup-read profile" }}
 {{- end }}
 {{- $probes := .Values.agent.probes | default dict }}
+{{- $replay := .Values.agent.historyReplay | default dict }}
+{{- $replayEnabled := true }}
+{{- if hasKey $replay "enabled" }}{{- $replayEnabled = $replay.enabled }}{{- end }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -62,6 +65,25 @@ spec:
             - "--interval={{ .Values.agent.interval }}"
             - "--ingestion-mode=authenticated"
             - "--node-name=$(NODE_NAME)"
+{{- /*
+  The agent's own defaults are the chart's: on, 256 Pods, and the collector's
+  default history window and points. A flag is passed only for a value that
+  differs, so the default arguments stay ones an older agent image accepts
+  when it is rolled back under this chart.
+*/}}
+{{- if not $replayEnabled }}
+            - "--history-replay=false"
+{{- else }}
+{{- if ne (int ($replay.maxPods | default 256)) 256 }}
+            - "--history-replay-max-pods={{ int $replay.maxPods }}"
+{{- end }}
+{{- if ne (int64 (include "kube-memlens.durationMillis" .Values.collector.history.duration)) 900000 }}
+            - "--history-replay-window={{ .Values.collector.history.duration }}"
+{{- end }}
+{{- if ne (int .Values.collector.history.maxPoints) 181 }}
+            - "--history-replay-max-points={{ .Values.collector.history.maxPoints }}"
+{{- end }}
+{{- end }}
 {{- if .Values.agent.metrics.enabled }}
             - "--metrics-listen=127.0.0.1:{{ .Values.agent.metrics.port }}"
 {{- else }}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/collector"
 	"github.com/danushkastanley/kube-memlens/internal/volumecontext"
 )
@@ -19,8 +20,12 @@ func (h *Handler) boundIngestWire(role ProducerRole, body []byte) *IngestionErro
 		}
 		return nil
 	}
-	err := collector.BoundSnapshotWire(body, h.coordinator.opts.Handler.MaxContainers)
-	if errors.Is(err, collector.ErrSnapshotContainerLimit) {
+	err := collector.BoundIngestWire(body, collector.WireLimits{
+		Containers:   h.coordinator.opts.Handler.MaxContainers,
+		ReplaySeries: api.MaxHistoryReplaySeries,
+		ReplayPoints: h.coordinator.store.HistoryMaxPoints(),
+	})
+	if errors.Is(err, collector.ErrSnapshotContainerLimit) || errors.Is(err, collector.ErrSnapshotReplayLimit) {
 		return reject(http.StatusBadRequest, "invalid_snapshot", err.Error(), "invalid_snapshot")
 	}
 	if err != nil {

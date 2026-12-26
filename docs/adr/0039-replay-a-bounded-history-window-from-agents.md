@@ -2,9 +2,20 @@
 
 Date: 26 December 2026
 
-Status: proposed. Merging this pull request accepts the seven recommendations
-under [Decisions for the owner](#decisions-for-the-owner) as written. Nothing
-is built yet.
+Status: accepted on 26 December 2026 by the merge of pull request 545, with the
+seven recommendations under [Decisions for the owner](#decisions-for-the-owner)
+as written. Implemented: the shared point builder with its differential test,
+the agent's buffer with its bounds, chart values and metrics, the `replay`
+page under snapshot schema 10, and the collector's acceptance rules. Not yet
+built: what the operator sees. Replayed points are stored and marked, and
+served only to a reader at schema 10, which no command is yet.
+
+One rule is implemented more strictly than written below. The collector
+accepts a point only if it is older than the **node's** first live snapshot in
+this generation, not the series' first live point. A series' first live point
+is never earlier than its node's, so every point this accepts the written rule
+accepts too. It matches what an agent sends, and it means no point can be
+accepted once that snapshot has left the history window.
 
 This is stage 3 of [ADR 0033](0033-collector-state-across-restarts.md) and
 serves roadmap item B2 (issue 319). ADR 0033 chose the approach on 26 November
@@ -152,6 +163,28 @@ separate value, so the two cannot disagree.
 - **Cost:** agent memory with the buffer full, and bytes sent during a replay,
   measured at the `rc-5000` profile and recorded here before the bounds are
   final, as ADR 0038 did.
+
+### Measured: the agent's buffer
+
+Measured on 26 December 2026 with `HISTORY_BUFFER_MEMORY=1 go test
+./internal/agent -run TestHistoryBufferMemory -v`: Go heap in use with a full
+15-minute window, on macOS arm64, in process. It includes the previous snapshot
+the buffer keeps to take deltas from. It is not the `rc-5000` profile, which
+is still to run once the replay exists.
+
+| Node | Measured | The buffer's own estimate |
+| --- | --- | --- |
+| 110 Pods, one container each | 5.43 MiB | 5.38 MiB |
+| 110 Pods, three containers each | 5.86 MiB | 5.74 MiB |
+| 256 Pods, one container each | 12.60 MiB | 12.52 MiB |
+| 256 Pods, three containers each | 13.62 MiB | 13.35 MiB |
+
+These are above the arithmetic under [What an agent keeps](#what-an-agent-keeps)
+(4.7 MiB and about 11 MiB), for two reasons the arithmetic left out: the
+allocator rounds each 181-point series up to whole pages, and the buffer keeps
+the last snapshot. The 16 MiB ceiling still holds at 256 Pods. The estimate the
+ceiling is enforced on is within 2.1% of the measured heap, and the measurement
+fails if it leaves 90% to 120%.
 
 ## Migration and rollback
 

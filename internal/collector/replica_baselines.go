@@ -125,7 +125,8 @@ func (s *Store) replicaHistory(peer *replicabaseline.Peer, member replicabaselin
 		cutoff = peer.StableSince
 	}
 	peer.HistoryState = replicabaseline.Available
-	for _, point := range series.Points {
+	// A baseline is built only from what this generation saw arrive.
+	for _, point := range withoutReplayed(series.Points) {
 		if point.CapturedAt.Before(cutoff) || point.CapturedAt.After(node.capturedAt) {
 			continue
 		}

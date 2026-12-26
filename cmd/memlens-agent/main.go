@@ -43,6 +43,11 @@ func main() {
 	healthListenAddr := flag.String("health-listen", "", "HTTP listen address for /livez and /healthz only, for kubelet probes; empty disables it")
 	livenessWindow := flag.Duration("liveness-window", 2*time.Minute, "/livez fails when no scan has been attempted for this long")
 	versionOnly := flag.Bool("version", false, "show build information and exit")
+	historyOpts := agent.DefaultHistoryBufferOptions()
+	historyReplay := flag.Bool("history-replay", true, "keep a bounded window of this node's Pod history in memory for replay to a new collector; authenticated ingestion only")
+	flag.IntVar(&historyOpts.MaxPods, "history-replay-max-pods", historyOpts.MaxPods, "maximum Pods whose history is kept for replay")
+	flag.DurationVar(&historyOpts.Window, "history-replay-window", historyOpts.Window, "maximum age of history kept for replay; set it to the collector's history duration")
+	flag.IntVar(&historyOpts.MaxPoints, "history-replay-max-points", historyOpts.MaxPoints, "maximum points kept per Pod for replay; set it to the collector's history points")
 	flag.Parse()
 	if *versionOnly {
 		fmt.Println(buildinfo.Current(runtime.Version(), runtime.GOOS, runtime.GOARCH).String())
@@ -185,6 +190,13 @@ func main() {
 		enrichment.nodeContext = nodeContextCache.Context
 	}
 
+	// Only authenticated ingestion can replay, so only it pays for the buffer.
+	var historyBuffer *agent.HistoryBuffer
+	if *historyReplay && publisher != nil {
+		historyBuffer = agent.NewHistoryBuffer(historyOpts)
+		publisher.ReplayHistoryFrom(historyBuffer)
+	}
+
 	ticker := time.NewTicker(*interval)
 	defer ticker.Stop()
 
@@ -227,6 +239,10 @@ func main() {
 		failureReason := agentFailureReason("")
 		if scanErr != nil {
 			failureReason = boundedScanFailureReason(scanErr)
+		}
+		if scanErr == nil && historyBuffer != nil && snapshotPublishBlockReason(metadataSynced, result) == "" {
+			historyBuffer.Record(result.Snapshot)
+			telemetry.RecordHistoryBuffer(historyBuffer.Stats(), publisher.ReplayedSeries())
 		}
 		posted := false
 		if scanErr == nil && (*collectorURL != "" || publisher != nil) {

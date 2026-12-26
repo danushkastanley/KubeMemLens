@@ -68,11 +68,11 @@ func TestScopedHistoryReliabilityDoesNotExposeOtherNamespaceLoss(t *testing.T) {
 		}
 		_, _ = store.ReplaceNodeSnapshot(api.AgentSnapshot{NodeName: "node-a", CapturedAt: base.Add(time.Duration(index) * time.Second), Containers: containers})
 	}
-	_, teamB := store.ListPodHistoryWithReliability("team-b", "api", "", base.Add(2*time.Second))
+	_, teamB := store.ListPodHistoryWithReliability("team-b", "api", "", base.Add(2*time.Second), api.ReaderSnapshotSchemaVersion)
 	if teamB.DroppedSeries != 0 || teamB.EvictedPoints != 0 || !teamB.LastLossAt.IsZero() {
 		t.Fatalf("unexpected team-b history reliability: %#v", teamB)
 	}
-	_, teamA := store.ListPodHistoryWithReliability("team-a", "api", "", base.Add(2*time.Second))
+	_, teamA := store.ListPodHistoryWithReliability("team-a", "api", "", base.Add(2*time.Second), api.ReaderSnapshotSchemaVersion)
 	if teamA.EvictedPoints != 1 {
 		t.Fatalf("team-a scoped loss missing: %#v", teamA)
 	}
@@ -85,11 +85,11 @@ func TestScopedHistoryReportsBoundedSeriesRejection(t *testing.T) {
 	teamB := api.ContainerSnapshot{Namespace: "team-b", PodName: "api", PodUID: "uid-b", ContainerName: "app", ContainerID: "id-b", NodeName: "node-a"}
 	_, _ = store.ReplaceNodeSnapshot(api.AgentSnapshot{NodeName: "node-a", CapturedAt: base, Containers: []api.ContainerSnapshot{teamA}})
 	_, _ = store.ReplaceNodeSnapshot(api.AgentSnapshot{NodeName: "node-a", CapturedAt: base.Add(time.Second), Containers: []api.ContainerSnapshot{teamA, teamB}})
-	series, reliability := store.ListPodHistoryWithReliability("team-b", "api", "", base.Add(time.Second))
+	series, reliability := store.ListPodHistoryWithReliability("team-b", "api", "", base.Add(time.Second), api.ReaderSnapshotSchemaVersion)
 	if len(series) != 0 || reliability.DroppedSeries != 1 || !reliability.LastLossAt.Equal(base.Add(time.Second)) {
 		t.Fatalf("scoped series rejection = series=%#v reliability=%#v", series, reliability)
 	}
-	_, teamAStatus := store.ListPodHistoryWithReliability("team-a", "api", "", base.Add(time.Second))
+	_, teamAStatus := store.ListPodHistoryWithReliability("team-a", "api", "", base.Add(time.Second), api.ReaderSnapshotSchemaVersion)
 	if teamAStatus.DroppedSeries != 0 || !teamAStatus.LastLossAt.IsZero() {
 		t.Fatalf("team-a saw team-b loss: %#v", teamAStatus)
 	}
@@ -143,7 +143,7 @@ func TestHistoryGapResetsScopedCompleteness(t *testing.T) {
 	snapshot := api.ContainerSnapshot{Namespace: "default", PodName: "api", PodUID: "uid-a", ContainerName: "app", ContainerID: "id-a", NodeName: "node-a"}
 	_, _ = store.ReplaceNodeSnapshot(api.AgentSnapshot{NodeName: "node-a", CapturedAt: base, Containers: []api.ContainerSnapshot{snapshot}})
 	_, _ = store.ReplaceNodeSnapshot(api.AgentSnapshot{NodeName: "node-a", CapturedAt: base.Add(time.Minute), Containers: []api.ContainerSnapshot{snapshot}})
-	_, reliability := store.ListPodHistoryWithReliability("default", "api", "", base.Add(time.Minute))
+	_, reliability := store.ListPodHistoryWithReliability("default", "api", "", base.Add(time.Minute), api.ReaderSnapshotSchemaVersion)
 	if reliability.Completeness != api.EvidencePartial {
 		t.Fatalf("history gap was presented as complete: %#v", reliability)
 	}
@@ -154,7 +154,7 @@ func TestHistoryWithoutCurrentTailNeverBecomesComplete(t *testing.T) {
 	store := NewStoreWithHistory(HistoryOptions{Duration: time.Minute, MaxSeries: 10, MaxPoints: 100, ContinuityGap: 10 * time.Second})
 	snapshot := api.ContainerSnapshot{Namespace: "default", PodName: "api", PodUID: "uid-a", ContainerName: "app", ContainerID: "id-a", NodeName: "node-a"}
 	_, _ = store.ReplaceNodeSnapshot(api.AgentSnapshot{NodeName: "node-a", CapturedAt: base, Containers: []api.ContainerSnapshot{snapshot}})
-	_, reliability := store.ListPodHistoryWithReliability("default", "api", "", base.Add(time.Minute))
+	_, reliability := store.ListPodHistoryWithReliability("default", "api", "", base.Add(time.Minute), api.ReaderSnapshotSchemaVersion)
 	if reliability.Completeness != api.EvidencePartial {
 		t.Fatalf("history without a current tail was presented as complete: %#v", reliability)
 	}

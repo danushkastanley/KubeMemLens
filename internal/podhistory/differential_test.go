@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/danushkastanley/kube-memlens/internal/agent"
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/collector"
 	"github.com/danushkastanley/kube-memlens/internal/model"
@@ -14,10 +15,10 @@ import (
 )
 
 // TestPointsMatchTheCollectorsHistory feeds one node's generated snapshot
-// sequence to a collector store and, as an agent would, to this package with
-// only the previous snapshot kept. Every Pod's points must be identical: an
-// agent that replays its own points (ADR 0039) must hand the collector the
-// points the collector would have built. There are no approved differences.
+// sequence to a collector store and to an agent's history buffer. Every Pod's
+// points must be identical: an agent that replays its own points (ADR 0039)
+// must hand the collector the points the collector would have built. There are
+// no approved differences.
 func TestPointsMatchTheCollectorsHistory(t *testing.T) {
 	for seed := uint64(1); seed <= 200; seed++ {
 		checkSequence(t, seed)
@@ -49,10 +50,7 @@ func checkSequence(t testing.TB, seed uint64) {
 	at := time.Unix(1_700_000_000, 0).UTC()
 	pods := []pod{}
 	next := 0
-	want := map[string][]api.MemoryHistoryPoint{}
-	identity := map[string]pod{}
-	var previous []api.ContainerSnapshot
-	var previousAt time.Time
+	buffer := agent.NewHistoryBuffer(agent.HistoryBufferOptions{Window: time.Hour, MaxPoints: 181, MaxPods: 1000, MaxBytes: 1 << 30})
 	steps := 2 + random.IntN(30)
 	for step := 0; step < steps; step++ {
 		at = at.Add(time.Duration(1+random.IntN(40)) * time.Second)
@@ -72,13 +70,14 @@ func checkSequence(t testing.TB, seed uint64) {
 		if _, err := store.ReplaceNodeSnapshot(snapshot); err != nil {
 			t.Fatalf("seed %d step %d: the collector refused the snapshot: %v", seed, step, err)
 		}
-		current := podhistory.WithDeltas(snapshot, previous, previousAt)
-		for _, sample := range podhistory.Samples(at, current) {
-			want[sample.Key] = append(want[sample.Key], sample.Point)
-			first := sample.Containers[0]
-			identity[sample.Key] = pod{namespace: first.Namespace, name: first.PodName, uid: first.PodUID}
-		}
-		previous, previousAt = current, at
+		buffer.Record(snapshot)
+	}
+	want := map[string][]api.MemoryHistoryPoint{}
+	identity := map[string]pod{}
+	for _, series := range buffer.Series() {
+		key := podhistory.Key(series.Namespace, series.PodName, series.PodUID, series.NodeName)
+		want[key] = series.Points
+		identity[key] = pod{namespace: series.Namespace, name: series.PodName, uid: series.PodUID}
 	}
 	got := map[string][]api.MemoryHistoryPoint{}
 	seen := map[string]bool{}
@@ -92,11 +91,11 @@ func checkSequence(t testing.TB, seed uint64) {
 		}
 	}
 	if len(got) != len(want) {
-		t.Fatalf("seed %d: the collector holds %d series, this package built %d", seed, len(got), len(want))
+		t.Fatalf("seed %d: the collector holds %d series, the agent buffer holds %d", seed, len(got), len(want))
 	}
 	for key, points := range want {
 		if !reflect.DeepEqual(got[key], points) {
-			t.Fatalf("seed %d: Pod %q differs\ncollector: %+v\npodhistory: %+v", seed, identity[key].namespace+"/"+identity[key].name, got[key], points)
+			t.Fatalf("seed %d: Pod %q differs\ncollector: %+v\nagent buffer: %+v", seed, identity[key].namespace+"/"+identity[key].name, got[key], points)
 		}
 	}
 }

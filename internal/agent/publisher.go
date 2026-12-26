@@ -27,6 +27,22 @@ type SnapshotPublisher struct {
 	epoch         string
 	sequence      uint64
 	schemaVersion int
+	replay        historyReplay
+}
+
+// ReplayHistoryFrom makes the publisher send the buffer's Pod history to each
+// new collector generation, a page beside each snapshot.
+func (p *SnapshotPublisher) ReplayHistoryFrom(buffer *HistoryBuffer) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.replay.source = buffer
+}
+
+// ReplayedSeries is how many Pod series collectors have accepted a post for.
+func (p *SnapshotPublisher) ReplayedSeries() uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.replay.series
 }
 
 func NewSnapshotPublisher(config *rest.Config) (*SnapshotPublisher, error) {
@@ -64,6 +80,7 @@ func (p *SnapshotPublisher) Publish(ctx context.Context, nodeUID string, snapsho
 		if err := p.refreshEpoch(ctx); err != nil {
 			return err
 		}
+		p.replay.start()
 	}
 	if p.sequence == math.MaxUint64 {
 		return fmt.Errorf("authenticated ingestion sequence is exhausted")
@@ -75,6 +92,7 @@ func (p *SnapshotPublisher) Publish(ctx context.Context, nodeUID string, snapsho
 		Epoch:    p.epoch,
 		Sequence: p.sequence,
 		Snapshot: snapshot,
+		Replay:   p.replay.page(p.schemaVersion),
 	}
 	response, apiErr, err := p.postWithRetry(ctx, request)
 	if err != nil {
@@ -88,6 +106,11 @@ func (p *SnapshotPublisher) Publish(ctx context.Context, nodeUID string, snapsho
 		// A rolled-back strict decoder can reject schema 2 before inspecting
 		// the epoch. Retry only when negotiation confirms a changed contract.
 		if p.epoch != previousEpoch || p.schemaVersion != previousSchema {
+			if p.epoch != previousEpoch {
+				// A new generation: its replay starts on the post after this.
+				p.replay.start()
+				request.Replay = nil
+			}
 			request.Epoch = p.epoch
 			response, apiErr, err = p.postWithRetry(ctx, request)
 		}
@@ -96,11 +119,19 @@ func (p *SnapshotPublisher) Publish(ctx context.Context, nodeUID string, snapsho
 		return err
 	}
 	if apiErr != nil {
+		// A replay is best effort. If the collector refuses a post that
+		// carried a page, the page is not tried again: it must not cost the
+		// node more than this one snapshot. A collector that is only
+		// unavailable has refused nothing, and gets the page again.
+		if request.Replay != nil && !transientHTTPFailure(apiErr.Status, nil) {
+			p.replay.active = false
+		}
 		return fmt.Errorf("authenticated ingestion rejected request: code=%s status=%d", apiErr.Code, apiErr.Status)
 	}
 	if !response.Accepted || response.APIVersion != api.MemoryAPIGroup+"/"+api.MemoryAPIVersion || response.Kind != "NodeSnapshotResult" {
 		return fmt.Errorf("authenticated ingestion returned an invalid success response")
 	}
+	p.replay.accepted(snapshot.CapturedAt, request.Replay)
 	return nil
 }
 

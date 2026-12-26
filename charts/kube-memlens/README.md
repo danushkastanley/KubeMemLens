@@ -185,6 +185,8 @@ Values from pre-v1 rollback charts such as `agent.ingestionMode`, `agent.collect
 | `agent.podAnnotations` | empty | Annotations for agent Pods |
 | `agent.affinity` | empty | Affinity for agent Pods, in addition to `agent.nodeSelector` |
 | `agent.probes.enabled` | `false` | Liveness and readiness probes for the agent. See [Agent probes](#agent-probes) |
+| `agent.historyReplay.enabled` | `true` | Each agent keeps its node's Pod history in memory for `collector.history.duration`, about 6 MiB on a 110-Pod node and held under 16 MiB. See [reliability](../../docs/reliability.md#history-and-restart-semantics) |
+| `agent.historyReplay.maxPods` | `256` | Pods buffered per node. Further Pods are not buffered, and the agent counts them |
 | `image.pullSecrets` | empty | Pull secrets for every Pod that runs the project image |
 | `collector.nodeSelector` | `{}` | Additional placement labels; `kubernetes.io/os: linux` is always required |
 | `collector.replicas` | `1` | Required single in-memory collector |

@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-const CurrentSnapshotSchemaVersion = NotRunningSnapshotSchemaVersion
+const CurrentSnapshotSchemaVersion = HistoryReplaySnapshotSchemaVersion
 const CurrentIncidentSchemaVersion = 2
 const CurrentExplanationSchemaVersion = 3
 const CurrentRecommendationSchemaVersion = 1
@@ -228,6 +228,9 @@ type MemoryHistoryPoint struct {
 	PageScanDelta          uint64    `json:"pageScanDelta"`
 	PageStealDelta         uint64    `json:"pageStealDelta"`
 	MajorFaultsDelta       uint64    `json:"majorFaultsDelta"`
+	// Replayed marks a point an agent replayed to this collector generation
+	// (ADR 0039). The collector did not see it arrive live.
+	Replayed bool `json:"replayed,omitempty"`
 }
 
 type IncidentBundle struct {
@@ -273,6 +276,8 @@ type NodeSnapshotRequest struct {
 	Epoch             string        `json:"epoch"`
 	Sequence          uint64        `json:"sequence"`
 	Snapshot          AgentSnapshot `json:"snapshot"`
+	// Replay is set only at HistoryReplaySnapshotSchemaVersion or later.
+	Replay *HistoryReplayPage `json:"replay,omitempty"`
 }
 
 type NodeSnapshotResponse struct {

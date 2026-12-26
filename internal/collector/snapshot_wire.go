@@ -14,16 +14,31 @@ var (
 	ErrSnapshotWire           = errors.New("invalid snapshot JSON")
 	ErrSnapshotContainerLimit = errors.New("containers exceeds maximum")
 
+	ErrSnapshotReplayLimit = errors.New("replay exceeds maximum")
+
 	// Both lists of container records are bounded: a NotRunning entry is
 	// smaller than a container but still a typed record per element.
-	boundedKeys = [][]byte{[]byte("containers"), []byte("notRunning")}
+	containerKeys = [][]byte{[]byte("containers"), []byte("notRunning")}
+	// A replay page (ADR 0039) is a list of series, each a list of points.
+	seriesKey = []byte("series")
+	pointsKey = []byte("points")
 )
+
+// WireLimits bounds the arrays of an ingest request that decode to large
+// typed records. A zero ReplaySeries or ReplayPoints refuses any element.
+type WireLimits struct {
+	Containers   int
+	ReplaySeries int
+	ReplayPoints int
+}
 
 type wireFrame struct {
 	array       bool
 	bounded     bool
 	expectValue bool
 	count       int
+	limit       int
+	exceeded    error
 }
 
 // BoundSnapshotWire checks the container count on the wire form. A few bytes
@@ -37,10 +52,18 @@ type wireFrame struct {
 // only has to count correctly for valid JSON: the typed decoder validates
 // syntax before it allocates, and still classifies malformed documents.
 func BoundSnapshotWire(data []byte, maxContainers int) error {
+	return BoundIngestWire(data, WireLimits{Containers: maxContainers})
+}
+
+// BoundIngestWire is BoundSnapshotWire for a request that may carry a replay
+// page: every array under any spelling of "series" or "points" is bounded as
+// well, at any depth, because a three-byte element decodes to a typed history
+// point of a few hundred bytes.
+func BoundIngestWire(data []byte, limits WireLimits) error {
 	var frames [maxSnapshotWireDepth]wireFrame
 	depth := 0
 	var lastString []byte
-	containersNext := false
+	var next wireFrame
 
 	for index := 0; index < len(data); index++ {
 		char := data[index]
@@ -48,7 +71,10 @@ func BoundSnapshotWire(data []byte, maxContainers int) error {
 		case ' ', '\t', '\r', '\n':
 			continue
 		case ':':
-			containersNext = depth > 0 && !frames[depth-1].array && isBoundedKey(lastString)
+			next = wireFrame{}
+			if depth > 0 && !frames[depth-1].array {
+				next = limits.frameFor(lastString)
+			}
 			continue
 		case ',':
 			if depth > 0 {
@@ -64,8 +90,8 @@ func BoundSnapshotWire(data []byte, maxContainers int) error {
 				frame := &frames[depth-1]
 				frame.expectValue = false
 				frame.count++
-				if frame.bounded && frame.count > maxContainers {
-					return fmt.Errorf("%w of %d", ErrSnapshotContainerLimit, maxContainers)
+				if frame.bounded && frame.count > frame.limit {
+					return fmt.Errorf("%w of %d", frame.exceeded, frame.limit)
 				}
 			}
 			switch char {
@@ -80,13 +106,13 @@ func BoundSnapshotWire(data []byte, maxContainers int) error {
 				if depth == maxSnapshotWireDepth {
 					return ErrSnapshotWire
 				}
-				frames[depth] = wireFrame{array: char == '[', bounded: char == '[' && containersNext, expectValue: true}
+				frames[depth] = wireFrame{array: char == '[', bounded: char == '[' && next.bounded, expectValue: true, limit: next.limit, exceeded: next.exceeded}
 				depth++
 			default:
 				index = scalarEnd(data, index)
 			}
 		}
-		containersNext = false
+		next = wireFrame{}
 	}
 	if depth != 0 {
 		return ErrSnapshotWire
@@ -120,13 +146,20 @@ func scalarEnd(data []byte, start int) int {
 	return len(data) - 1
 }
 
-func isBoundedKey(raw []byte) bool {
-	for _, key := range boundedKeys {
+// frameFor returns the bound for the array that follows an object key.
+func (l WireLimits) frameFor(raw []byte) wireFrame {
+	for _, key := range containerKeys {
 		if isKey(raw, key) {
-			return true
+			return wireFrame{bounded: true, limit: l.Containers, exceeded: ErrSnapshotContainerLimit}
 		}
 	}
-	return false
+	if isKey(raw, seriesKey) {
+		return wireFrame{bounded: true, limit: l.ReplaySeries, exceeded: ErrSnapshotReplayLimit}
+	}
+	if isKey(raw, pointsKey) {
+		return wireFrame{bounded: true, limit: l.ReplayPoints, exceeded: ErrSnapshotReplayLimit}
+	}
+	return wireFrame{}
 }
 
 func isKey(raw, name []byte) bool {
