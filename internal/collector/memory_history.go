@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/memoryhistory"
+	"github.com/danushkastanley/kube-memlens/internal/podhistory"
 )
 
 type localMemoryHistory struct{ store *Store }
@@ -43,7 +44,7 @@ func (p *localMemoryHistory) Query(ctx context.Context, s memoryhistory.Selectio
 			return memoryhistory.Report{}, ctx.Err()
 		}
 		target := series.Target
-		key := historyKey(target.Namespace, target.Pod, target.PodUID, target.Node)
+		key := podhistory.Key(target.Namespace, target.Pod, target.PodUID, target.Node)
 		if seen[key] {
 			continue
 		}
@@ -77,7 +78,7 @@ func (s *Store) retainedPodMemory(target memoryhistory.Target, q memoryhistory.Q
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.history.prune(now)
-	key := historyKey(target.Namespace, target.Pod, target.PodUID, target.Node)
+	key := podhistory.Key(target.Namespace, target.Pod, target.PodUID, target.Node)
 	series := s.history.series[key]
 	if series == nil {
 		return nil, true

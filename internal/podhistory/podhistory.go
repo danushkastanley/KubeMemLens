@@ -26,7 +26,8 @@ func Key(namespace, podName, podUID, nodeName string) string {
 }
 
 // SameContainerInstance reports whether two records describe one running
-// instance of a container, so that counters can be compared between them.
+// instance of a container, so that counters can be compared between them. A
+// runtime ID alone cannot transfer cumulative evidence between Pod lifetimes.
 func SameContainerInstance(a, b api.ContainerSnapshot) bool {
 	return a.ContainerID == b.ContainerID && a.PodUID == b.PodUID &&
 		a.Namespace == b.Namespace && a.PodName == b.PodName &&

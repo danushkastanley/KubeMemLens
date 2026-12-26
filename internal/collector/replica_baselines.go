@@ -6,6 +6,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/model"
+	"github.com/danushkastanley/kube-memlens/internal/podhistory"
 	"github.com/danushkastanley/kube-memlens/internal/replicabaseline"
 )
 
@@ -111,7 +112,7 @@ func replicaResourcesMatch(wanted replicabaseline.Container, got api.ContainerCo
 }
 
 func (s *Store) replicaHistory(peer *replicabaseline.Peer, member replicabaseline.Member, node nodeSnapshot, containers []api.ContainerSnapshot) {
-	key := historyKey(member.Object.Namespace, member.Object.Name, member.Object.UID, member.Node)
+	key := podhistory.Key(member.Object.Namespace, member.Object.Name, member.Object.UID, member.Node)
 	coverage, series := s.history.coverage[key], s.history.series[key]
 	if coverage == nil || series == nil || coverage.replica.fingerprint != replicaFingerprint(node.uid, containers) || coverage.replica.since.IsZero() {
 		return

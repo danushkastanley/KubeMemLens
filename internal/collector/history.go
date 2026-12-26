@@ -2,11 +2,10 @@ package collector
 
 import (
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
-	"github.com/danushkastanley/kube-memlens/internal/model"
+	"github.com/danushkastanley/kube-memlens/internal/podhistory"
 )
 
 type HistoryOptions struct {
@@ -76,21 +75,8 @@ func newHistoryStore(opts HistoryOptions) *historyStore {
 
 func (h *historyStore) record(capturedAt time.Time, containers []api.ContainerSnapshot, nodeUID string) {
 	h.prune(capturedAt)
-	byPod := map[string][]api.ContainerSnapshot{}
-	for _, container := range containers {
-		if container.Namespace == "" || container.PodName == "" || container.PodUID == "" {
-			continue
-		}
-		key := historyKey(container.Namespace, container.PodName, container.PodUID, container.NodeName)
-		byPod[key] = append(byPod[key], container)
-	}
-	keys := make([]string, 0, len(byPod))
-	for key := range byPod {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		containers := byPod[key]
+	for _, sample := range podhistory.Samples(capturedAt, containers) {
+		key, containers := sample.Key, sample.Containers
 		series := h.series[key]
 		if series == nil {
 			if len(h.series) >= h.opts.MaxSeries {
@@ -118,12 +104,7 @@ func (h *historyStore) record(capturedAt time.Time, containers []api.ContainerSn
 		if capturedAt.After(coverage.lastRecordedAt) {
 			coverage.lastRecordedAt = capturedAt
 		}
-		memories := make([]model.MemoryBreakdown, 0, len(containers))
-		for _, container := range containers {
-			memories = append(memories, container.Memory)
-		}
-		memory := model.SumMemory(series.Namespace+"/"+series.PodName, memories)
-		point := historyPoint(capturedAt, memory)
+		point := sample.Point
 		if len(series.Points) > 0 && series.Points[len(series.Points)-1].CapturedAt.Equal(capturedAt) {
 			series.Points[len(series.Points)-1] = point
 		} else {
@@ -280,28 +261,4 @@ func (h *historyStore) recordDrop(key string, container api.ContainerSnapshot, c
 	}
 	dropped.count++
 	dropped.lastLossAt = capturedAt
-}
-
-func historyPoint(capturedAt time.Time, memory model.MemoryBreakdown) api.MemoryHistoryPoint {
-	oom, oomKill, high, maxEvents := memory.RecentEventCounts()
-	return api.MemoryHistoryPoint{
-		CapturedAt: capturedAt, TotalBytes: memory.TotalBytes, AnonBytes: memory.AnonBytes,
-		FileCacheBytes: memory.FileCacheBytes(), ShmemBytes: memory.ShmemBytes,
-		SlabReclaimableBytes: memory.SlabReclaimableBytes, SlabUnreclaimableBytes: memory.SlabUnreclaimableBytes,
-		KernelBytes: memory.KernelBytes, SocketBytes: memory.SocketBytes, PageTableBytes: memory.PageTableBytes,
-		FileMappedBytes: memory.FileMappedBytes, AnonTHPBytes: memory.AnonTHPBytes,
-		FileTHPBytes: memory.FileTHPBytes, ShmemTHPBytes: memory.ShmemTHPBytes,
-		ResidualBytes: memory.ResidualBytes(),
-		SwapBytes:     memory.SwapCurrentBytes, PeakBytes: memory.PeakBytes,
-		PSISomeAvg10: memory.PSISomeAvg10, PSIFullAvg10: memory.PSIFullAvg10,
-		OOMEventsDelta: oom, OOMKillEventsDelta: oomKill, HighEventsDelta: high, MaxEventsDelta: maxEvents,
-		ReclaimDeltasKnown: memory.ReclaimDeltasKnown,
-		RefaultAnonDelta:   memory.RefaultAnonDelta, RefaultFileDelta: memory.RefaultFileDelta,
-		PageScanDelta: memory.PageScanDelta, PageStealDelta: memory.PageStealDelta,
-		MajorFaultsDelta: memory.MajorPageFaultsDelta,
-	}
-}
-
-func historyKey(namespace, podName, podUID, nodeName string) string {
-	return strings.Join([]string{namespace, podName, podUID, nodeName}, "\x00")
 }
