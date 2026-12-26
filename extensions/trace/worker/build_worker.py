@@ -15,7 +15,7 @@ from worker_dependencies import verify as verify_dependencies
 
 ROOT = Path(__file__).resolve().parents[3]
 WORKER = ROOT / "extensions/trace/worker"
-BUILDER = "golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1"
+BUILDER = "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa"
 BUILD_FLAGS = ["-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid="]
 
 
