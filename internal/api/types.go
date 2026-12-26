@@ -369,6 +369,20 @@ type DebugStore struct {
 	HistorySeries    int                  `json:"historySeries"`
 	HistoryPoints    int                  `json:"historyPoints"`
 	Reliability      CollectorReliability `json:"reliability"`
+	// Removed is absent from a collector that keeps no removed records, which
+	// is different from a collector that keeps them and holds none.
+	Removed *RemovedDebug `json:"removed,omitempty"`
+}
+
+// RemovedDebug counts the last evidence a collector keeps of containers its
+// nodes no longer report (ADR 0038). The records themselves are not here.
+type RemovedDebug struct {
+	Held int `json:"held"`
+	Max  int `json:"max"`
+	// Dropped counts records deleted at the ceiling in this generation, not
+	// those that reached the end of their retention.
+	Dropped         uint64     `json:"dropped"`
+	OldestRemovedAt *time.Time `json:"oldestRemovedAt,omitempty"`
 }
 
 type EvidenceFreshness string
