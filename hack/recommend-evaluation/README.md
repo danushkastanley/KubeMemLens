@@ -29,6 +29,8 @@ test requires new production IDs to enter this inventory. Every non-safety rule
 needs positive and negative labels. The read-only guard needs positive coverage
 and has a dedicated missing-guard regression.
 
+Three synthetic cases added with ADR 0040 cover `investigate-eviction`: a Pod evicted for memory under node pressure, one evicted for its own storage limit, and one whose eviction message is unclassified after an OOM kill, where the eviction outranks the kill. The not-running case under node pressure now prohibits `investigate-eviction`, as its negative label.
+
 Each case labels diagnosis, confidence, expected next-check IDs, prohibited IDs
 and abstention. Labels are written before evaluating the cases. Input DTOs carry
 only numbers, explicit missing values and closed state vocabularies. Adapters call

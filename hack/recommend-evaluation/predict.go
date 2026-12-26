@@ -60,7 +60,21 @@ func fixturePod(in Memory) api.PodSnapshot {
 	if in.NodePressure {
 		pod.Context.NodeMemoryPressure = "True"
 	}
-	return withNotRunning(pod, in)
+	return withEviction(withNotRunning(pod, in), in)
+}
+
+// withEviction marks the Pod as evicted, as the agent would classify the
+// kubelet's message (ADR 0040).
+func withEviction(pod api.PodSnapshot, in Memory) api.PodSnapshot {
+	switch in.Evicted {
+	case "node-pressure-memory":
+		pod.Context.Disruption = api.PodDisruption{Evicted: true, EvictionResource: "memory", EvictionCause: api.EvictionCauseNodePressure, DisruptionReason: "TerminationByKubelet"}
+	case "pod-limit-storage":
+		pod.Context.Disruption = api.PodDisruption{Evicted: true, EvictionResource: "ephemeral-storage", EvictionCause: api.EvictionCausePodLimit}
+	case "unclassified":
+		pod.Context.Disruption = api.PodDisruption{Evicted: true, EvictionResource: api.EvictionResourceUnknown, EvictionCause: api.EvictionCauseUnknown}
+	}
+	return pod
 }
 
 func predict(c Case) (Prediction, error) {
