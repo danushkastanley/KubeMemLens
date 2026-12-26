@@ -109,6 +109,41 @@ about 5 MiB against the collector's 256 Mi limit. This is an estimate. Issue
 bound is documented as final, and the count is lowered if the measurement says
 so.
 
+#### Measured on 26 December 2026
+
+`TestRemovedRecordMemory` in `internal/collector` fills the store with 2,000
+records and reads the Go heap after a collection, with the store full and
+again after every record has expired (darwin/arm64, Go 1.27.5; run it with
+`REMOVED_MEMORY=1`). Two runs agreed to 0.01 MiB.
+
+| Record shape | Heap held by 2,000 records | Per record |
+| --- | --- | --- |
+| Density profile: sleeping Pod, 2 labels | 5.80 MiB | 2.97 KiB |
+| Typical workload: 8 labels | 6.62 MiB | 3.39 KiB |
+| Label-heavy workload: 25 labels | 11.49 MiB | 5.88 KiB |
+| Largest record the collector accepts: 64 labels of 253-byte keys and values, a 4,096-byte cgroup path | 87.07 MiB | 44.58 KiB |
+
+What this says:
+
+- The 2.5 KiB estimate was low. A record of the density profile's shape costs
+  about 3 KiB, so a full store is about 5.8 MiB of heap.
+- Against the last `rc-5000` result (collector p95 159.7 MiB, 62.4% of the
+  256 MiB limit, budget 70%, so 19.5 MiB of headroom), 5.8 MiB of live heap
+  fits. The collector sets no `GOMEMLIMIT`, so the runtime may hold up to about
+  twice that before it collects; 11.6 MiB still fits. This is arithmetic on a
+  published result and an in-process measurement, not an `rc-5000` run.
+- **The count does not bound the bytes.** A record is as large as the
+  container entry it copies, and labels dominate. A label-heavy workload
+  already uses the `rc-5000` headroom, and the largest records the collector
+  accepts would hold 87 MiB in the removed store alone, a third of the
+  collector's limit. The table under Bounds says bytes are "not enforced
+  separately"; this measurement says they need to be.
+
+Not measured: the `rc-5000` profile itself with the store full. Its reviewed
+workload replaces 10 Pods of 50 containers, so it can make 500 removed records
+and no more; filling the store needs a change to that profile, which is a
+reviewed artefact.
+
 ### How it is reported
 
 Removed evidence is always labelled as removed. It is never summed into a
