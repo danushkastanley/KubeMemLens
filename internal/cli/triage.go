@@ -26,6 +26,9 @@ type triageFlags struct {
 	from                                 string
 	allNamespaces                        bool
 	limit                                int
+	// since asks for the Pods removed in that time whose last recorded state
+	// was an OOM kill or an eviction (ADR 0040). Zero asks for none.
+	since time.Duration
 	// limitSet and namespaceSet say whether the caller gave --limit and
 	// --namespace, which changes the size budget and a capture's scope.
 	limitSet, namespaceSet bool
@@ -38,7 +41,8 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 		Short: "Rank memory findings across a namespace, Node, workload or the cluster",
 		Long: "Rank memory findings from one read of the authorised scope. Each finding is the diagnosis explain gives " +
 			"for that Pod; healthy Pods and memory composition are counted, not listed. Without deep access it uses restricted " +
-			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit.\n\n" +
+			"evidence: recent OOM kills, Node memory pressure and working set near a container's limit. With --since, Pods " +
+			"that were removed after an OOM kill or an eviction are listed after the findings; they are not ranked.\n\n" +
 			output.ExitStatusHelp("success, whether or not findings are listed and when evidence is partial") + "\n" +
 			"With -o json or -o yaml, a failure writes an Error document to stdout; the name in brackets is its data.code.",
 		Args: func(_ *cobra.Command, args []string) error {
@@ -60,6 +64,7 @@ func newTriageCommand(collectorOptions collectorOptionsProvider) *cobra.Command 
 	cmd.Flags().IntVar(&flags.limit, "limit", triage.DefaultLimit, "most findings to list (1-1000); without it, JSON and YAML stay under 32 KiB")
 	cmd.Flags().StringVar(&flags.detail, "detail", "summary", "summary, or full to add each finding's explanation document to JSON or YAML")
 	cmd.Flags().StringVarP(&flags.output, "output", "o", "text", "output format: text, json or yaml")
+	cmd.Flags().DurationVar(&flags.since, "since", 0, "also list Pods removed in this time whose last recorded state was an OOM kill or an eviction, up to 1h (for example 30m); they are not ranked")
 	cmd.Flags().StringVar(&flags.from, "from", "", "triage a deep or restricted incident capture instead of the cluster; every namespace unless -n is given")
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &output.ExitError{Code: output.ExitUsage, Err: err}
@@ -103,6 +108,8 @@ func (f triageFlags) triageOptions() (triage.Options, error) {
 		return opts, output.InvalidArgument("invalid --detail %q, want summary or full", f.detail)
 	case f.detail == "full" && f.output == "text":
 		return opts, output.InvalidArgument("--detail full adds explanation documents to JSON or YAML; use -o json or -o yaml")
+	case f.since < 0 || f.since > triage.MaxRemovedSince:
+		return opts, output.InvalidArgument("--since must be between 0 and %s, the time removed Pods are kept, got %s", triage.MaxRemovedSince, f.since)
 	case f.limit < 1 || f.limit > 1000:
 		return opts, output.InvalidArgument("--limit must be between 1 and 1000, got %d", f.limit)
 	case opts.GroupBy != triage.GroupByWorkload && opts.GroupBy != triage.GroupByPod:

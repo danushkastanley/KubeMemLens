@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
@@ -74,7 +75,40 @@ func buildTriage(ctx context.Context, collectorOptions collectorOptionsProvider,
 	opts.Commands = triage.CommandsDeep
 	result := triage.Build(pods, opts, now)
 	coverage := triageCoverage(ctx, reader, flags.allNamespaces, result.Report.Summary)
-	return composeTriage(flags, result, triageSource{source: output.SourceDeep, scope: scope, coverage: coverage, explanations: true, clock: now})
+	source := triageSource{source: output.SourceDeep, scope: scope, coverage: coverage, explanations: true, clock: now}
+	if flags.since > 0 {
+		removed, warning := removedSection(ctx, reader, flags.since, opts)
+		result.Report.Removed = removed
+		if warning != nil {
+			source.warnings = append(source.warnings, *warning)
+		}
+	}
+	return composeTriage(flags, result, source)
+}
+
+// removedNotAvailable is the warning for a --since that the evidence cannot
+// answer: removed Pods are kept by the collector only.
+func removedNotAvailable(message string) *output.Warning {
+	return &output.Warning{Code: "removed-pods-not-available", Message: message}
+}
+
+// removedSection reads the removed Pods of the scope. A collector that does
+// not serve the list, or a caller refused it, gives a warning and no section:
+// an empty list would say that nothing was removed.
+func removedSection(ctx context.Context, reader client.SnapshotReader, since time.Duration, opts triage.Options) (*triage.Removed, *output.Warning) {
+	lister, ok := reader.(client.RemovedPodsReader)
+	if !ok {
+		return nil, removedNotAvailable("This connection cannot list removed Pods, so --since was not answered.")
+	}
+	list, err := lister.RemovedPods(ctx, since)
+	if err != nil {
+		return nil, removedNotAvailable("The collector did not return removed Pods, so --since was not answered. It may be older than this command.")
+	}
+	inputs := make([]triage.RemovedPodInput, len(list.Pods))
+	for index, removed := range list.Pods {
+		inputs[index] = triage.RemovedPodInput{RemovedAt: removed.RemovedAt, LastSeenAt: removed.LastSeenAt, Pod: removed.Snapshot}
+	}
+	return triage.BuildRemoved(inputs, list.NotListed, since, opts), nil
 }
 
 // triageSource is what the document says about where its evidence came from.
@@ -98,6 +132,9 @@ func composeTriage(flags triageFlags, result triage.Result, from triageSource) (
 		result.Report.NextCommands = coverageCommands(flags, from.source)
 	}
 	base := append([]output.Warning{}, from.warnings...)
+	if flags.since > 0 && result.Report.Removed == nil && !slices.ContainsFunc(base, func(w output.Warning) bool { return w.Code == "removed-pods-not-available" }) {
+		base = append(base, *removedNotAvailable("Removed Pods are kept by the collector, so --since was not answered from this evidence."))
+	}
 	if flags.selector != "" {
 		base = append(base, output.Warning{Code: "label-selector-client-side",
 			Message: "Labels are matched after the read; a Pod with more than 64 labels may not match."})

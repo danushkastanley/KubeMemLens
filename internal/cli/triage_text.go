@@ -43,6 +43,9 @@ func printTriage(w io.Writer, doc output.Document, report triage.Report, capture
 	fmt.Fprintf(w, "Pods seen: %d, with findings: %d. Not listed: %s.\n",
 		report.Summary.PodsSeen, report.Summary.PodsWithFindings, countsText(report.Summary.NotListedByDiagnosis))
 	fmt.Fprintf(w, "Coverage: %s, %s%s.\n", doc.Coverage.Completeness, doc.Coverage.Freshness, coverageDetail(doc.Coverage))
+	if err := printRemovedPods(w, report.Removed); err != nil {
+		return err
+	}
 	for _, cut := range doc.Truncation {
 		if cut.Field == "data.findings" {
 			fmt.Fprintf(w, "Showing %d of %d findings.%s\n", cut.Returned, valueOr(cut.Available, cut.Returned), commandsText(cut.NextCommands))
@@ -175,4 +178,64 @@ func valueOr(value *int, fallback int) int {
 		return fallback
 	}
 	return *value
+}
+
+// printRemovedPods lists the Pods removed after an OOM kill or an eviction.
+// They are set apart from the ranking: none of this is a current reading.
+func printRemovedPods(w io.Writer, removed *triage.Removed) error {
+	if removed == nil {
+		return nil
+	}
+	fmt.Fprintln(w)
+	if len(removed.Pods) == 0 {
+		fmt.Fprintf(w, "Removed in the last %s after an OOM kill or an eviction: none on record.\n", shortDuration(removed.Since))
+		return nil
+	}
+	fmt.Fprintf(w, "Removed in the last %s after an OOM kill or an eviction (last recorded state, not ranked):\n", shortDuration(removed.Since))
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "REMOVED (UTC)\tOUTCOME\tPOD\tWORKLOAD\tNODE")
+	for _, pod := range removed.Pods {
+		workload, node := "-", "-"
+		if pod.Workload != nil {
+			workload = pod.Workload.Kind + "/" + pod.Workload.Name
+		}
+		if pod.Node != "" {
+			node = pod.Node
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s/%s\t%s\t%s\n", pod.RemovedAt.UTC().Format("15:04:05"), removedOutcomeText(pod.Outcome, pod.EvictionResource),
+			pod.Target.Namespace, pod.Target.Name, workload, node)
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	if removed.PodsNotListed > 0 {
+		fmt.Fprintf(w, "%d more not listed; narrow the scope or shorten --since.\n", removed.PodsNotListed)
+	}
+	fmt.Fprintln(w, "Run kubectl memlens explain pod <name> -n <namespace> for a Pod's last recorded state.")
+	return nil
+}
+
+// removedOutcomeText words an outcome for a person.
+func removedOutcomeText(outcome, evictionResource string) string {
+	switch {
+	case outcome == api.RemovedOutcomeEvicted && evictionResource != "" && evictionResource != api.EvictionResourceUnknown:
+		return "evicted (" + evictionResource + ")"
+	case outcome == api.RemovedOutcomeEvicted:
+		return "evicted"
+	case outcome == api.RemovedOutcomeOOMKilled:
+		return "OOM killed"
+	default:
+		return "neither an OOM kill nor an eviction"
+	}
+}
+
+// shortDuration drops the zero units Go prints: 30m0s reads as 30m.
+func shortDuration(value string) string {
+	if strings.HasSuffix(value, "m0s") {
+		value = strings.TrimSuffix(value, "0s")
+	}
+	if strings.HasSuffix(value, "h0m") {
+		value = strings.TrimSuffix(value, "0m")
+	}
+	return value
 }

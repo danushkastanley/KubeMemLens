@@ -29,6 +29,7 @@ var numbersWithoutADefinition = map[string]string{
 	"summary.podsStale":        "count of Pods",
 	"summary.podsPartial":      "count of Pods",
 	"namespaces.findings":      "count of findings",
+	"removed.podsNotListed":    "count of Pods",
 	"generation":               "Kubernetes object generation",
 	"observedGeneration":       "Kubernetes object generation",
 }

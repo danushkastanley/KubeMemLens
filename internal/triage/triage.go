@@ -74,6 +74,8 @@ type Report struct {
 	Findings      []Finding        `json:"findings"`
 	Namespaces    []NamespaceCount `json:"namespaces,omitempty"`
 	NextCommands  []string         `json:"nextCommands,omitempty"`
+	// Removed is present only when the caller asked for removed Pods.
+	Removed *Removed `json:"removed,omitempty"`
 }
 
 // Summary counts what was seen. FindingsBySeverity counts findings after
