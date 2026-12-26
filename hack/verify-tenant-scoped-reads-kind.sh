@@ -33,7 +33,7 @@ pod_b=tenant-b-sample
 missing_pod=tenant-b-does-not-exist
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/kube-memlens-tenant-reads.XXXXXX")
 api=/apis/memory.kubememlens.io/v1alpha1
-workload_image=busybox:1.37.0@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028
+workload_image=busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 watch_pid=
 
 fail() {

@@ -30,7 +30,7 @@ def assemble(source, workers, launchers, programmes, reproduced_programmes, veri
     engine = context/'engine'; engine.mkdir(mode=0o755)
     worker = json.loads((workers/'build.json').read_bytes())
     launcher = json.loads((launchers/'build.json').read_bytes())
-    require(worker['builder'] == 'golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1' and
+    require(worker['builder'] == 'golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa' and
             worker['builder'] == launcher['builder'] and worker['buildFlags'] == launcher['buildFlags'] and
             worker['sourceSHA256'] == launcher['sourceSHA256'] and
             worker['sdkReceiptSHA256'] == launcher['sdkReceiptSHA256'], 'binary builds disagree')
