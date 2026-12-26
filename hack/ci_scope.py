@@ -30,6 +30,8 @@ OPT_IN_VERIFIERS = {
     "hack/verify-auth-architecture-kind.sh": ("verify-auth-architecture-kind",),
     "hack/verify-agent-evaluation-kind.sh": ("verify-agent-evaluation-kind",
                                              "E2E_RUN_AGENT_EVALUATION_SMOKE"),
+    "hack/verify-removed-records-kind.sh": ("verify-removed-records-kind",
+                                            "E2E_RUN_REMOVED_RECORDS_SMOKE"),
 }
 
 
