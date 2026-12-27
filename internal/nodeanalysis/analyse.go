@@ -20,7 +20,7 @@ func Analyse(input Input) (Analysis, error) {
 		input.Rank = Total
 	}
 	switch input.Rank {
-	case Total, Anon, Cache, Shmem, Residual, PSI, OOM:
+	case Total, Anon, Cache, Shmem, Residual, PSI, OOM, CPU, IO:
 	default:
 		return Analysis{}, fmt.Errorf("unsupported contributor ranking")
 	}

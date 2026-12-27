@@ -85,3 +85,14 @@ func TestNodeCommandsRejectInvalidModesAndArgumentsBeforeRead(t *testing.T) {
 		t.Fatal("restricted mode produced deep Node analysis")
 	}
 }
+
+func TestExplainNodeRankAcceptsCPUAndIO(t *testing.T) {
+	for _, rank := range []string{"total", "psi", "oom", "cpu", "io"} {
+		if err := validateNodeRank(rank, 20); err != nil {
+			t.Errorf("--rank %s was refused: %v", rank, err)
+		}
+	}
+	if err := validateNodeRank("gpu", 20); err == nil || !strings.Contains(err.Error(), "cpu, or io") {
+		t.Fatalf("--rank gpu gave %v", err)
+	}
+}

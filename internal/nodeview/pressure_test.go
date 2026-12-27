@@ -60,3 +60,25 @@ func TestNodeViewPrintsEachPressuredResourceAndItsContributors(t *testing.T) {
 		t.Fatalf("a calm Node printed the section:\n%s", text)
 	}
 }
+
+// The CPU and I/O numbers of a ranking row are printed only when the list is
+// ranked by one of them, so the memory rankings read as they always have.
+func TestRankingRowsShowCPUAndIOOnlyWhenRankedByThem(t *testing.T) {
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	value := func(v float64) *float64 { return &v }
+	used := uint64(7_250_000)
+	rows := []nodeanalysis.Contributor{{Namespace: "shop", Kind: "Pod", Name: "busy", CPUUsageMicros: &used, CPUSomeAvg10: value(9), IOFullAvg10: value(3)}}
+	view := func(metric nodeanalysis.Metric) string {
+		analysis := nodeanalysis.Analysis{NodeName: "node-a", EvaluatedAt: now, Rankings: &nodeanalysis.Rankings{Metric: metric, Pods: rows, Limit: 20}}
+		return strings.Join(Lines(api.NodeEvidence{Analysis: analysis}, now, 200), "\n")
+	}
+	for _, metric := range []nodeanalysis.Metric{nodeanalysis.CPU, nodeanalysis.IO} {
+		text := view(metric)
+		if !strings.Contains(text, "CPU time in the last scan 7250 ms; CPU some avg10 9.00%") || !strings.Contains(text, "I/O some avg10 not known; I/O full avg10 3.00%") {
+			t.Fatalf("rank %s:\n%s", metric, text)
+		}
+	}
+	if text := view(nodeanalysis.Total); strings.Contains(text, "CPU time") || strings.Contains(text, "I/O some") {
+		t.Fatalf("rank total printed CPU or I/O:\n%s", text)
+	}
+}

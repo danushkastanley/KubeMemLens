@@ -126,6 +126,10 @@ func contributorLines(r *nodeanalysis.Rankings) []string {
 			lines = append(lines, fmt.Sprintf("%d. %s/%s/%s", index+1, row.Namespace, row.Kind, row.Name),
 				"  Total "+bytes(&row.Charge.Total)+"; anon "+bytes(&row.Charge.Anon)+"; cache "+bytes(&row.Charge.Cache),
 				"  Shmem "+bytes(&row.Charge.Shmem)+"; residual "+bytes(&row.Charge.Residual)+"; PSI full avg10 "+psi+"; OOM kills "+count(row.OOMKills))
+			if r.Metric == nodeanalysis.CPU || r.Metric == nodeanalysis.IO {
+				lines = append(lines, "  CPU time in the last scan "+cpuTime(row.CPUUsageMicros)+"; CPU some avg10 "+percent(row.CPUSomeAvg10, 2),
+					"  I/O some avg10 "+percent(row.IOSomeAvg10, 2)+"; I/O full avg10 "+percent(row.IOFullAvg10, 2))
+			}
 		}
 		if len(group.rows) == 0 {
 			lines = append(lines, "No mapped contributors.")

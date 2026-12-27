@@ -43,7 +43,7 @@ func newExplainNodeCommand(options collectorOptionsProvider) *cobra.Command {
 		return err
 	}}
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "output format: text, json, or yaml")
-	cmd.Flags().StringVar(&rank, "rank", "total", "rank contributors by total, anon, cache, shmem, residual, psi, or oom")
+	cmd.Flags().StringVar(&rank, "rank", "total", "rank contributors by total, anon, cache, shmem, residual, psi, oom, cpu, or io")
 	cmd.Flags().IntVar(&limit, "limit", nodeanalysis.DefaultContributors, "maximum contributors per ranking group (1-100)")
 	return cmd
 }
@@ -98,9 +98,9 @@ func nodeCommandReader(cmd *cobra.Command, options collectorOptionsProvider) (cl
 
 func validateNodeRank(rank string, limit int) error {
 	switch nodeanalysis.Metric(rank) {
-	case nodeanalysis.Total, nodeanalysis.Anon, nodeanalysis.Cache, nodeanalysis.Shmem, nodeanalysis.Residual, nodeanalysis.PSI, nodeanalysis.OOM:
+	case nodeanalysis.Total, nodeanalysis.Anon, nodeanalysis.Cache, nodeanalysis.Shmem, nodeanalysis.Residual, nodeanalysis.PSI, nodeanalysis.OOM, nodeanalysis.CPU, nodeanalysis.IO:
 	default:
-		return fmt.Errorf("--rank must be total, anon, cache, shmem, residual, psi, or oom")
+		return fmt.Errorf("--rank must be total, anon, cache, shmem, residual, psi, oom, cpu, or io")
 	}
 	if limit < 1 || limit > nodeanalysis.MaxContributors {
 		return fmt.Errorf("--limit must be between 1 and 100")

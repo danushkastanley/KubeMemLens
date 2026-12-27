@@ -158,3 +158,31 @@ func dropOOMSignal(a *nodeanalysis.Analysis) {
 	}
 	a.Signals = kept
 }
+
+// A capture ranked by cpu or io is accepted, with each row's CPU and I/O
+// averages held to percentages.
+func TestNodeValidationAcceptsCPUAndIORankings(t *testing.T) {
+	value := func(v float64) *float64 { return &v }
+	for _, metric := range []nodeanalysis.Metric{nodeanalysis.CPU, nodeanalysis.IO} {
+		b := nodeFixture(t)
+		b.Evidence.Analysis.Rankings.Metric = metric
+		row := &b.Evidence.Analysis.Rankings.Pods[0]
+		row.CPUSomeAvg10, row.IOSomeAvg10, row.IOFullAvg10 = value(9), value(30), value(3)
+		if err := ValidateNode(b); err != nil {
+			t.Fatalf("a capture ranked by %s was refused: %v", metric, err)
+		}
+		for name, edit := range map[string]func(){
+			"CPU some":   func() { row.CPUSomeAvg10 = value(101) },
+			"I/O some":   func() { row.IOSomeAvg10 = value(-1) },
+			"I/O full":   func() { row.IOFullAvg10 = value(250) },
+			"the metric": func() { b.Evidence.Analysis.Rankings.Metric = "gpu" },
+		} {
+			row.CPUSomeAvg10, row.IOSomeAvg10, row.IOFullAvg10 = value(9), value(30), value(3)
+			b.Evidence.Analysis.Rankings.Metric = metric
+			edit()
+			if err := ValidateNode(b); err == nil {
+				t.Errorf("rank %s: an invalid %s was accepted", metric, name)
+			}
+		}
+	}
+}

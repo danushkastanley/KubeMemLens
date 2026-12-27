@@ -381,3 +381,58 @@ func TestSummariseAgentPressure(t *testing.T) {
 		t.Fatalf("invalid, unread and calm readings gave %+v", got)
 	}
 }
+
+// --rank cpu orders Pods and workloads by the CPU time they used in the last
+// scan interval, and --rank io by how stalled they are on I/O. A Pod whose
+// value was not read sorts last, never as zero. Neither needs the Node to be
+// under pressure.
+func TestRankingsByCPUTimeAndIOStall(t *testing.T) {
+	input := agentOnlyInput(AgentPressure{},
+		pod("light", 900, number(100), nil, nil, nil, fraction(2), fraction(1)),
+		pod("busy", 10, number(6000), fraction(4), nil, nil, fraction(5), fraction(0)),
+		pod("blocked", 10, number(500), nil, nil, nil, fraction(20), fraction(15)),
+		pod("unread", 10, nil),
+		pod("zero", 10, number(0), nil, nil, nil, fraction(0), fraction(0)),
+	)
+	second := pod("busy", 0, number(1000), fraction(9), nil, nil, fraction(30), fraction(3))
+	second.ID, second.ContainerName = "id-busy-sidecar", "sidecar"
+	input.Cgroup.Containers = append(input.Cgroup.Containers, second)
+	order := func(metric Metric) (*Rankings, []string) {
+		t.Helper()
+		input.Rank = metric
+		a, err := Analyse(input)
+		if err != nil || a.Rankings == nil || a.Rankings.Metric != metric {
+			t.Fatalf("rank %s: %v, %+v", metric, err, a.Rankings)
+		}
+		got := []string{}
+		for _, row := range a.Rankings.Pods {
+			got = append(got, row.Name)
+		}
+		return a.Rankings, got
+	}
+	cpu, names := order(CPU)
+	if !slices.Equal(names, []string{"busy", "blocked", "light", "zero", "unread"}) || cpu.Formula != "sum(container cpu.stat usage_usec in the last scan interval)" {
+		t.Fatalf("rank cpu = %v, formula %q", names, cpu.Formula)
+	}
+	if busy := cpu.Pods[0]; *busy.CPUUsageMicros != 7000 || *busy.CPUSomeAvg10 != 9 || *busy.IOSomeAvg10 != 30 || *busy.IOFullAvg10 != 3 {
+		t.Fatalf("busy = %+v", busy)
+	}
+	if unread := cpu.Pods[4]; unread.CPUUsageMicros != nil || unread.CPUSomeAvg10 != nil || unread.IOSomeAvg10 != nil || unread.IOFullAvg10 != nil {
+		t.Fatalf("a Pod with nothing read = %+v", unread)
+	}
+	io, names := order(IO)
+	if !slices.Equal(names, []string{"blocked", "busy", "light", "zero", "unread"}) || io.Formula != "max(observed container io.pressure full avg10), then some avg10" {
+		t.Fatalf("rank io = %v, formula %q", names, io.Formula)
+	}
+	if len(io.Workloads) != 5 || io.Workloads[0].Name != "blocked" {
+		t.Fatalf("workloads by io = %+v", io.Workloads)
+	}
+	// The memory rankings are unchanged by the new fields.
+	if _, names := order(Total); !slices.Equal(names, []string{"light", "blocked", "busy", "unread", "zero"}) {
+		t.Fatalf("rank total = %v", names)
+	}
+	input.Rank = "gpu"
+	if _, err := Analyse(input); err == nil {
+		t.Fatal("an unknown rank was accepted")
+	}
+}

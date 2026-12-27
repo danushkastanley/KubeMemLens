@@ -64,3 +64,10 @@ func percent(value *float64, digits int) string {
 	}
 	return fmt.Sprintf("%.*f%%", digits, *value)
 }
+
+func cpuTime(micros *uint64) string {
+	if micros == nil {
+		return "not known"
+	}
+	return fmt.Sprintf("%.0f ms", float64(*micros)/1000)
+}

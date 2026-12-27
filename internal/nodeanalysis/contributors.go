@@ -69,7 +69,9 @@ func aggregateContributors(input Input, result *Analysis) {
 		if !fresh(container.OOMWindowStartedAt, input.Now, CgroupStaleAfter) || !input.Cgroup.CapturedAt.After(container.OOMWindowStartedAt) {
 			oom = nil
 		}
-		pod := Contributor{Namespace: container.Namespace, Name: container.PodName, UID: container.PodUID, Kind: "Pod", Charge: container.Charge, PSIFullAvg10: psi, OOMKills: oom}
+		pod := Contributor{Namespace: container.Namespace, Name: container.PodName, UID: container.PodUID, Kind: "Pod", Charge: container.Charge, PSIFullAvg10: psi, OOMKills: oom,
+			CPUUsageMicros: container.CPUUsageMicros, CPUSomeAvg10: largerPercent(nil, container.CPUSomeAvg10),
+			IOSomeAvg10: largerPercent(nil, container.IOSomeAvg10), IOFullAvg10: largerPercent(nil, container.IOFullAvg10)}
 		key := strings.Join([]string{pod.Namespace, pod.Name, pod.UID}, "\x00")
 		combined, ok := combine(pods[key], pod)
 		pods[key] = combined
@@ -126,6 +128,7 @@ func combine(previous, current Contributor) (Contributor, bool) {
 	if previous.Name == "" {
 		current.PSIFullAvg10 = copyFloat(current.PSIFullAvg10)
 		current.OOMKills = copyUint(current.OOMKills)
+		current.CPUUsageMicros = copyUint(current.CPUUsageMicros)
 		return current, true
 	}
 	success := true
@@ -143,6 +146,18 @@ func combine(previous, current Contributor) (Contributor, bool) {
 	}
 	if current.PSIFullAvg10 != nil && (previous.PSIFullAvg10 == nil || *current.PSIFullAvg10 > *previous.PSIFullAvg10) {
 		previous.PSIFullAvg10 = copyFloat(current.PSIFullAvg10)
+	}
+	previous.CPUSomeAvg10 = largerPercent(previous.CPUSomeAvg10, current.CPUSomeAvg10)
+	previous.IOSomeAvg10 = largerPercent(previous.IOSomeAvg10, current.IOSomeAvg10)
+	previous.IOFullAvg10 = largerPercent(previous.IOFullAvg10, current.IOFullAvg10)
+	if current.CPUUsageMicros != nil {
+		if previous.CPUUsageMicros == nil {
+			previous.CPUUsageMicros = copyUint(current.CPUUsageMicros)
+		} else {
+			value, ok := add(*previous.CPUUsageMicros, *current.CPUUsageMicros)
+			previous.CPUUsageMicros = &value
+			success = success && ok
+		}
 	}
 	if current.OOMKills != nil {
 		if previous.OOMKills == nil {
@@ -170,6 +185,23 @@ func ranked(values map[string]Contributor, metric Metric, limit int) []Contribut
 			}
 			if left.PSIFullAvg10 != nil && *left.PSIFullAvg10 != *right.PSIFullAvg10 {
 				return *left.PSIFullAvg10 > *right.PSIFullAvg10
+			}
+		case CPU:
+			if (left.CPUUsageMicros == nil) != (right.CPUUsageMicros == nil) {
+				return left.CPUUsageMicros != nil
+			}
+			if left.CPUUsageMicros != nil && *left.CPUUsageMicros != *right.CPUUsageMicros {
+				return *left.CPUUsageMicros > *right.CPUUsageMicros
+			}
+		case IO:
+			// A Pod whose I/O pressure was not read sorts after one that read zero.
+			if (left.IOSomeAvg10 == nil) != (right.IOSomeAvg10 == nil) {
+				return left.IOSomeAvg10 != nil
+			}
+			for _, pair := range [][2]*float64{{left.IOFullAvg10, right.IOFullAvg10}, {left.IOSomeAvg10, right.IOSomeAvg10}} {
+				if a, b := valueOrZero(pair[0]), valueOrZero(pair[1]); a != b {
+					return a > b
+				}
 			}
 		case OOM:
 			if (left.OOMKills == nil) != (right.OOMKills == nil) {
@@ -238,6 +270,10 @@ func rankingFormula(metric Metric) string {
 		return "sum(max(0, container memory.current - anon - fileCache - shmem))"
 	case PSI:
 		return "max(observed container memory.pressure.full avg10)"
+	case CPU:
+		return "sum(container cpu.stat usage_usec in the last scan interval)"
+	case IO:
+		return "max(observed container io.pressure full avg10), then some avg10"
 	case OOM:
 		return "sum(observed container OOM kill deltas in known windows)"
 	default:
