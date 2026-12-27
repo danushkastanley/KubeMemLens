@@ -362,3 +362,22 @@ func TestGeneratedContributorsKeepTheirShares(t *testing.T) {
 		}
 	}
 }
+
+// The status summary uses the analysis thresholds: CPU never counts a full
+// stall, a calm or unread resource is left out, and so is a reading that is
+// not a percentage.
+func TestSummariseAgentPressure(t *testing.T) {
+	got := SummariseAgentPressure(AgentPressure{Memory: reading(0, 12, 0), CPU: reading(5, 50, 50), IO: reading(15, 0, 0)})
+	want := []PressureSummary{{Resource: MemoryResource, Severity: Critical}, {Resource: IOResource, Severity: Warning}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("summary = %+v, want %+v", got, want)
+	}
+	if got := SummariseAgentPressure(AgentPressure{CPU: reading(10, 0, 0)}); !slices.Equal(got, []PressureSummary{{Resource: CPUResource, Severity: Warning}}) {
+		t.Fatalf("CPU at the threshold = %+v", got)
+	}
+	invalid := reading(0, 150, 0)
+	unread := PressureReading{SomeAvg10: 90, FullAvg10: 90, FullAvg60: 90}
+	if got := SummariseAgentPressure(AgentPressure{Memory: invalid, CPU: unread, IO: reading(1, 0, 0)}); got != nil {
+		t.Fatalf("invalid, unread and calm readings gave %+v", got)
+	}
+}

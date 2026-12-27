@@ -143,12 +143,36 @@ grep -Eq '^cpu: warning; some avg10 [0-9.]+%; source cgroup;' "${work_dir}/expla
 # The text view wraps at 100 columns, so the sentence is matched across lines.
 tr '\n' ' ' < "${work_dir}/explain-node.txt" | tr -s ' ' | grep -q "That does not show which Pod caused it\." ||
   fail "the text output lists contributors without saying what the list does not show; see explain-node.txt"
-grep -Eq "^  [0-9]+\. ${namespace}/cpu-wait-[0-9]: uses [0-9.]+%; stalled some avg10 [0-9.]+%" "${work_dir}/explain-node.txt" ||
+grep -Eq "^  [0-9]+\. ${namespace}/cpu-wait-[0-9]: uses [0-9.]+%; stalled some avg10 [0-9.]+%$" "${work_dir}/explain-node.txt" ||
   fail "the text output does not list a busy Pod with its use and stall; see explain-node.txt"
+
+# triage on the Node carries the same pressure as a section of its own, with
+# at most five Pods for the resource, and never among the ranked findings. A
+# namespace scope has no such section.
+memlens triage --node "${node}" --all-namespaces --output json > "${work_dir}/explain-node.triage.json" 2>> "${work_dir}/explain-node.err" ||
+  fail "triage --node failed; see explain-node.err"
+jq -e --arg node "${node}" --arg ns "${namespace}" '
+  .data.nodePressure as $section
+  | ($section.nodes | length) == 1 and $section.nodes[0].node == $node and $section.nodesNotListed == 0
+  and ([$section.nodes[0].resources[] | select(.resource == "cpu")][0] as $cpu
+    | $cpu.severity == "warning" and $cpu.someAvg10 >= 10 and ($cpu | has("fullAvg10") | not) and $cpu.orderedBy == "use"
+    and ($cpu.contributors | length) <= 5
+    and ([$cpu.contributors[] | select(.namespace == $ns and (.name | startswith("cpu-wait-")) and .usePercent > 0 and .stalledSomeAvg10 > 0)] | length) == 4)
+  and $section.caveat == "contribution-is-correlation"
+  and ([.data.findings[] | tostring | select(test("cpu-wait-"))] | length) == 0' "${work_dir}/explain-node.triage.json" >/dev/null ||
+  fail "triage --node does not carry the Node pressure section with the busy Pods; see explain-node.triage.json"
+memlens triage -n "${namespace}" --output json 2>> "${work_dir}/explain-node.err" | jq -e '.data | has("nodePressure") | not' >/dev/null ||
+  fail "a namespace-scoped triage carries a Node pressure section"
+memlens triage --node "${node}" --all-namespaces > "${work_dir}/explain-node.triage.txt" 2>> "${work_dir}/explain-node.err" || fail "triage --node text output failed"
+grep -Eq "^  ${node}: cpu warning, some avg10 [0-9.]+%$" "${work_dir}/explain-node.triage.txt" ||
+  fail "the triage text has no Node pressure line; see explain-node.triage.txt"
+grep -Eq "^    ${namespace}/cpu-wait-[0-9]: uses [0-9.]+%, stalled [0-9.]+%$" "${work_dir}/explain-node.triage.txt" ||
+  fail "the triage text does not list a busy Pod under the Node; see explain-node.triage.txt"
 
 some=$(jq -r '[.analysis.pressure[] | select(.resource == "cpu")][0].someAvg10' "${work_dir}/explain-node.json")
 covered=$(jq -r '[.analysis.pressure[] | select(.resource == "cpu")][0].coveredUsePercent' "${work_dir}/explain-node.json")
 echo "node pressure check: ${node} reports CPU pressure, some avg10 ${some}%, from the agent's reading"
 echo "node pressure check: all ${loops} busy Pods are listed by use with their stall; the list covers ${covered}% of mapped CPU use"
+echo "node pressure check: triage --node lists the Node under CPU pressure with the busy Pods, apart from the findings"
 outcome=passed
 echo "node pressure verification passed"

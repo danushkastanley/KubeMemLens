@@ -6,9 +6,12 @@ Status: accepted by the owner on 27 December 2026, by the merge of the pull
 request that added this file. Built so far: the readers and model, and
 snapshot schema 13 (the agent's reads, the collector's validation, deltas and
 stored Node pressure, the projections for older schemas), node analysis from
-the agent's reading, `explain node` and the dashboard's Node view, and the CPU
-fixture on kind. Not yet built: the `triage` section, the MCP tools, and
-`explain node --rank cpu|io`.
+the agent's reading, `explain node` and the dashboard's Node view, the CPU
+fixture on kind, and the `nodePressure` section of `triage` and of the MCP
+triage tool. Not yet built: `explain node --rank cpu|io`.
+
+The `triage` section reads one Node list and at most ten analyses. For that,
+a Node's status now names each resource under pressure, with no numbers.
 
 The owner also decided, on 27 December 2026, how a default install exposes
 this: the Node record, list and analysis routes are served on every install,

@@ -38,8 +38,12 @@ func pressureLines(a nodeanalysis.Analysis, now time.Time) []string {
 			lines = append(lines, "  Use: "+p.UseFormula)
 		}
 		for index, c := range p.Contributors {
-			lines = append(lines, fmt.Sprintf("  %d. %s/%s: uses %s; stalled some avg10 %s; full avg10 %s", index+1, c.Namespace, c.Name,
-				percent(c.UsePercent, 1), percent(c.StalledSomeAvg10, 2), percent(c.StalledFullAvg10, 2)))
+			line := fmt.Sprintf("  %d. %s/%s: uses %s; stalled some avg10 %s", index+1, c.Namespace, c.Name, percent(c.UsePercent, 1), percent(c.StalledSomeAvg10, 2))
+			// A Pod's CPU pressure has no full stall worth reading here, as the Node's has none.
+			if p.Resource != nodeanalysis.CPUResource {
+				line += "; full avg10 " + percent(c.StalledFullAvg10, 2)
+			}
+			lines = append(lines, line)
 		}
 		if p.Truncated {
 			lines = append(lines, fmt.Sprintf("  List limited to %d Pods.", len(p.Contributors)))
