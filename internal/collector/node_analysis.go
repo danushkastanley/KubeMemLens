@@ -108,3 +108,13 @@ func analysisPressure(reading model.PSIReading) nodeanalysis.PressureReading {
 	}
 	return nodeanalysis.PressureReading{Available: true, SomeAvg10: reading.Some.Avg10, FullAvg10: reading.Full.Avg10, FullAvg60: reading.Full.Avg60}
 }
+
+// statusPressure is the pressure summary of a Node's status. A stale snapshot
+// has none: its reading says nothing about now.
+func statusPressure(frame nodeSnapshot, now time.Time, ttl time.Duration) []nodeanalysis.PressureSummary {
+	if isStale(frame.capturedAt, now, ttl) || !frame.pressure.Known() {
+		return nil
+	}
+	return nodeanalysis.SummariseAgentPressure(nodeanalysis.AgentPressure{
+		Memory: analysisPressure(frame.pressure.Memory), CPU: analysisPressure(frame.pressure.CPU), IO: analysisPressure(frame.pressure.IO)})
+}

@@ -329,6 +329,7 @@ func (s *Store) ListNodes(now time.Time, ttl time.Duration) []api.NodeSnapshotSt
 			Freshness:      freshness(snapshot.capturedAt, now, ttl),
 			Completeness:   nodeCompleteness(snapshot),
 			Environment:    snapshot.environment,
+			Pressure:       statusPressure(snapshot, now, ttl),
 		})
 		seen[node] = struct{}{}
 	}

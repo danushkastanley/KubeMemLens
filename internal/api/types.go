@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/model"
+	"github.com/danushkastanley/kube-memlens/internal/nodeanalysis"
 	"github.com/danushkastanley/kube-memlens/internal/nodecontext"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -263,6 +264,10 @@ type NodeSnapshotStatus struct {
 	Freshness      EvidenceFreshness    `json:"freshness"`
 	Completeness   EvidenceCompleteness `json:"completeness"`
 	Environment    NodeEnvironment      `json:"environment"`
+	// Pressure names each resource the Node's agent read as under pressure in
+	// this snapshot, with no numbers (ADR 0042). Absent for a calm Node, a
+	// stale snapshot, and a collector or agent from before schema 13.
+	Pressure []nodeanalysis.PressureSummary `json:"pressure,omitempty"`
 }
 
 type SnapshotPostResponse struct {

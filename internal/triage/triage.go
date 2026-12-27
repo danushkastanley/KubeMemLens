@@ -76,6 +76,9 @@ type Report struct {
 	NextCommands  []string         `json:"nextCommands,omitempty"`
 	// Removed is present only when the caller asked for removed Pods.
 	Removed *Removed `json:"removed,omitempty"`
+	// NodePressure is present only when a Node in a Node or all-namespaces
+	// scope is under pressure.
+	NodePressure *NodePressure `json:"nodePressure,omitempty"`
 }
 
 // Summary counts what was seen. FindingsBySeverity counts findings after

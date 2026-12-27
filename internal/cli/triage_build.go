@@ -76,6 +76,7 @@ func buildTriage(ctx context.Context, collectorOptions collectorOptionsProvider,
 	result := triage.Build(pods, opts, now)
 	coverage := triageCoverage(ctx, reader, flags.allNamespaces, result.Report.Summary)
 	source := triageSource{source: output.SourceDeep, scope: scope, coverage: coverage, explanations: true, clock: now}
+	result.Report.NodePressure = nodePressureSection(ctx, reader, opts)
 	if flags.since > 0 {
 		removed, warning := removedSection(ctx, reader, flags.since, opts)
 		result.Report.Removed = removed

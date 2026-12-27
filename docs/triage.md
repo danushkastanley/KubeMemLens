@@ -165,6 +165,41 @@ over a direct collector URL or against a collector older than this command,
 `removed-pods-not-available` and no removed section. No section is not the
 same as none removed.
 
+## Nodes under pressure
+
+With `--node` or `--all-namespaces`, `triage` adds a section for each Node in
+scope whose agent read memory, CPU or I/O pressure at node analysis's
+thresholds (see
+[Node memory analysis](node-memory-analysis.md#node-pressure-from-the-agent)).
+A calm Node is not listed, and a namespace scope has no such section.
+
+```text
+Nodes under pressure (not ranked; PSI is the share of time tasks waited):
+  worker-a: cpu warning, some avg10 46.4%
+    shop/batch-7c9d: uses 23.6%, stalled 24.4%
+    shop/batch-k2x8: uses 23.6%, stalled 33.1%
+  Listed Pods used the most, or stalled the most, at the time. That does not show which Pod caused the pressure.
+```
+
+- **It is not a finding.** A finding names a Pod and a diagnosis. A Pod here
+  only used the most, or stalled the most, while the Node was under pressure.
+  In JSON the section is `data.nodePressure`, apart from `data.findings`, and
+  its severities are node analysis's `warning` and `critical`.
+- **Two numbers, never a score.** `usePercent` is the Pod's share of what the
+  mapped Pods on the Node used. `stalledSomeAvg10` and `stalledFullAvg10` are
+  the Pod's own stall. The heaviest user is often the one that stalls least.
+- **Bounds.** At most ten Nodes, critical first, and five Pods for each
+  resource. `nodesNotListed` counts the rest; `explain node` shows the full
+  list for one Node.
+- **Permissions.** The section needs `list` on `nodes`. The averages and the
+  Pods also need `get` on `nodecontexts/analysis`, and the Pods need
+  permission to list Pods in every namespace. Without those you get the
+  resource and severity only, or no section.
+- **Older collectors** do not say which Nodes are under pressure, so there is
+  no section.
+
+The MCP `memlens_triage` tool returns the same section.
+
 ## Without deep access
 
 In the default `--mode auto`, `triage` falls back to

@@ -1,10 +1,11 @@
 package glossary
 
 const (
-	sourcePodSpec   = "Kubernetes Pod spec"
-	sourcePodStatus = "Kubernetes Pod status"
-	sourceQoS       = "container cgroup controls"
-	sourceCPUStat   = "cpu.stat"
+	sourcePodSpec      = "Kubernetes Pod spec"
+	sourcePodStatus    = "Kubernetes Pod status"
+	sourceQoS          = "container cgroup controls"
+	sourceCPUStat      = "cpu.stat"
+	sourceNodePressure = "memory.pressure, cpu.pressure, io.pressure"
 )
 
 // kubernetesEntries covers what Kubernetes reports and configures, the
@@ -48,6 +49,19 @@ var kubernetesEntries = map[string]Entry{
 		DoesNotProve: "How much slower the workload ran.",
 		Source:       sourceCPUStat,
 	},
+	"resources.someAvg10": {
+		Definition:   "Percentage of the last 10 seconds in which at least one task on the Node waited for this resource (PSI some avg10).",
+		DoesNotProve: "That any listed Pod caused the wait.",
+		Source:       sourceNodePressure,
+	},
+	"resources.fullAvg10": {Definition: "Percentage of the last 10 seconds in which every non-idle task on the Node waited for this resource at once. Absent for CPU.", Source: sourceNodePressure},
+	"contributors.usePercent": {
+		Definition:   "The Pod's share of what the Pods mapped on the Node used: charged memory, or CPU time in the last scan interval.",
+		DoesNotProve: "A share of the whole Node, or that the Pod caused the pressure. System daemons are outside the total.",
+		Source:       sourceDerived,
+	},
+	"contributors.stalledSomeAvg10":            {Definition: "Percentage of the last 10 seconds in which a task of the Pod waited for this resource.", DoesNotProve: "That the Pod caused the pressure: a Pod can stall because of another.", Source: sourceNodePressure},
+	"contributors.stalledFullAvg10":            {Definition: "Percentage of the last 10 seconds in which all of the Pod's non-idle tasks waited for this resource at once.", Source: sourceNodePressure},
 	"cpuThrottling.periods":                    {Definition: "CPU enforcement periods that elapsed between the last two scans.", Source: sourceCPUStat},
 	"cpuThrottling.throttledPeriods":           {Definition: "Of those periods, how many the cgroup was stopped in.", Source: sourceCPUStat},
 	"cpuThrottling.throttledMillis":            {Definition: "Time the cgroup spent stopped at its quota between the last two scans, in milliseconds.", Source: sourceCPUStat},

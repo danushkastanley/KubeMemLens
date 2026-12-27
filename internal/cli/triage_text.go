@@ -43,6 +43,7 @@ func printTriage(w io.Writer, doc output.Document, report triage.Report, capture
 	fmt.Fprintf(w, "Pods seen: %d, with findings: %d. Not listed: %s.\n",
 		report.Summary.PodsSeen, report.Summary.PodsWithFindings, countsText(report.Summary.NotListedByDiagnosis))
 	fmt.Fprintf(w, "Coverage: %s, %s%s.\n", doc.Coverage.Completeness, doc.Coverage.Freshness, coverageDetail(doc.Coverage))
+	printNodePressure(w, report.NodePressure)
 	if err := printRemovedPods(w, report.Removed); err != nil {
 		return err
 	}

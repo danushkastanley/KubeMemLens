@@ -42,6 +42,9 @@ func TestNodeAnalysisAnswersFromTheAgentsPressure(t *testing.T) {
 	unread := model.PSIReading{State: model.IOUnreported}
 	post(now, model.NodePressure{Memory: psi(0, 0, 0), CPU: psi(1, 0, 0), IO: unread}, 1000, 1000)
 	calm, found, err := store.AnalyseNode("node-a", nodeanalysis.ClusterPods, nil, "", nodeanalysis.DefaultContributors, now)
+	if quiet := store.ListNodes(now, time.Minute); len(quiet) != 1 || quiet[0].Pressure != nil {
+		t.Fatalf("a calm Node's status names pressure: %+v", quiet)
+	}
 	if err != nil || !found || calm.Severity != nodeanalysis.Normal || len(calm.Pressure) != 0 {
 		t.Fatalf("a calm Node: found=%t, err=%v, severity %s, pressure %+v", found, err, calm.Severity, calm.Pressure)
 	}
@@ -62,6 +65,16 @@ func TestNodeAnalysisAnswersFromTheAgentsPressure(t *testing.T) {
 	}
 	if a.Severity != nodeanalysis.Warning || a.Confidence != nodeanalysis.Medium || len(a.Pressure) != 2 {
 		t.Fatalf("severity %s, confidence %s, pressure %+v", a.Severity, a.Confidence, a.Pressure)
+	}
+	// The Node's status names the resources and nothing else; a stale
+	// snapshot's status names none.
+	statuses := store.ListNodes(now, time.Minute)
+	if len(statuses) != 1 || len(statuses[0].Pressure) != 2 || statuses[0].Pressure[0] != (nodeanalysis.PressureSummary{Resource: nodeanalysis.CPUResource, Severity: nodeanalysis.Warning}) ||
+		statuses[0].Pressure[1] != (nodeanalysis.PressureSummary{Resource: nodeanalysis.IOResource, Severity: nodeanalysis.Warning}) {
+		t.Fatalf("Node status = %+v", statuses)
+	}
+	if old := store.ListNodes(now.Add(5*time.Minute), time.Minute); len(old) != 1 || !old[0].Stale || old[0].Pressure != nil {
+		t.Fatalf("stale Node status = %+v", old)
 	}
 	cpu, io := a.Pressure[0], a.Pressure[1]
 	if cpu.Resource != nodeanalysis.CPUResource || cpu.SomeAvg10 != 45 || cpu.Source != capability.Cgroup || !cpu.CapturedAt.Equal(now) || cpu.OrderedBy != nodeanalysis.OrderedByUse ||

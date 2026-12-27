@@ -664,6 +664,120 @@
             "pods",
             "podsNotListed"
           ]
+        },
+        "nodePressure": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "nodes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "node": {
+                    "type": "string"
+                  },
+                  "resources": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "resource": {
+                          "type": "string"
+                        },
+                        "severity": {
+                          "type": "string"
+                        },
+                        "someAvg10": {
+                          "type": [
+                            "null",
+                            "number"
+                          ]
+                        },
+                        "fullAvg10": {
+                          "type": [
+                            "null",
+                            "number"
+                          ]
+                        },
+                        "orderedBy": {
+                          "type": "string"
+                        },
+                        "contributors": {
+                          "type": [
+                            "null",
+                            "array"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "namespace": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "usePercent": {
+                                "type": [
+                                  "null",
+                                  "number"
+                                ]
+                              },
+                              "stalledSomeAvg10": {
+                                "type": [
+                                  "null",
+                                  "number"
+                                ]
+                              },
+                              "stalledFullAvg10": {
+                                "type": [
+                                  "null",
+                                  "number"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "namespace",
+                              "name"
+                            ]
+                          }
+                        },
+                        "contributorsTruncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "resource",
+                        "severity"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "node",
+                  "resources"
+                ]
+              }
+            },
+            "nodesNotListed": {
+              "type": "integer"
+            },
+            "caveat": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "nodes",
+            "nodesNotListed"
+          ]
         }
       },
       "required": [

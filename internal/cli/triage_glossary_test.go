@@ -20,18 +20,19 @@ import (
 // Numbers that count or order things and carry no memory meaning to misread.
 // Every other number in the output needs a glossary entry.
 var numbersWithoutADefinition = map[string]string{
-	"schemaVersion":            "document version",
-	"rank":                     "position in the list",
-	"affected.pods":            "count of Pods",
-	"affected.of":              "count of Pods",
-	"summary.podsSeen":         "count of Pods",
-	"summary.podsWithFindings": "count of Pods",
-	"summary.podsStale":        "count of Pods",
-	"summary.podsPartial":      "count of Pods",
-	"namespaces.findings":      "count of findings",
-	"removed.podsNotListed":    "count of Pods",
-	"generation":               "Kubernetes object generation",
-	"observedGeneration":       "Kubernetes object generation",
+	"schemaVersion":               "document version",
+	"rank":                        "position in the list",
+	"affected.pods":               "count of Pods",
+	"affected.of":                 "count of Pods",
+	"summary.podsSeen":            "count of Pods",
+	"summary.podsWithFindings":    "count of Pods",
+	"summary.podsStale":           "count of Pods",
+	"summary.podsPartial":         "count of Pods",
+	"namespaces.findings":         "count of findings",
+	"removed.podsNotListed":       "count of Pods",
+	"nodePressure.nodesNotListed": "count of Nodes",
+	"generation":                  "Kubernetes object generation",
+	"observedGeneration":          "Kubernetes object generation",
 }
 
 // An agent misreads a number it is given no meaning for: file cache becomes a
