@@ -615,6 +615,7 @@ See the [tenant-scoped read runbook](docs/runbooks/tenant-scoped-reads.md) for e
 - bounded in-memory Pod history for composition, swap, PSI, peak, and memory-event deltas
 - collector-backed `top pods`, `top containers`, `top workloads`, `top ns`, `explain pod`, and `explain workload`
 - `triage`, which ranks memory findings across a namespace, workload, Node or the cluster from one read ([guide](docs/triage.md))
+- `recommend --prices <file>`, which prices the observed memory request and peak from prices you supply; nothing is fetched and no size is suggested ([guide](docs/cost-estimates.md))
 - `schema`, which lists and prints the JSON Schemas for structured output ([guide](docs/output-schemas.md))
 - `mcp`, a read-only Model Context Protocol server on stdio so an AI agent can ask for ranked memory findings directly ([guide](docs/mcp.md)), with an [agent skill and `AGENTS.md` snippet](docs/agent-skill.md)
 - K9s-style Bubble Tea workflow with namespace, workload, Pod, container, bounded trend, and evidence detail views

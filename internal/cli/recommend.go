@@ -10,6 +10,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
+	"github.com/danushkastanley/kube-memlens/internal/cost"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/profiler"
 	"github.com/danushkastanley/kube-memlens/internal/recommend"
@@ -26,10 +27,13 @@ type recommendationDocument struct {
 	NotRunning []explain.NotRunningContainer `json:"notRunning,omitempty"`
 	// Removed is set when no node reports the Pod any more and the document
 	// is built from its last recorded state (ADR 0038).
-	Removed           *removedEvidence           `json:"removed,omitempty"`
-	Recommendations   []recommend.Recommendation `json:"recommendations"`
-	ProfilerHandoffs  []profiler.Result          `json:"profilerHandoffs,omitempty"`
-	AutomaticMutation bool                       `json:"automaticMutation"`
+	Removed          *removedEvidence           `json:"removed,omitempty"`
+	Recommendations  []recommend.Recommendation `json:"recommendations"`
+	ProfilerHandoffs []profiler.Result          `json:"profilerHandoffs,omitempty"`
+	// Cost prices the observed request and peak from the operator's price
+	// file; set only with --prices (ADR 0043).
+	Cost              *cost.Block `json:"cost,omitempty"`
+	AutomaticMutation bool        `json:"automaticMutation"`
 }
 
 func newRecommendCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
@@ -39,7 +43,7 @@ func newRecommendCommand(collectorOptions collectorOptionsProvider) *cobra.Comma
 }
 
 func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
-	var namespace, output string
+	var namespace, output, pricesPath string
 	var includeVolumes, includeProfilers bool
 	cmd := &cobra.Command{
 		Use: "pod <pod-name>", Short: "Recommend next investigation steps for one Pod", Args: cobra.ExactArgs(1),
@@ -48,6 +52,10 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 				return runVolumeRecommendations(cmd, collectorOptions, namespace, "Pod", args[0], output)
 			}
 			if err := validateRecommendationOutput(output); err != nil {
+				return err
+			}
+			prices, err := loadPrices(pricesPath)
+			if err != nil {
 				return err
 			}
 			opts, err := withReadScope(collectorOptions(), namespace, false)
@@ -61,6 +69,9 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 			if session.Plan.Mode == capability.Restricted {
 				if includeProfilers {
 					return fmt.Errorf("profiler handoffs require fresh deep container evidence")
+				}
+				if prices != nil {
+					return errPricesNeedDeepEvidence
 				}
 				return runRestrictedReport(cmd, session, explanationTarget{Kind: "Pod", Namespace: namespace, Name: args[0]}, capability.PodScope, output, restrictedRecommend)
 			}
@@ -81,6 +92,7 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 				return collectorUnavailableError(opts, description, err)
 			}
 			document := podRecommendation(target, pod, time.Now().UTC())
+			document.Cost = podCost(prices, []api.PodSnapshot{pod}, document.GeneratedAt)
 			if includeProfilers {
 				document.SchemaVersion = 4
 				document.ProfilerHandoffs = profiler.ForPods([]api.PodSnapshot{pod}, document.GeneratedAt)
@@ -92,12 +104,14 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "output format: text, json, or yaml")
 	cmd.Flags().BoolVar(&includeVolumes, "volumes", false, "include fresh authorised volume evidence; structured output uses recommendation schema 3")
 	cmd.Flags().BoolVar(&includeProfilers, "profilers", false, "include declared runtime profiler handoffs; structured output uses recommendation schema 4")
+	cmd.Flags().StringVar(&pricesPath, "prices", "", pricesFlagHelp)
 	cmd.MarkFlagsMutuallyExclusive("volumes", "profilers")
+	cmd.MarkFlagsMutuallyExclusive("volumes", "prices")
 	return cmd
 }
 
 func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
-	var namespace, output string
+	var namespace, output, pricesPath string
 	var includeVolumes, includeProfilers bool
 	cmd := &cobra.Command{
 		Use: "workload <kind>/<name>", Short: "Recommend next investigation steps for a workload", Args: cobra.ExactArgs(1),
@@ -112,6 +126,10 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 			if includeVolumes {
 				return runVolumeRecommendations(cmd, collectorOptions, namespace, parts[0], parts[1], output)
 			}
+			prices, err := loadPrices(pricesPath)
+			if err != nil {
+				return err
+			}
 			opts, err := withReadScope(collectorOptions(), namespace, false)
 			if err != nil {
 				return err
@@ -124,6 +142,9 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 				if includeProfilers {
 					return fmt.Errorf("profiler handoffs require fresh deep container evidence")
 				}
+				if prices != nil {
+					return errPricesNeedDeepEvidence
+				}
 				return runRestrictedReport(cmd, session, explanationTarget{Kind: parts[0], Namespace: namespace, Name: parts[1]}, capability.WorkloadScope, output, restrictedRecommend)
 			}
 			reader, description := session.Reader, session.Description
@@ -134,6 +155,7 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 			for _, workload := range workloads {
 				if workload.Namespace == namespace && workload.Name == parts[1] && strings.EqualFold(workload.Kind, parts[0]) {
 					document := workloadRecommendation(workload)
+					document.Cost = podCost(prices, workload.Pods, document.GeneratedAt)
 					if includeProfilers {
 						document.SchemaVersion = 4
 						document.ProfilerHandoffs = profiler.ForPods(workload.Pods, document.GeneratedAt)
@@ -148,7 +170,9 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "output format: text, json, or yaml")
 	cmd.Flags().BoolVar(&includeVolumes, "volumes", false, "include fresh authorised workload volume evidence; requires the workload volume profile")
 	cmd.Flags().BoolVar(&includeProfilers, "profilers", false, "include declared runtime profiler handoffs; structured output uses recommendation schema 4")
+	cmd.Flags().StringVar(&pricesPath, "prices", "", pricesFlagHelp)
 	cmd.MarkFlagsMutuallyExclusive("volumes", "profilers")
+	cmd.MarkFlagsMutuallyExclusive("volumes", "prices")
 	return cmd
 }
 
@@ -208,6 +232,9 @@ func writeRecommendationDocument(w io.Writer, output string, document recommenda
 			for _, line := range profiler.Lines(document.ProfilerHandoffs) {
 				fmt.Fprintln(w, line)
 			}
+		}
+		for _, line := range costLines(document.Cost) {
+			fmt.Fprintln(w, line)
 		}
 		return nil
 	}

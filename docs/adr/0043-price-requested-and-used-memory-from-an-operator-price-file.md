@@ -2,8 +2,24 @@
 
 Date: 27 December 2026
 
-Status: proposed. Merging the pull request that adds this file accepts the
-decisions listed under "Decisions for the owner". Nothing is built yet.
+Status: accepted by the owner on 27 December 2026, by the merge of the pull
+request that added this file. Built so far: the price file, the `--prices`
+flag on `recommend pod` and `recommend workload`, and the `cost` block in
+text and structured output. Not yet built: the container start time read (so
+every block carries `peak-window-unknown`), the price file for the MCP server,
+and the cost cases in the evaluation corpus.
+
+Three things differ from what is written below.
+
+- `requestedAbovePeak` is worked out for each container and then summed, so a
+  container whose peak is above its request does not cancel another's spare
+  request. Peak and that amount cover only containers with both a request and
+  a peak reading; `containersWithPeak` says how many.
+- The block has no top-level list of caveat codes: each caveat is an object
+  with a `code` and a `text`.
+- Structured output has no glossary entries for the block's numbers. The
+  recommendation document carries no glossary today; the meanings are in
+  [the cost guide](../cost-estimates.md).
 
 This serves roadmap item D1 (issue 313): "add a budget reason beside the
 incident reason when choosing requests and limits". It follows
