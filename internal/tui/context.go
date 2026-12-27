@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
+	"github.com/danushkastanley/kube-memlens/internal/explain"
 	memmodel "github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/qosview"
 	"github.com/danushkastanley/kube-memlens/internal/resourceview"
@@ -45,6 +46,12 @@ func podContextLines(pod api.PodSnapshot) []string {
 	}
 	if reason := context.Disruption.DisruptionReason; reason != "" {
 		lines = append(lines, "Disruption:            "+tuiValue(reason))
+	}
+	if throttling, found := explain.PodCPUThrottling(pod); found {
+		lines = append(lines, fmt.Sprintf("CPU throttled:         %d%% of periods in the last interval (%d of %d)", throttling.Percent(), throttling.ThrottledPeriods, throttling.Periods))
+		if throttling.LimitKnown {
+			lines = append(lines, fmt.Sprintf("CPU limit:             %dm", throttling.LimitMillis))
+		}
 	}
 	lines = append(lines, resourceview.PodLines(pod)...)
 	return append(lines, qosview.PodLines(pod)...)

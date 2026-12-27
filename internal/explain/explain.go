@@ -51,6 +51,9 @@ type Result struct {
 	OOMKilledNotRunning bool
 	// EvictionCause is set with DiagnosisEvicted: node-pressure, pod-limit or unknown.
 	EvictionCause string
+	// CPUThrottling is set when the Pod is throttled by a CPU quota, whether
+	// that is the diagnosis or a line beside a memory problem (ADR 0041).
+	CPUThrottling *CPUThrottling
 }
 
 func AnalyzePod(pod api.PodSnapshot) Result {

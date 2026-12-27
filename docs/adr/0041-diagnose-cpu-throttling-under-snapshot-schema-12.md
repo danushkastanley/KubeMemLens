@@ -5,9 +5,11 @@ Date: 26 December 2026
 Status: accepted by the owner on 26 December 2026, by the merge of the pull
 request that added this file. Built so far: the parsers and model, and
 snapshot schema 12 (the agent's read, the collector's deltas and validation,
-the projections for older schemas). Not yet built: the diagnosis, its output
-in `explain`, `triage`, `recommend` and the dashboard, the glossary entries
-and the throttled fixtures as findings.
+the projections for older schemas), and the diagnosis with its output in
+`explain`, `triage`, `recommend` and the dashboard, the glossary entries, the
+evaluation cases and the kind fixtures. The thresholds of 20 periods, 25% and
+75% did not move: on kind the busy fixture under a 100m limit is throttled in
+nearly every period and the idle one in none.
 
 Three things differ from what is written below.
 

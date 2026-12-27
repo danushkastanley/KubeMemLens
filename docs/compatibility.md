@@ -303,9 +303,11 @@ agent sends none. A reader below schema 12 is given every value without it.
 The collector refuses it below schema 12. Incident files do not keep it; an
 export records a caveat.
 
-So far the evidence is carried, stored and served to a schema 12 reader. No
-command prints it and no diagnosis uses it yet. The `Explanation` and
-`Recommendation` schemas admit an optional `cpu` object under
+The `cpu-throttled` diagnosis reads this evidence, in `explain pod`, `triage`,
+`recommend pod`, the dashboard and the MCP tools. With an agent or collector
+below schema 12, or on a cgroup v1 node, there is no evidence and no Pod is
+diagnosed as throttled; nothing else changes. The `Explanation` and
+`Recommendation` schemas also admit an optional `cpu` object under
 `cgroup.memory`, because they share the type; nothing sets it today. See
 [ADR 0041](adr/0041-diagnose-cpu-throttling-under-snapshot-schema-12.md).
 

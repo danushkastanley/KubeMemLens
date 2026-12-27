@@ -35,12 +35,14 @@ func TestLimitsOfDifferentKindsNeverShareADefinition(t *testing.T) {
 
 // Full detail adds at most the whole glossary to a document. It is read by
 // agents with a context budget, so it has to stay a small part of one.
-func TestWholeGlossaryStaysUnderSixteenKibibytes(t *testing.T) {
+// The budget was 16 KiB until ADR 0041, whose owner decision 6 raised it to
+// 24 KiB so the CPU throttling numbers could be defined.
+func TestWholeGlossaryStaysUnderTwentyFourKibibytes(t *testing.T) {
 	encoded, err := json.Marshal(entries)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if limit := 16 << 10; len(encoded) > limit {
+	if limit := 24 << 10; len(encoded) > limit {
 		t.Fatalf("glossary is %d bytes, over the %d-byte budget; shorten entries before adding more", len(encoded), limit)
 	}
 	t.Logf("glossary: %d entries, %d bytes", len(entries), len(encoded))

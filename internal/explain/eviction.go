@@ -18,7 +18,7 @@ const evictedCaveat = "The resource and cause are classified from the kubelet's 
 // AnalyzePodAt judges a Pod at a given clock, such as the time it was last
 // seen, so that a recent OOM kill stays recent when read later.
 func AnalyzePodAt(pod api.PodSnapshot, now time.Time) Result {
-	result := analyzePodMemoryAt(pod, now)
+	result := withCPUThrottling(analyzePodMemoryAt(pod, now), pod)
 	if !pod.Context.Disruption.Evicted {
 		return result
 	}
