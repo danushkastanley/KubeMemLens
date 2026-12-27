@@ -65,12 +65,14 @@ kctl get namespace "${namespace}" >/dev/null 2>&1 && fail "namespace ${namespace
 node=$(kctl get nodes -o jsonpath='{.items[0].metadata.name}')
 [ -n "${node}" ] || fail "the cluster has no Node"
 
-# Before the load, the Node must not already be reported under CPU pressure,
-# or the check below would prove nothing.
+# Before the load, explain node must already answer: this install has no node
+# context component. A busy cluster can be under CPU pressure already, so the
+# check below does not rest on the Node's own number alone: it requires the
+# four Pods created here to be listed, each with its use and its stall.
 memlens explain node "${node}" --output json > "${work_dir}/explain-node.before.json" 2> "${work_dir}/explain-node.before.err" ||
   fail "explain node failed before the load; see explain-node.before.err"
-jq -e '[.analysis.pressure[]? | select(.resource == "cpu")] | length == 0' "${work_dir}/explain-node.before.json" >/dev/null ||
-  fail "the Node is already under CPU pressure before the load; see explain-node.before.json"
+jq -e '.analysis.nodeName != "" and (.analysis.caveats | index("node-source-missing") != null)' "${work_dir}/explain-node.before.json" >/dev/null ||
+  fail "explain node did not answer as an install without the node context component; see explain-node.before.json"
 
 created=true
 kctl create namespace "${namespace}" >/dev/null
