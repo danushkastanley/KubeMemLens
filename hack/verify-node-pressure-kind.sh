@@ -140,7 +140,8 @@ done
 memlens explain node "${node}" > "${work_dir}/explain-node.txt" 2>> "${work_dir}/explain-node.err" || fail "explain node text output failed"
 grep -Eq '^cpu: warning; some avg10 [0-9.]+%; source cgroup;' "${work_dir}/explain-node.txt" ||
   fail "the text output has no CPU pressure line; see explain-node.txt"
-grep -q "That does not show which Pod caused it." "${work_dir}/explain-node.txt" ||
+# The text view wraps at 100 columns, so the sentence is matched across lines.
+tr '\n' ' ' < "${work_dir}/explain-node.txt" | tr -s ' ' | grep -q "That does not show which Pod caused it\." ||
   fail "the text output lists contributors without saying what the list does not show; see explain-node.txt"
 grep -Eq "^  [0-9]+\. ${namespace}/cpu-wait-[0-9]: uses [0-9.]+%; stalled some avg10 [0-9.]+%" "${work_dir}/explain-node.txt" ||
   fail "the text output does not list a busy Pod with its use and stall; see explain-node.txt"

@@ -27,8 +27,8 @@ const (
 	OrderedByUse   = "use"
 	OrderedByStall = "stall"
 
-	memoryUseFormula = "sum(pod container memory.current) / sum(mapped container memory.current)"
-	cpuUseFormula    = "sum(pod container cpu.stat usage_usec in the last scan interval) / the same sum over mapped containers"
+	memoryUseFormula = "pod memory.current / memory.current of all mapped Pods"
+	cpuUseFormula    = "pod CPU time in the last scan interval / CPU time of all mapped Pods"
 )
 
 // PressureReading is one resource's PSI as the Node's agent read it from the
