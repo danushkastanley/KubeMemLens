@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
+	"github.com/danushkastanley/kube-memlens/internal/client"
 	"github.com/danushkastanley/kube-memlens/internal/cost"
 	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/output"
@@ -28,23 +30,54 @@ func loadPrices(path string) (*cost.Prices, error) {
 	return &prices, nil
 }
 
+// maxStartReads bounds the Pod status reads one cost block makes. A workload
+// with more Pods than this reports the peak's period as not known.
+const maxStartReads = 20
+
 // podCost prices the request and peak of the Pods' running containers. A
 // container that is not running has no peak reading and is not in
-// Containers, so it is not priced. When each container started is not in
-// the evidence, so the block says the peak's period is not known.
-func podCost(prices *cost.Prices, pods []api.PodSnapshot, now time.Time) *cost.Block {
+// Containers, so it is not priced.
+//
+// When each container started is not in the evidence. It is read from each
+// Pod's status with the caller's own access (ADR 0043). The peak's period is
+// reported only when every container that has a peak has a start time, from
+// the same Pod instance; one that is missing, refused or from a replacement
+// Pod leaves the whole period not known.
+func podCost(ctx context.Context, reader any, prices *cost.Prices, pods []api.PodSnapshot, now time.Time) *cost.Block {
 	if prices == nil {
 		return nil
 	}
 	input := cost.Input{Pods: len(pods), Now: now}
+	starts, canRead := reader.(client.ContainerStartReader)
+	known := canRead && len(pods) <= maxStartReads
 	for _, pod := range pods {
+		var podStarts client.PodContainerStarts
+		if known {
+			var err error
+			if podStarts, err = starts.ContainerStartTimes(ctx, pod.Namespace, pod.PodName); err != nil || podStarts.UID == "" || podStarts.UID != pod.PodUID {
+				known = false
+			}
+		}
 		for _, container := range pod.Containers {
+			if known && container.Context.MemoryRequestKnown && container.Context.MemoryRequestBytes > 0 && container.Memory.PeakKnown {
+				started, ok := podStarts.StartedAt[container.ContainerName]
+				switch {
+				case !ok:
+					known = false
+				case started.After(input.StartedAt):
+					// The youngest container bounds how long the peak covers.
+					input.StartedAt = started
+				}
+			}
 			input.Containers = append(input.Containers, cost.Container{
 				MemoryRequestBytes: container.Context.MemoryRequestBytes, MemoryRequestKnown: container.Context.MemoryRequestKnown,
 				PeakBytes: container.Memory.PeakBytes, PeakKnown: container.Memory.PeakKnown,
 				CPURequestMillis: container.Context.CPU.RequestMillis, CPURequestKnown: container.Context.CPU.RequestKnown,
 			})
 		}
+	}
+	if !known {
+		input.StartedAt = time.Time{}
 	}
 	block := cost.Estimate(*prices, input)
 	return &block

@@ -92,7 +92,7 @@ func newRecommendPodCommand(collectorOptions collectorOptionsProvider) *cobra.Co
 				return collectorUnavailableError(opts, description, err)
 			}
 			document := podRecommendation(target, pod, time.Now().UTC())
-			document.Cost = podCost(prices, []api.PodSnapshot{pod}, document.GeneratedAt)
+			document.Cost = podCost(cmd.Context(), reader, prices, []api.PodSnapshot{pod}, document.GeneratedAt)
 			if includeProfilers {
 				document.SchemaVersion = 4
 				document.ProfilerHandoffs = profiler.ForPods([]api.PodSnapshot{pod}, document.GeneratedAt)
@@ -155,7 +155,7 @@ func newRecommendWorkloadCommand(collectorOptions collectorOptionsProvider) *cob
 			for _, workload := range workloads {
 				if workload.Namespace == namespace && workload.Name == parts[1] && strings.EqualFold(workload.Kind, parts[0]) {
 					document := workloadRecommendation(workload)
-					document.Cost = podCost(prices, workload.Pods, document.GeneratedAt)
+					document.Cost = podCost(cmd.Context(), reader, prices, workload.Pods, document.GeneratedAt)
 					if includeProfilers {
 						document.SchemaVersion = 4
 						document.ProfilerHandoffs = profiler.ForPods(workload.Pods, document.GeneratedAt)

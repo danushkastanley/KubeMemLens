@@ -4,12 +4,11 @@ Date: 27 December 2026
 
 Status: accepted by the owner on 27 December 2026, by the merge of the pull
 request that added this file. Built so far: the price file, the `--prices`
-flag on `recommend pod` and `recommend workload`, and the `cost` block in
-text and structured output. Not yet built: the container start time read (so
-every block carries `peak-window-unknown`), the price file for the MCP server,
-and the cost cases in the evaluation corpus.
+flag on `recommend pod` and `recommend workload`, the `cost` block in text
+and structured output, and the container start time read. Not yet built: the
+price file for the MCP server and the cost cases in the evaluation corpus.
 
-Three things differ from what is written below.
+Four things differ from what is written below.
 
 - `requestedAbovePeak` is worked out for each container and then summed, so a
   container whose peak is above its request does not cancel another's spare
@@ -17,6 +16,11 @@ Three things differ from what is written below.
   a peak reading; `containersWithPeak` says how many.
 - The block has no top-level list of caveat codes: each caveat is an object
   with a `code` and a `text`.
+- The start time is read for at most 20 Pods of a workload, and only over the
+  Kubernetes API connection. Past that, or over a direct collector URL or the
+  service proxy, the block carries `peak-window-unknown`. The read is also
+  discarded when the Pod's UID differs from the evidence's, since a Pod of the
+  same name can be a replacement.
 - Structured output has no glossary entries for the block's numbers. The
   recommendation document carries no glossary today; the meanings are in
   [the cost guide](../cost-estimates.md).
