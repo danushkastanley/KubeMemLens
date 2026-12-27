@@ -53,8 +53,9 @@ Successful transport does not establish memory health.
 
 The [RBAC contract](security/node-context-rbac.json) contains unbound role
 definitions for verification. When enabled, the chart renders the producer
-role and binding plus an unbound Node-context viewer role. Existing viewer
-roles retain their previous permissions.
+role and binding. The unbound Node-context viewer role is rendered on every
+install, with or without this profile. Existing viewer roles retain their
+previous permissions.
 
 | Principal | Permission | Deliberately absent |
 | --- | --- | --- |
@@ -312,6 +313,14 @@ resources are:
 - `GET /apis/memory.kubememlens.io/v1alpha1/nodecontexts/NAME`
 - `GET /apis/memory.kubememlens.io/v1alpha1/nodecontexts/NAME/history?limit=1`
 - `GET /apis/memory.kubememlens.io/v1alpha1/nodecontexts/NAME/analysis?rank=total&limit=20`
+
+The record, list and analysis routes are served on every install, and the
+standard chart always carries the unbound `kube-memlens-node-context-viewer`
+role: node analysis answers from each agent's pressure reading where this
+profile is off (see
+[Node memory analysis](node-memory-analysis.md#node-pressure-from-the-agent)).
+Without the profile a record has no kubelet facts, and the history route is
+not served. The role is never bound by the chart.
 
 Use the returned opaque continuation token to request another page. A token is bound to the view it was issued for and to one collector generation. Used after the collector restarts, or issued by an earlier version, it returns `410` with reason `Expired`: start the list again. Used against a different view it returns `400`. Node pages
 have at most 100 records; history has at most 61 points per Node UID and a

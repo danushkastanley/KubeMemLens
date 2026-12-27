@@ -20,8 +20,17 @@ if helm template kube-memlens charts/kube-memlens --set nodeContext.enabled=true
   exit 1
 fi
 grep -q 'nodeContext' "${work_dir}/error.txt"
-if grep -Eq 'nodes/(stats|metrics|proxy)|name: kube-memlens-node-context' "${work_dir}/default.yaml"; then
+if grep -Eq 'nodes/(stats|metrics|proxy)|name: kube-memlens-node-context(-producer)?$' "${work_dir}/default.yaml"; then
   echo 'standard chart unexpectedly grants node-context permissions' >&2
+  exit 1
+fi
+# The standard chart carries the Node viewer role, because node analysis
+# answers from the agents' pressure readings on every install (ADR 0042). The
+# role must be named exactly once, in its own metadata: a second mention would
+# be a binding, and the chart must never grant it to anyone.
+viewer_mentions=$(grep -c 'kube-memlens-node-context-viewer' "${work_dir}/default.yaml" || true)
+if [ "${viewer_mentions}" != 1 ]; then
+  echo "standard chart names kube-memlens-node-context-viewer ${viewer_mentions} times; want once, as an unbound ClusterRole" >&2
   exit 1
 fi
 render --set nodeContext.enabled=true --set nodeContext.kubeletCAConfigMap=qualified-ca \

@@ -328,9 +328,12 @@ every value without it; schema 12 keeps the CPU quota and throttling. The
 collector refuses it below schema 13. Incident files do not keep it; an export
 records a caveat.
 
-So far the evidence is carried and stored. A container's `cpuPressure` is
-served to a schema 13 reader; the Node's pressure is stored and not served by
-any read yet, and no command or diagnosis uses either. See
+A container's `cpuPressure` is served to a schema 13 reader. The Node's
+pressure is not served as it was read: node analysis interprets it, and
+`explain node` reports each resource under pressure with its contributors
+(see [Node memory analysis](node-memory-analysis.md#node-pressure-from-the-agent)).
+A Node whose agent predates schema 13 has no pressure evidence from this
+source. See
 [ADR 0042](adr/0042-report-node-pressure-and-its-contributors-under-snapshot-schema-13.md).
 
 ### Evictions and disruptions

@@ -34,6 +34,8 @@ OPT_IN_VERIFIERS = {
                                             "E2E_RUN_REMOVED_RECORDS_SMOKE"),
     "hack/verify-history-replay-kind.sh": ("verify-history-replay-kind",
                                            "E2E_RUN_HISTORY_REPLAY_SMOKE"),
+    "hack/verify-node-pressure-kind.sh": ("verify-node-pressure-kind",
+                                          "E2E_RUN_NODE_PRESSURE_SMOKE"),
 }
 
 

@@ -86,7 +86,11 @@ PY
   node_context_expect_status "${work_dir}" node-viewer "/nodecontexts/${node}" 403
   helm "${helm_args[@]}" --set nodeContext.enabled=false > "${work_dir}/helm-disabled.log" 2>&1
   node_context_wait_read "${work_dir}" admin /clusterstatus/current 'd["store"]["totalContainers"]>0 and "nodeContext" not in d["store"]' standard-after-rollback.json
-  node_context_expect_status "${work_dir}" admin "/nodecontexts/${node}" 404
+  # Without the profile the Node record is still served, for node analysis
+  # from the agents' pressure (ADR 0042), with none of the kubelet's facts.
+  # Node history is not.
+  node_context_expect_status "${work_dir}" admin "/nodecontexts/${node}/history?limit=1" 404
+  node_context_wait_read "${work_dir}" admin "/nodecontexts/${node}" '"lastGood" not in d["record"] and "report" not in d["record"]' standard-record-after-rollback.json
   python3 - "${work_dir}" <<'PY'
 import json,pathlib,sys
 root=pathlib.Path(sys.argv[1])

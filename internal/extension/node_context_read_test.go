@@ -72,13 +72,17 @@ func TestNodeContextReadsExcludePodDataAndProjectLegacyDebug(t *testing.T) {
 	}
 }
 
-func TestNodeContextReadDisabledAndNamespaceRoutesFailBeforeStore(t *testing.T) {
+// With the node context component off, Node history is not served, and no
+// namespaced route ever reaches Node data. Both fail before the store is read.
+func TestNodeHistoryWhenDisabledAndNamespaceRoutesFailBeforeStore(t *testing.T) {
 	handler := NewReadHandler(nil, collector.DefaultHandlerOptions(time.Minute))
-	if got := serveNodeRead(t, handler, "/nodecontexts", "3"); got.Code != http.StatusNotFound {
-		t.Fatal("disabled source exposed reads")
+	if got := serveNodeRead(t, handler, "/nodecontexts/node-a/history", "3"); got.Code != http.StatusNotFound {
+		t.Fatal("disabled source exposed Node history")
 	}
-	handler.nodeContextEnabled = true
-	if got := serveNodeRead(t, handler, "/namespaces/team-a/nodecontexts", "3"); got.Code != http.StatusNotFound {
-		t.Fatal("namespace route exposed full Node data")
+	for _, enabled := range []bool{false, true} {
+		handler.nodeContextEnabled = enabled
+		if got := serveNodeRead(t, handler, "/namespaces/team-a/nodecontexts", "3"); got.Code != http.StatusNotFound {
+			t.Fatal("namespace route exposed full Node data")
+		}
 	}
 }

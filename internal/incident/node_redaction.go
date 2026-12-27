@@ -41,17 +41,20 @@ func redactNode(b *NodeBundle) {
 			}
 		}
 	}
+	namespaces := map[string]string{}
+	namespace := func(name string) string {
+		alias, ok := namespaces[name]
+		if !ok {
+			alias = fmt.Sprintf("namespace-%d", len(namespaces)+1)
+			namespaces[name] = alias
+		}
+		return alias
+	}
 	if r := e.Analysis.Rankings; r != nil {
-		namespaces := map[string]string{}
 		redactRows := func(rows []nodeanalysis.Contributor, prefix string) {
 			for i := range rows {
 				r := &rows[i]
-				alias, ok := namespaces[r.Namespace]
-				if !ok {
-					alias = fmt.Sprintf("namespace-%d", len(namespaces)+1)
-					namespaces[r.Namespace] = alias
-				}
-				r.Namespace = alias
+				r.Namespace = namespace(r.Namespace)
 				r.Name = fmt.Sprintf("%s-%d", prefix, i+1)
 				r.UID = ""
 				if prefix == "workload" {
@@ -61,5 +64,13 @@ func redactNode(b *NodeBundle) {
 		}
 		redactRows(r.Pods, "pod")
 		redactRows(r.Workloads, "workload")
+	}
+	// A pressure contributor is numbered within its own list, as a ranking
+	// row is, so one Pod's alias in one list says nothing about another list.
+	for i := range e.Analysis.Pressure {
+		rows := e.Analysis.Pressure[i].Contributors
+		for j := range rows {
+			rows[j].Namespace, rows[j].Name, rows[j].UID = namespace(rows[j].Namespace), fmt.Sprintf("pod-%d", j+1), ""
+		}
 	}
 }

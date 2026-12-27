@@ -5,6 +5,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
+	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/nodeanalysis"
 )
 
@@ -27,8 +28,12 @@ func (s *Store) AnalyseNode(name string, access nodeanalysis.Access, qualificati
 	if series := s.nodeContext.history[uid]; series != nil && len(series.points) > 1 {
 		input.Previous = decodeNodeObservation(series.points[len(series.points)-2].data)
 	}
+	frame := s.nodes[name]
+	if !frame.capturedAt.IsZero() && frame.pressure.Known() {
+		input.AgentPressure = &nodeanalysis.AgentPressure{NodeUID: frame.uid, CapturedAt: frame.capturedAt,
+			Memory: analysisPressure(frame.pressure.Memory), CPU: analysisPressure(frame.pressure.CPU), IO: analysisPressure(frame.pressure.IO)}
+	}
 	if access == nodeanalysis.ClusterPods {
-		frame := s.nodes[name]
 		input.Cgroup = nodeanalysis.CgroupFrame{NodeUID: frame.uid, CapturedAt: frame.capturedAt, Coverage: nodeanalysis.Missing}
 		if !frame.capturedAt.IsZero() {
 			if len(frame.containers) > nodeanalysis.MaxContainers {
@@ -68,8 +73,20 @@ func analysisContainer(value api.ContainerSnapshot) nodeanalysis.Container {
 		remaining -= part
 	}
 	if memory.PressureKnown {
-		psi := memory.PSIFullAvg10
-		result.PSIFullAvg10 = &psi
+		psi, some := memory.PSIFullAvg10, memory.PSISomeAvg10
+		result.PSIFullAvg10, result.MemorySomeAvg10 = &psi, &some
+	}
+	if memory.CPUPressure.State == model.IOAvailable {
+		some := memory.CPUPressure.Some.Avg10
+		result.CPUSomeAvg10 = &some
+	}
+	if memory.IOPressure.State == model.IOAvailable {
+		some, full := memory.IOPressure.Some.Avg10, memory.IOPressure.Full.Avg10
+		result.IOSomeAvg10, result.IOFullAvg10 = &some, &full
+	}
+	if memory.CPU.DeltaKnown {
+		used := memory.CPU.UsageMicrosDelta
+		result.CPUUsageMicros = &used
 	}
 	if value.DeltaWindowKnown {
 		result.OOMWindowStartedAt = value.DeltaStartedAt
@@ -83,4 +100,11 @@ func analysisContainer(value api.ContainerSnapshot) nodeanalysis.Container {
 		}
 	}
 	return result
+}
+
+func analysisPressure(reading model.PSIReading) nodeanalysis.PressureReading {
+	if reading.State != model.IOAvailable {
+		return nodeanalysis.PressureReading{}
+	}
+	return nodeanalysis.PressureReading{Available: true, SomeAvg10: reading.Some.Avg10, FullAvg10: reading.Full.Avg10, FullAvg60: reading.Full.Avg60}
 }

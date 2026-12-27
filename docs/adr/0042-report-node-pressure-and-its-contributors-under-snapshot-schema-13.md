@@ -5,11 +5,18 @@ Date: 27 December 2026
 Status: accepted by the owner on 27 December 2026, by the merge of the pull
 request that added this file. Built so far: the readers and model, and
 snapshot schema 13 (the agent's reads, the collector's validation, deltas and
-stored Node pressure, the projections for older schemas). Not yet built: node
-analysis, `explain node`, the `triage` section, the dashboard lines and the
-Node fixture.
+stored Node pressure, the projections for older schemas), node analysis from
+the agent's reading, `explain node` and the dashboard's Node view, and the CPU
+fixture on kind. Not yet built: the `triage` section, the MCP tools, and
+`explain node --rank cpu|io`.
 
-Two things differ from what is written below.
+The owner also decided, on 27 December 2026, how a default install exposes
+this: the Node record, list and analysis routes are served on every install,
+and the chart always installs the existing `kube-memlens-node-context-viewer`
+role, bound to nobody. Node history stays with the optional component. The
+agent gains no permission.
+
+Four things differ from what is written below.
 
 - A container or Pod cgroup with no `cpu.pressure` file carries no reading at
   all, where the Node's three readings each keep a state. That leaves evidence
@@ -19,6 +26,13 @@ Two things differ from what is written below.
   reading and 104 for its Pod cgroup's. `nodePressure` is 312 bytes per Node,
   not 200. The reading reuses the I/O pressure shape, which carries three
   averages, a total and a delta for each of `some` and `full`.
+- A Pod's share of use is its share of what the mapped Pods on the Node used,
+  not of the whole Node: the agent does not read the Node's own CPU time, and
+  the memory of system daemons is outside the mapped Pods. The document says
+  so beside each list.
+- The CPU fixture pins four busy loops to one CPU instead of running more
+  loops than the Node has cores. The Node stalls just the same, and only one
+  core of the developer's machine is kept busy.
 
 This serves roadmap item C2 (issue 312): "which Pods are hurting this Node?",
 answered without claiming more than the evidence shows. It follows
