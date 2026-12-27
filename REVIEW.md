@@ -8,6 +8,7 @@ Tag each finding **Important**, **Nit** or **Pre-existing**. Report a pre-existi
 
 - **Evidence honesty.** Unknown, unreported and unlimited values stay distinct from zero all the way to the output. Copy describes evidence and uncertainty; it never claims a leak or root cause.
 - **Bounds.** Anything decoded from an agent, a tenant, the API server or a file has an explicit size, count and time limit, checked before allocation.
+- **Incident round trip.** A new array field in a type an incident file carries needs its bound in that file's wire reader (`nodeArrayLimit` for Node incidents, where an unlisted array is refused) and a test that writes the bundle and reads it back. A test that only validates the struct does not show the file can be read.
 - **Tenant and privilege boundary.** No new RBAC verb, resource, host path, capability, port or NetworkPolicy opening without a stated reason. Namespace-scoped readers never see another namespace's Pods, history or node data.
 - **Sensitive output.** No Pod names, namespaces, container IDs, tokens or paths in logs, metrics labels or incident bundles beyond what the documented contracts allow.
 - **Failure states.** A collector outage, missing node, stopped cgroup or unusable pressure file produces a named, degraded state, not a zero, an empty table or a silent success.
