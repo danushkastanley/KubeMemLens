@@ -59,6 +59,10 @@ const (
 	Residual Metric = "residual"
 	PSI      Metric = "psi"
 	OOM      Metric = "oom"
+	// CPU ranks by CPU time used in the last scan interval, and IO by the
+	// most stalled on I/O: the agent reads no I/O volume (ADR 0042).
+	CPU Metric = "cpu"
+	IO  Metric = "io"
 )
 
 type Caveat string
@@ -215,6 +219,13 @@ type Contributor struct {
 	Charge       Charges  `json:"charge"`
 	PSIFullAvg10 *float64 `json:"psiFullAvg10,omitempty"`
 	OOMKills     *uint64  `json:"oomKills,omitempty"`
+	// CPUUsageMicros is the CPU time used in the last scan interval, summed
+	// over the containers it is known for. The pressure averages are the
+	// largest of the containers'; percentages are never summed.
+	CPUUsageMicros *uint64  `json:"cpuUsageMicros,omitempty"`
+	CPUSomeAvg10   *float64 `json:"cpuSomeAvg10,omitempty"`
+	IOSomeAvg10    *float64 `json:"ioSomeAvg10,omitempty"`
+	IOFullAvg10    *float64 `json:"ioFullAvg10,omitempty"`
 }
 
 type Rankings struct {

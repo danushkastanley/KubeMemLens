@@ -65,7 +65,7 @@ func validateNodeAnalysis(a nodeanalysis.Analysis, redacted bool) error {
 		return fmt.Errorf("observed charge requires cgroup coverage")
 	}
 	if r := a.Rankings; r != nil {
-		if a.Coverage == nil || a.ObservedPodCharge == nil || r.Source != capability.Cgroup || !oneOf(string(r.Metric), "total", "anon", "cache", "shmem", "residual", "psi", "oom") || r.Limit < 1 || r.Limit > nodeanalysis.MaxContributors || len(r.Pods) > r.Limit || len(r.Workloads) > r.Limit || len(r.Formula) > 256 {
+		if a.Coverage == nil || a.ObservedPodCharge == nil || r.Source != capability.Cgroup || !oneOf(string(r.Metric), "total", "anon", "cache", "shmem", "residual", "psi", "oom", "cpu", "io") || r.Limit < 1 || r.Limit > nodeanalysis.MaxContributors || len(r.Pods) > r.Limit || len(r.Workloads) > r.Limit || len(r.Formula) > 256 {
 			return fmt.Errorf("invalid contributor rankings")
 		}
 		if err := validateNodeRows(r.Pods, redacted, "pod"); err != nil {
@@ -119,7 +119,7 @@ func validateNodeRows(rows []nodeanalysis.Contributor, redacted bool, prefix str
 		if prefix == "pod" && r.Kind != "Pod" {
 			return fmt.Errorf("invalid Pod contributor kind")
 		}
-		if r.PSIFullAvg10 != nil && !nodePercent(*r.PSIFullAvg10) {
+		if !optionalPercent(r.PSIFullAvg10) || !optionalPercent(r.CPUSomeAvg10) || !optionalPercent(r.IOSomeAvg10) || !optionalPercent(r.IOFullAvg10) {
 			return fmt.Errorf("invalid contributor PSI")
 		}
 	}

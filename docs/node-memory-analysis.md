@@ -72,7 +72,10 @@ counter rates require a matching Node UID and boot, increasing timestamps and
 monotonic counters. A gap longer than two minutes produces no current rate.
 
 Pod and workload rankings support `total`, `anon`, `cache`, `shmem`, `residual`,
-`psi` and `oom`. Bytes and events use checked sums. PSI ranking uses the maximum
+`psi`, `oom`, `cpu` and `io`. `cpu` orders by the CPU time used in the last scan
+interval; `io` by the largest I/O full avg10, then some avg10, because the agent
+reads no I/O volume. Both work whether or not the Node is under pressure, and a
+Pod whose value was not read sorts last. Bytes and events use checked sums. PSI ranking uses the maximum
 observed container full avg10; percentages are never summed. Ties use namespace,
 kind, name and UID. Responses return 20 rows by default and at most 100 per
 ranking level. Unmapped containers reduce coverage and exclude a qualified gap.
@@ -148,6 +151,7 @@ its retained history:
 
 ```sh
 kubectl memlens explain node worker-a --rank psi --limit 20
+kubectl memlens explain node worker-a --rank cpu
 kubectl memlens explain node worker-a --output json
 kubectl memlens history node worker-a --since 5m
 kubectl memlens history node worker-a --output yaml

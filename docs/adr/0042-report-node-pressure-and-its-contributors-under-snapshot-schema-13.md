@@ -7,8 +7,9 @@ request that added this file. Built so far: the readers and model, and
 snapshot schema 13 (the agent's reads, the collector's validation, deltas and
 stored Node pressure, the projections for older schemas), node analysis from
 the agent's reading, `explain node` and the dashboard's Node view, the CPU
-fixture on kind, and the `nodePressure` section of `triage` and of the MCP
-triage tool. Not yet built: `explain node --rank cpu|io`.
+fixture on kind, the `nodePressure` section of `triage` and of the MCP triage
+tool, and `explain node --rank cpu|io`. All of this ADR is built; the cost
+measurements it asks for before 2.0.0 are still owed.
 
 The `triage` section reads one Node list and at most ten analyses. For that,
 a Node's status now names each resource under pressure, with no numbers.

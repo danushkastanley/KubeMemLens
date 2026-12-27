@@ -169,10 +169,20 @@ grep -Eq "^  ${node}: cpu warning, some avg10 [0-9.]+%$" "${work_dir}/explain-no
 grep -Eq "^    ${namespace}/cpu-wait-[0-9]: uses [0-9.]+%, stalled [0-9.]+%$" "${work_dir}/explain-node.triage.txt" ||
   fail "the triage text does not list a busy Pod under the Node; see explain-node.triage.txt"
 
+# --rank cpu puts the four busy Pods first, by the CPU time they used.
+memlens explain node "${node}" --rank cpu --limit 4 --output json > "${work_dir}/explain-node.rank-cpu.json" 2>> "${work_dir}/explain-node.err" ||
+  fail "explain node --rank cpu failed; see explain-node.err"
+jq -e --arg ns "${namespace}" '
+  .analysis.rankings.metric == "cpu" and (.analysis.rankings.pods | length) == 4
+  and all(.analysis.rankings.pods[]; .namespace == $ns and (.name | startswith("cpu-wait-")) and .cpuUsageMicros > 0 and .cpuSomeAvg10 > 0)
+  and ([.analysis.rankings.pods[].cpuUsageMicros] | . == (sort | reverse))' "${work_dir}/explain-node.rank-cpu.json" >/dev/null ||
+  fail "explain node --rank cpu does not put the busy Pods first; see explain-node.rank-cpu.json"
+
 some=$(jq -r '[.analysis.pressure[] | select(.resource == "cpu")][0].someAvg10' "${work_dir}/explain-node.json")
 covered=$(jq -r '[.analysis.pressure[] | select(.resource == "cpu")][0].coveredUsePercent' "${work_dir}/explain-node.json")
 echo "node pressure check: ${node} reports CPU pressure, some avg10 ${some}%, from the agent's reading"
 echo "node pressure check: all ${loops} busy Pods are listed by use with their stall; the list covers ${covered}% of mapped CPU use"
+echo "node pressure check: explain node --rank cpu puts the ${loops} busy Pods first"
 echo "node pressure check: triage --node lists the Node under CPU pressure with the busy Pods, apart from the findings"
 outcome=passed
 echo "node pressure verification passed"
