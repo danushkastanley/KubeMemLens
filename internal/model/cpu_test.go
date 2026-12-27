@@ -81,3 +81,21 @@ func TestCPUShareNeedsItsKnownFlag(t *testing.T) {
 		t.Fatalf("a share since start of %v is known without throttlingKnown", share)
 	}
 }
+
+// Only the comparison of two readings sets deltas. A reading that arrives
+// with deltas, and has no earlier reading, loses them.
+func TestEventDeltasNeverKeepCPUDeltasThatWereSentIn(t *testing.T) {
+	sent := CPU{UsageKnown: true, UsageMicros: 9, ThrottlingKnown: true, Periods: 10, ThrottledPeriods: 5, DeltaKnown: true, PeriodsDelta: 10, ThrottledPeriodsDelta: 5}
+	first := WithEventDeltas(MemoryBreakdown{CPU: sent}, MemoryBreakdown{}, false)
+	if first.CPU.DeltaKnown || first.CPU.PeriodsDelta != 0 || first.CPU.ThrottledPeriodsDelta != 0 || first.CPU.Periods != 10 {
+		t.Fatalf("a first reading kept deltas it was sent: %+v", first.CPU)
+	}
+	next := WithEventDeltas(MemoryBreakdown{CPU: sent}, MemoryBreakdown{CPU: CPU{UsageKnown: true, UsageMicros: 4, ThrottlingKnown: true, Periods: 6, ThrottledPeriods: 4}}, true)
+	if !next.CPU.DeltaKnown || next.CPU.PeriodsDelta != 4 || next.CPU.ThrottledPeriodsDelta != 1 {
+		t.Fatalf("the next reading's deltas are %+v, want 1 of 4 periods", next.CPU)
+	}
+	pod := WithPodCgroupDeltas(PodCgroupMemory{CPU: sent}, PodCgroupMemory{}, false)
+	if pod.CPU.DeltaKnown || pod.CPU.PeriodsDelta != 0 {
+		t.Fatalf("a first Pod cgroup reading kept deltas it was sent: %+v", pod.CPU)
+	}
+}

@@ -73,5 +73,6 @@ func readPodCgroupFiles(fsys fs.FS) (model.PodCgroupMemory, error) {
 	pod.LocalOOMEvents = local["oom"]
 	pod.LocalOOMKillEvents = local["oom_kill"]
 	pod.LocalMaxEvents = local["max"]
+	pod.CPU = readCPUOrUnknown(fsys)
 	return pod, nil
 }

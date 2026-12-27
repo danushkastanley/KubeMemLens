@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-const CurrentSnapshotSchemaVersion = PodDisruptionSnapshotSchemaVersion
+const CurrentSnapshotSchemaVersion = CPUSnapshotSchemaVersion
 const CurrentIncidentSchemaVersion = 2
 const CurrentExplanationSchemaVersion = 3
 const CurrentRecommendationSchemaVersion = 1
@@ -81,6 +81,8 @@ type ContainerPage struct {
 
 type ContainerContext struct {
 	Resources model.ContainerMemoryResources `json:"resources,omitzero"`
+	// CPU is the container's CPU request and limit; schema 12 only.
+	CPU CPUResources `json:"cpu,omitzero"`
 
 	MemoryRequestBytes         uint64            `json:"memoryRequestBytes"`
 	MemoryRequestKnown         bool              `json:"memoryRequestKnown"`

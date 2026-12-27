@@ -17,6 +17,9 @@ type PodCgroupMemory struct {
 	MaxKnown     bool   `json:"maxKnown,omitempty"`
 	MaxUnlimited bool   `json:"maxUnlimited,omitempty"`
 
+	// CPU is the Pod cgroup's own quota and throttling; schema 12 only.
+	CPU CPU `json:"cpu,omitzero"`
+
 	LocalEventsKnown   bool   `json:"localEventsKnown,omitempty"`
 	LocalOOMEvents     uint64 `json:"localOOMEvents,omitempty"`
 	LocalOOMKillEvents uint64 `json:"localOOMKillEvents,omitempty"`
@@ -63,6 +66,11 @@ func (p PodCgroupMemory) Validate() error {
 func WithPodCgroupDeltas(current, previous PodCgroupMemory, hasPrevious bool) PodCgroupMemory {
 	current.LocalEventDeltasKnown = current.LocalEventsKnown
 	current.LocalOOMEventsDelta, current.LocalOOMKillEventsDelta, current.LocalMaxEventsDelta = 0, 0, 0
+	if hasPrevious {
+		current.CPU = current.CPU.WithDeltas(previous.CPU)
+	} else {
+		current.CPU = current.CPU.WithDeltas(CPU{})
+	}
 	if !hasPrevious || !current.LocalEventsKnown || !previous.LocalEventsKnown {
 		return current
 	}

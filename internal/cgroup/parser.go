@@ -109,6 +109,7 @@ func ParseFS(name string, fsys fs.FS) (model.MemoryBreakdown, error) {
 	if err := readMemorySignals(fsys, &breakdown); err != nil {
 		return model.MemoryBreakdown{}, err
 	}
+	breakdown.CPU = readCPUOrUnknown(fsys)
 	return breakdown, nil
 }
 

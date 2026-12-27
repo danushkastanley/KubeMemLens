@@ -133,3 +133,33 @@ func FuzzParseCPUStat(f *testing.F) {
 		}
 	})
 }
+
+// The agent reads the CPU files beside the memory files, for a container and
+// for a Pod cgroup. CPU files that cannot be parsed leave CPU not known and
+// never lose the memory evidence.
+func TestMemoryReadsCarryCPUAndSurviveABadCPUFile(t *testing.T) {
+	container := statFS("anon 4096")
+	container["cpu.max"], container["cpu.stat"] = &fstest.MapFile{Data: []byte(throttledCPUMax)}, &fstest.MapFile{Data: []byte(throttledCPUStat)}
+	memory, err := ParseFS("container", container)
+	if err != nil || memory.TotalBytes != 1048576 || memory.CPU.QuotaMicros != 10000 || memory.CPU.ThrottledPeriods != 173 || !memory.CPU.ThrottlingKnown || memory.CPU.DeltaKnown {
+		t.Fatalf("container read = total %d, cpu %+v (%v)", memory.TotalBytes, memory.CPU, err)
+	}
+	container["cpu.max"] = &fstest.MapFile{Data: []byte("not a quota\n")}
+	memory, err = ParseFS("container", container)
+	if err != nil || memory.TotalBytes != 1048576 || memory.CPU != (model.CPU{}) {
+		t.Fatalf("with a bad cpu.max: total %d, cpu %+v (%v); want the memory and no CPU", memory.TotalBytes, memory.CPU, err)
+	}
+	if plain, err := ParseFS("container", statFS("anon 4096")); err != nil || plain.CPU != (model.CPU{}) {
+		t.Fatalf("without CPU files: cpu %+v (%v)", plain.CPU, err)
+	}
+
+	pod := cpuFS(map[string]string{"memory.current": "300\n", "cpu.max": throttledCPUMax, "cpu.stat": throttledCPUStat})
+	got, err := readPodCgroupFS(pod)
+	if err != nil || !got.CurrentKnown || got.CPU.QuotaMicros != 10000 || got.CPU.Periods != 174 {
+		t.Fatalf("Pod cgroup read = %+v (%v)", got, err)
+	}
+	pod["cpu.stat"] = &fstest.MapFile{Data: []byte("usage_usec many\n")}
+	if got, err := readPodCgroupFS(pod); err != nil || !got.CurrentKnown || got.CurrentBytes != 300 || got.CPU != (model.CPU{}) {
+		t.Fatalf("with a bad cpu.stat: %+v (%v); want the memory and no CPU", got, err)
+	}
+}

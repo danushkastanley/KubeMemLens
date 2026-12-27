@@ -50,8 +50,9 @@ func LegacyPodSnapshot(pod PodSnapshot) PodSnapshot {
 }
 
 func containersForSchema(containers []ContainerSnapshot, version int) []ContainerSnapshot {
-	if version >= PodDisruptionSnapshotSchemaVersion ||
-		(version >= PodCgroupSnapshotSchemaVersion && !slices.ContainsFunc(containers, containerHasDisruption)) {
+	if version >= CPUSnapshotSchemaVersion || (!slices.ContainsFunc(containers, containerHasCPU) &&
+		(version >= PodDisruptionSnapshotSchemaVersion ||
+			(version >= PodCgroupSnapshotSchemaVersion && !slices.ContainsFunc(containers, containerHasDisruption)))) {
 		return containers
 	}
 	items := slices.Clone(containers)
@@ -66,8 +67,9 @@ func legacyPods(pods []PodSnapshot) []PodSnapshot {
 }
 
 func podsForSchema(pods []PodSnapshot, version int) []PodSnapshot {
-	if version >= PodDisruptionSnapshotSchemaVersion ||
-		(version >= NotRunningSnapshotSchemaVersion && !slices.ContainsFunc(pods, PodHasDisruption)) {
+	if version >= CPUSnapshotSchemaVersion || (!slices.ContainsFunc(pods, PodHasCPU) &&
+		(version >= PodDisruptionSnapshotSchemaVersion ||
+			(version >= NotRunningSnapshotSchemaVersion && !slices.ContainsFunc(pods, PodHasDisruption)))) {
 		return pods
 	}
 	if version < NotRunningSnapshotSchemaVersion {
@@ -106,7 +108,7 @@ func SnapshotView(value any, version int) any {
 			value = data
 		}
 	}
-	if version >= PodDisruptionSnapshotSchemaVersion {
+	if version >= CPUSnapshotSchemaVersion {
 		return value
 	}
 	switch data := value.(type) {
