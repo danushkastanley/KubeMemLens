@@ -16,6 +16,9 @@ type MemoryBreakdown struct {
 	// CPU is the cgroup's CPU quota and throttling; snapshot schema 12 only
 	// (ADR 0041). It is a container's own value and is never summed.
 	CPU CPU `json:"cpu,omitzero"`
+	// CPUPressure is the cgroup's cpu.pressure; snapshot schema 13 only
+	// (ADR 0042). Like IOPressure it is never summed across cgroups.
+	CPUPressure PSIReading `json:"cpuPressure,omitzero"`
 
 	TotalBytes             uint64
 	AnonBytes              uint64
@@ -219,6 +222,7 @@ func (m MemoryBreakdown) RecentEventCounts() (oom, oomKill, high, maxEvents uint
 
 func WithEventDeltas(current MemoryBreakdown, previous MemoryBreakdown, hasPrevious bool) MemoryBreakdown {
 	current.IOPressure = withIODeltas(current.IOPressure, previous.IOPressure, hasPrevious)
+	current.CPUPressure = withIODeltas(current.CPUPressure, previous.CPUPressure, hasPrevious)
 	current.OOMGroupKill = withOOMGroupKillDeltas(current.OOMGroupKill, previous.OOMGroupKill, hasPrevious)
 	current.EventDeltasKnown = true
 	current.LocalEventDeltasKnown = current.LocalEventsKnown

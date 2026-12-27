@@ -9,6 +9,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/aggregate"
 	"github.com/danushkastanley/kube-memlens/internal/api"
+	"github.com/danushkastanley/kube-memlens/internal/model"
 	"github.com/danushkastanley/kube-memlens/internal/nodecontext"
 	"github.com/danushkastanley/kube-memlens/internal/podhistory"
 	"github.com/danushkastanley/kube-memlens/internal/removedrecords"
@@ -78,6 +79,8 @@ type nodeSnapshot struct {
 	firstCapturedAt time.Time
 	// replayed says this generation took replayed history from the node.
 	replayed bool
+	// pressure is the Node's own pressure as this snapshot read it (ADR 0042).
+	pressure model.NodePressure
 }
 
 // records is what the node holds against the store's container capacity.
@@ -177,6 +180,7 @@ func (s *Store) ReplaceAuthenticatedNodeSnapshot(snapshot api.AgentSnapshot, uid
 		notRunning:      notRunning,
 		firstCapturedAt: firstCapturedAt,
 		replayed:        previousNode.replayed,
+		pressure:        snapshot.NodePressure,
 	}
 	s.containerCount = projectedContainers
 	stored := s.nodes[snapshot.NodeName]

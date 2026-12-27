@@ -2,9 +2,23 @@
 
 Date: 27 December 2026
 
-Status: proposed. Merging the pull request that adds this file accepts the
-seven recommendations under [Decisions for the owner](#decisions-for-the-owner)
-as written. Nothing here is built yet.
+Status: accepted by the owner on 27 December 2026, by the merge of the pull
+request that added this file. Built so far: the readers and model, and
+snapshot schema 13 (the agent's reads, the collector's validation, deltas and
+stored Node pressure, the projections for older schemas). Not yet built: node
+analysis, `explain node`, the `triage` section, the dashboard lines and the
+Node fixture.
+
+Two things differ from what is written below.
+
+- A container or Pod cgroup with no `cpu.pressure` file carries no reading at
+  all, where the Node's three readings each keep a state. That leaves evidence
+  from a kernel without PSI exactly as it was before schema 13.
+- `cpuPressure` adds 208 bytes to a stored container, measured with
+  `unsafe.Sizeof`, not the 64 estimated under Cost: 104 for the container's
+  reading and 104 for its Pod cgroup's. `nodePressure` is 312 bytes per Node,
+  not 200. The reading reuses the I/O pressure shape, which carries three
+  averages, a total and a delta for each of `some` and `full`.
 
 This serves roadmap item C2 (issue 312): "which Pods are hurting this Node?",
 answered without claiming more than the evidence shows. It follows

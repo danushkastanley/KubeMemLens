@@ -40,6 +40,9 @@ func AgentSnapshotForSchema(snapshot AgentSnapshot, version int) AgentSnapshot {
 	if version < 3 {
 		snapshot.NodeContext = nil
 	}
+	if version < PressureSnapshotSchemaVersion {
+		snapshot.NodePressure = model.NodePressure{}
+	}
 	snapshot.Containers = containersForSchema(snapshot.Containers, version)
 	snapshot.NotRunning = postedNotRunningForSchema(snapshot.NotRunning, version)
 	return snapshot
@@ -50,9 +53,12 @@ func LegacyPodSnapshot(pod PodSnapshot) PodSnapshot {
 }
 
 func containersForSchema(containers []ContainerSnapshot, version int) []ContainerSnapshot {
-	if version >= CPUSnapshotSchemaVersion || (!slices.ContainsFunc(containers, containerHasCPU) &&
+	if version >= PressureSnapshotSchemaVersion {
+		return containers
+	}
+	if !slices.ContainsFunc(containers, containerHasCPUPressure) && (version >= CPUSnapshotSchemaVersion || (!slices.ContainsFunc(containers, containerHasCPU) &&
 		(version >= PodDisruptionSnapshotSchemaVersion ||
-			(version >= PodCgroupSnapshotSchemaVersion && !slices.ContainsFunc(containers, containerHasDisruption)))) {
+			(version >= PodCgroupSnapshotSchemaVersion && !slices.ContainsFunc(containers, containerHasDisruption))))) {
 		return containers
 	}
 	items := slices.Clone(containers)
@@ -67,9 +73,12 @@ func legacyPods(pods []PodSnapshot) []PodSnapshot {
 }
 
 func podsForSchema(pods []PodSnapshot, version int) []PodSnapshot {
-	if version >= CPUSnapshotSchemaVersion || (!slices.ContainsFunc(pods, PodHasCPU) &&
+	if version >= PressureSnapshotSchemaVersion {
+		return pods
+	}
+	if !slices.ContainsFunc(pods, PodHasCPUPressure) && (version >= CPUSnapshotSchemaVersion || (!slices.ContainsFunc(pods, PodHasCPU) &&
 		(version >= PodDisruptionSnapshotSchemaVersion ||
-			(version >= NotRunningSnapshotSchemaVersion && !slices.ContainsFunc(pods, PodHasDisruption)))) {
+			(version >= NotRunningSnapshotSchemaVersion && !slices.ContainsFunc(pods, PodHasDisruption))))) {
 		return pods
 	}
 	if version < NotRunningSnapshotSchemaVersion {
@@ -108,7 +117,7 @@ func SnapshotView(value any, version int) any {
 			value = data
 		}
 	}
-	if version >= CPUSnapshotSchemaVersion {
+	if version >= PressureSnapshotSchemaVersion {
 		return value
 	}
 	switch data := value.(type) {

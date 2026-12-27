@@ -311,6 +311,28 @@ diagnosed as throttled; nothing else changes. The `Explanation` and
 `cgroup.memory`, because they share the type; nothing sets it today. See
 [ADR 0041](adr/0041-diagnose-cpu-throttling-under-snapshot-schema-12.md).
 
+### CPU pressure and Node pressure
+
+Snapshot schema 13 adds `cpuPressure` to a container's evidence and to the Pod
+cgroup, read from `cpu.pressure`, and `nodePressure` to an agent's snapshot:
+the Node's memory, CPU and I/O pressure, read from the root cgroup's three
+pressure files. Those report for the whole Node what `/proc/pressure` does, so
+the agent needs no new mount. Each reading has its own state; a file that is
+missing or cannot be read is never reported as zero. The collector sets the
+change in a cgroup's stall time between two snapshots, and refuses a snapshot
+that claims one.
+
+An agent at schema 13 posting to an older collector negotiates down and leaves
+all of it out. An older agent sends none. A reader below schema 13 is given
+every value without it; schema 12 keeps the CPU quota and throttling. The
+collector refuses it below schema 13. Incident files do not keep it; an export
+records a caveat.
+
+So far the evidence is carried and stored. A container's `cpuPressure` is
+served to a schema 13 reader; the Node's pressure is stored and not served by
+any read yet, and no command or diagnosis uses either. See
+[ADR 0042](adr/0042-report-node-pressure-and-its-contributors-under-snapshot-schema-13.md).
+
 ### Evictions and disruptions
 
 Snapshot schema 11 adds `podDisruption` to a container's context and

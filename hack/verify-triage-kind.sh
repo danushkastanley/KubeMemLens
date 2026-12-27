@@ -228,10 +228,17 @@ jq -e '.coverage.nodesExpected == null' "${work_dir}/triage-viewer.json" >/dev/n
 jq -r '.clusters[0].cluster["certificate-authority-data"]' "${work_dir}/viewer.json" | base64 --decode > "${work_dir}/ca.crt"
 api_server=$(jq -r '.clusters[0].cluster.server' "${work_dir}/viewer.json")
 cpu_of() {
-  curl -fsS --cacert "${work_dir}/ca.crt" -H "X-KubeMemLens-Snapshot-Schema: 12" \
+  curl -fsS --cacert "${work_dir}/ca.crt" -H "X-KubeMemLens-Snapshot-Schema: 13" \
     -H "Authorization: Bearer $(jq -r '.users[0].user.token' "${work_dir}/viewer.json")" \
     "${api_server}/apis/memory.kubememlens.io/v1alpha1/namespaces/${namespace}/pods/$1" 2>"${work_dir}/pod-cpu-$1.err" |
     jq '[.. | objects | select(has("cpu")) | .cpu | select(type == "object" and has("quotaMicros"))]' > "${work_dir}/pod-cpu-$1.json"
+}
+# The same read carries each cgroup's cpu.pressure at schema 13 (ADR 0042).
+cpu_pressure_of() {
+  curl -fsS --cacert "${work_dir}/ca.crt" -H "X-KubeMemLens-Snapshot-Schema: 13" \
+    -H "Authorization: Bearer $(jq -r '.users[0].user.token' "${work_dir}/viewer.json")" \
+    "${api_server}/apis/memory.kubememlens.io/v1alpha1/namespaces/${namespace}/pods/$1" 2>"${work_dir}/pod-cpu-pressure-$1.err" |
+    jq '[.. | objects | select(has("cpuPressure")) | .cpuPressure]' > "${work_dir}/pod-cpu-pressure-$1.json"
 }
 cpu_seen=false
 for _ in $(seq 1 24); do
@@ -248,7 +255,22 @@ done
 [ "${cpu_seen}" = true ] ||
   fail "the busy Pod was not read as throttled under its 100m quota, or the idle Pod was; see pod-cpu-anon-tight.json and pod-cpu-idle-0.json"
 
+# cpu-busy is stopped at its quota in every period, so its cgroup reports
+# stall time: its cpu.pressure must be read, with a some average above zero
+# and, once two scans have passed, the stall time between them.
+pressure_seen=false
+for _ in $(seq 1 24); do
+  if cpu_pressure_of cpu-busy &&
+    jq -e 'any(.[]; .state == "available" and .some.avg10 > 0 and .deltaKnown == true and .someDeltaMicros > 0)' "${work_dir}/pod-cpu-pressure-cpu-busy.json" >/dev/null; then
+    pressure_seen=true
+    break
+  fi
+  sleep 5
+done
+[ "${pressure_seen}" = true ] || fail "the throttled Pod's cpu.pressure was not read as stalled; see pod-cpu-pressure-cpu-busy.json"
+
 outcome=passed
 echo "triage scenario: anon-tight was throttled in $(jq -r '[.[] | select(.deltaKnown == true)][0] | "\(.throttledPeriodsDelta) of \(.periodsDelta)"' "${work_dir}/pod-cpu-anon-tight.json") periods of its last interval; idle-0 in none"
 echo "triage scenario: cpu-busy is listed as cpu-throttled at $(jq -r '[.data.findings[] | select(.target.name == "cpu-busy")][0].numbers.cpuThrottledPercent' "${work_dir}/triage-operator.json")% of periods; anon-large, busy with no CPU limit, is not listed"
+echo "triage scenario: cpu-busy reports CPU pressure, some avg10 $(jq -r '[.[] | select(.state == "available")][0].some.avg10' "${work_dir}/pod-cpu-pressure-cpu-busy.json")%"
 echo "triage scenario verification passed"

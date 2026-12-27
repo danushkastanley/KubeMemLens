@@ -387,6 +387,9 @@ func ValidateSnapshot(snapshot api.AgentSnapshot, now time.Time, opts HandlerOpt
 	if err := validateCPU(snapshot); err != nil {
 		return err
 	}
+	if err := validatePressure(snapshot); err != nil {
+		return err
+	}
 	if err := validatePodDisruption(snapshot); err != nil {
 		return err
 	}
