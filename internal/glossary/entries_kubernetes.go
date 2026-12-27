@@ -4,6 +4,7 @@ const (
 	sourcePodSpec   = "Kubernetes Pod spec"
 	sourcePodStatus = "Kubernetes Pod status"
 	sourceQoS       = "container cgroup controls"
+	sourceCPUStat   = "cpu.stat"
 )
 
 // kubernetesEntries covers what Kubernetes reports and configures, the
@@ -34,6 +35,26 @@ var kubernetesEntries = map[string]Entry{
 		DoesNotProve: "That this Pod causes the pressure. It is a kubelet eviction signal, not PSI stall time.",
 		Source:       "Kubernetes Node status",
 	},
+
+	// CPU throttling (ADR 0041).
+	"cpuThrottledPercent": {
+		Definition:   "Percentage of CPU enforcement periods, between the last two scans, in which the kernel stopped the most throttled cgroup of the Pod at its quota.",
+		DoesNotProve: "How much slower the workload ran, or that it is throttled in other intervals.",
+		Source:       sourceCPUStat,
+	},
+	"cpuLimitMillis": {Definition: "That container's Kubernetes CPU limit, in millicores.", Source: sourcePodSpec},
+	"cpuThrottling.throttledPercent": {
+		Definition:   "Percentage of CPU periods throttled between the last two scans, for the cgroup named beside it.",
+		DoesNotProve: "How much slower the workload ran.",
+		Source:       sourceCPUStat,
+	},
+	"cpuThrottling.periods":                    {Definition: "CPU enforcement periods that elapsed between the last two scans.", Source: sourceCPUStat},
+	"cpuThrottling.throttledPeriods":           {Definition: "Of those periods, how many the cgroup was stopped in.", Source: sourceCPUStat},
+	"cpuThrottling.throttledMillis":            {Definition: "Time the cgroup spent stopped at its quota between the last two scans, in milliseconds.", Source: sourceCPUStat},
+	"cpuThrottling.throttledPercentSinceStart": {Definition: "The same percentage since the cgroup was created. Context only; it does not decide the diagnosis.", Source: sourceCPUStat},
+	"cpuThrottling.quotaMicros":                {Definition: "CPU time the cgroup may use in each period, in microseconds.", Source: "cpu.max"},
+	"cpuThrottling.periodMicros":               {Definition: "Length of one enforcement period, in microseconds.", Source: "cpu.max"},
+	"cpuThrottling.limitMillis":                {Definition: "The container's Kubernetes CPU limit, in millicores.", Source: sourcePodSpec},
 
 	// Containers that are not running (ADR 0037).
 	"notRunning.restarts": {

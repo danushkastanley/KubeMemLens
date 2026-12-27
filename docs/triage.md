@@ -63,6 +63,7 @@ always the diagnosis `explain pod` gives for the same Pod at the same moment.
 | `evicted` | high | yes |
 | `limit-risk` | medium | yes |
 | `not-running` | medium | yes |
+| `cpu-throttled` | medium, or high from 75% of periods | yes |
 | `cache-heavy`, `rss-heavy`, `tmpfs-heavy`, `dirty-writeback-heavy`, `slab-heavy`, `mixed` | info | no; counted |
 | `normal` | info | never; counted |
 
@@ -78,6 +79,15 @@ A crash loop straight after an OOM kill is `oom-risk`, not `not-running`.
 `evicted` is a Pod the kubelet evicted and Kubernetes still lists. Its
 `explain pod` output says which resource and whether the node or the Pod's own
 limit was the cause; see [Evictions](explanation-schema.md#evictions).
+
+`cpu-throttled` is a Pod whose container, or whose Pod cgroup, the kernel
+stopped at its CPU quota in at least a quarter of the periods between the last
+two scans, with at least 20 periods to judge by. Its row shows
+`throttled=<percent>` and, when Kubernetes sets one, `cpuLimit=<millicores>`.
+Any memory finding above outranks it: such a Pod keeps its memory diagnosis and
+its `explain pod` evidence says it is also throttled. It needs agents and a
+collector at snapshot schema 12, on cgroup v2. See
+[CPU throttling](explanation-schema.md#cpu-throttling).
 
 The info diagnoses describe what memory is made of. They do not say anything
 is wrong, so a cache-heavy Pod never sits in a list of problems unless you ask
@@ -247,8 +257,9 @@ third findings removed and the Node name shortened:
 - `numbers` holds at most five known values, chosen by diagnosis:
   `limitUsedPercent`, `anonBytes`, `fileCacheBytes`, `shmemBytes`,
   `totalBytes`, `oomKills`, `memoryHighEvents`, `memoryMaxEvents`,
-  `psiSomeAvg10`, `psiFullAvg10`, `restarts`, `workingSetBytes` and
-  `nodeMemoryPressure`. An unknown value is absent.
+  `psiSomeAvg10`, `psiFullAvg10`, `restarts`, `workingSetBytes`,
+  `nodeMemoryPressure`, `cpuThrottledPercent` and `cpuLimitMillis`. An unknown
+  value is absent.
 - A grouped finding has `workload` and `affected` (`pods`, `of`, `examples`).
   `closestContainer` appears when one container is nearer its own limit than
   the Pod is to its limit. `caveats` appears when the finding has one.

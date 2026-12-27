@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const corpusFields = "|schemaVersion|cases|id|family|provenance|memory|volume|replica|expected|source|consent|sanitisation|receiptSHA256|charge|anon|file|shmem|slab|slabUnreclaimable|dirty|writeback|socket|pageTables|min|low|high|max|oom|oomKill|maxEvents|highEvents|deltasKnown|localEvents|psiSome|psiFull|terminationAgeSeconds|stale|notRunning|nothingMeasured|nodePressure|evicted|capacity|used|available|inodes|inodesFree|memoryBacked|ageSeconds|health|charges|referenceState|changeHistory|diagnosis|confidence|checks|prohibited|abstain|evidence|safety|"
+const corpusFields = "|schemaVersion|cases|id|family|provenance|memory|volume|replica|expected|source|consent|sanitisation|receiptSHA256|charge|anon|file|shmem|slab|slabUnreclaimable|dirty|writeback|socket|pageTables|min|low|high|max|oom|oomKill|maxEvents|highEvents|deltasKnown|localEvents|psiSome|psiFull|terminationAgeSeconds|stale|notRunning|nothingMeasured|nodePressure|evicted|throttled|capacity|used|available|inodes|inodesFree|memoryBacked|ageSeconds|health|charges|referenceState|changeHistory|diagnosis|confidence|checks|prohibited|abstain|evidence|safety|"
 
 var errCorpus = errors.New("invalid or unbounded recommendation corpus")
 var fixtureID = regexp.MustCompile(`^(memory|volume|qos|replica)-[a-z0-9-]{1,64}$`)
@@ -164,6 +164,9 @@ func validateCase(c Case) error {
 		if !slices.Contains([]string{"", "node-pressure-memory", "pod-limit-storage", "unclassified"}, m.Evicted) {
 			return errCorpus
 		}
+		if !slices.Contains([]string{"", "high", "medium", "below-threshold", "few-periods"}, m.Throttled) || (m.Throttled != "" && m.NothingMeasured) {
+			return errCorpus
+		}
 	}
 	if v := c.Volume; v != nil {
 		if v.AgeSeconds < 0 || v.AgeSeconds > 600 || !slices.Contains([]string{"unreported", "healthy", "adverse", "conflicting"}, v.Health) {
@@ -193,7 +196,7 @@ func validateCase(c Case) error {
 
 func validateLabels(c Case) error {
 	diagnoses := map[string][]string{
-		"memory":  {"oom-risk", "memory-pressure", "limit-risk", "rss-heavy", "cache-heavy", "tmpfs-heavy", "slab-heavy", "dirty-writeback-heavy", "mixed", "normal", "not-running", "evicted"},
+		"memory":  {"oom-risk", "memory-pressure", "limit-risk", "rss-heavy", "cache-heavy", "tmpfs-heavy", "slab-heavy", "dirty-writeback-heavy", "mixed", "normal", "not-running", "evicted", "cpu-throttled"},
 		"volume":  {"storage-info", "storage-high"},
 		"qos":     {"observed", "unavailable", "stale", "resize-unsettled", "potentially-stale-or-inconsistent"},
 		"replica": {"replica-none", "replica-higher", "replica-lower", "replica-insufficient-peers"},

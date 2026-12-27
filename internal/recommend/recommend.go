@@ -49,6 +49,11 @@ func ForFinding(finding explain.Result) []Recommendation {
 		primary.Conditions = []string{"Inspect the storage path before changing memory resources.", "Check whether the pattern is bursty or sustained."}
 	case explain.DiagnosisEvicted:
 		primary = evictionRecommendation(finding)
+	case explain.DiagnosisCPUThrottled:
+		primary.ID = "review-cpu-limit"
+		primary.Action = "Review the CPU limit against what the workload needs at its busiest: raise or remove it, or reduce the work done in bursts."
+		primary.Rationale = "The kernel stopped the cgroup when it used up its CPU quota for a period. Average CPU use can look low while that happens."
+		primary.Conditions = []string{"Confirm the throttling lines up with latency or queueing before changing the limit.", "Keep the CPU request: it decides scheduling and the share under contention, not the limit."}
 	case explain.DiagnosisNotRunning:
 		primary.ID = "investigate-container-restarts"
 		primary.Action = "Read the previous run's logs, the Pod's events and the last termination reason before changing any resource."

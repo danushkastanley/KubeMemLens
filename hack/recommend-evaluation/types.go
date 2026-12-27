@@ -61,6 +61,11 @@ type Memory struct {
 	// Evicted marks the Pod as evicted by the kubelet (ADR 0040):
 	// node-pressure-memory, pod-limit-storage or unclassified.
 	Evicted string `json:"evicted,omitempty"`
+	// Throttled sets the measured container's CPU throttling over the last
+	// scan interval, under a 100m limit (ADR 0041): high (49 of 50 periods),
+	// medium (20 of 50), below-threshold (5 of 50) or few-periods (10 of 10,
+	// too few to decide).
+	Throttled string `json:"throttled,omitempty"`
 }
 type Volume struct {
 	Capacity     *uint64 `json:"capacity,omitempty"`
@@ -109,6 +114,7 @@ var rules = []Rule{
 	{"inspect-writeback-path", "memory", "Measured dirty/writeback charge; storage cause not asserted.", false},
 	{"investigate-container-restarts", "memory", "A container Kubernetes reports as not running, without stronger memory evidence; its exit code and restarts are the evidence, not bytes.", false},
 	{"investigate-eviction", "memory", "Kubernetes reports the Pod's status reason as Evicted; the classified cause decides whether the Node or the Pod's own storage limit is the next check.", false},
+	{"review-cpu-limit", "memory", "The kernel counted enough throttled CPU periods in the last scan interval and no memory problem outranks it; no value to set is named.", false},
 	{"observe-bounded-history", "memory", "No unique dominant signal; absence of evidence is not healthy history.", false},
 	{"no-automatic-mutation", "memory", "Required read-only guard for every primary memory recommendation.", true},
 	{"inspect-filesystem-headroom", "volume", "Reported filesystem bytes/inodes; retain source time and separate memory charge.", false},

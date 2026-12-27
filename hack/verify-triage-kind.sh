@@ -75,7 +75,9 @@ kctl get namespace "${namespace}" >/dev/null 2>&1 && fail "namespace ${namespace
 # single-quoted string, so it must not contain a single quote. A CPU limit
 # keeps busy loops cheap.
 pod() {
-  local name=$1 limit=$2 command=$3 medium=${4:-}
+  local name=$1 limit=$2 command=$3 medium=${4:-} cpu_limit=${5:-100m}
+  local limits="{memory: ${limit}, cpu: ${cpu_limit}}"
+  [ "${cpu_limit}" = none ] && limits="{memory: ${limit}}"
   cat <<YAML
 ---
 apiVersion: v1
@@ -92,7 +94,7 @@ spec:
       command: ["sh", "-c", '${command}']
       resources:
         requests: {memory: ${limit}, cpu: 10m}
-        limits: {memory: ${limit}, cpu: 100m}
+        limits: ${limits}
       securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
 YAML
   if [ -n "${medium}" ]; then
@@ -138,8 +140,13 @@ YAML
   pod tmpfs-near-limit 64Mi 'dd if=/dev/zero of=/scratch/fill bs=1048576 count=58 && exec sleep 3600' Memory
   # Writes and re-reads 64 MiB on disk: page cache, well under 256 MiB.
   pod cache-heavy 256Mi 'dd if=/dev/zero of=/scratch/file bs=1048576 count=64 && sync && while :; do cat /scratch/file >/dev/null; sleep 5; done' disk
-  # Holds 80 MiB of anonymous memory, well under a 128 MiB limit.
-  pod anon-large 128Mi 'exec dd if=/dev/zero of=/dev/null bs=83886080 count=1000000000'
+  # Holds 80 MiB of anonymous memory, well under a 128 MiB limit. dd never
+  # pauses, so it has no CPU limit: busy and unlimited must not read as
+  # throttled (ADR 0041).
+  pod anon-large 128Mi 'exec dd if=/dev/zero of=/dev/null bs=83886080 count=1000000000' "" none
+  # A busy loop under the 100m CPU limit, with next to no memory: the kernel
+  # stops it in nearly every period.
+  pod cpu-busy 32Mi 'while :; do :; done'
   for index in $(seq 0 19); do
     pod "idle-${index}" 32Mi 'exec sleep 3600'
   done
@@ -155,6 +162,8 @@ ranked='
   (.data.findings[0].target.name == "oom-loop" and .data.findings[0].diagnosis == "oom-risk") and
   any(.data.findings[]; .target.name == "anon-tight" and .diagnosis == "limit-risk") and
   any(.data.findings[]; .target.name == "tmpfs-near-limit" and .diagnosis == "limit-risk" and (.numbers.shmemBytes // 0) > 0) and
+  any(.data.findings[]; .target.name == "cpu-busy" and .diagnosis == "cpu-throttled" and .severity == "high" and
+    (.numbers.cpuThrottledPercent // 0) >= 75 and .numbers.cpuLimitMillis == 100) and
   all(.data.findings[]; .target.name | test("^(cache-heavy|anon-large|idle-)") | not) and
   (.data.summary.notListedByDiagnosis["cache-heavy"] // 0) >= 1 and
   (.data.summary.notListedByDiagnosis["rss-heavy"] // 0) >= 1'
@@ -176,6 +185,20 @@ wait_for_ranking operator "${cli}" --kubeconfig "${kubeconfig}" --context "${con
   fail "triage did not rank the seeded scenarios as ADR 0035 expects; see triage-operator.json"
 "${cli}" --kubeconfig "${kubeconfig}" --context "${context}" triage -n "${namespace}" > "${work_dir}/triage-operator.txt"
 grep -q '^Pods seen: ' "${work_dir}/triage-operator.txt" || fail "triage text output has no summary line"
+
+# The throttled Pod reads the same in explain and recommend (ADR 0041).
+"${cli}" --kubeconfig "${kubeconfig}" --context "${context}" explain pod cpu-busy -n "${namespace}" > "${work_dir}/triage-explain-cpu-busy.txt" ||
+  fail "explain pod failed for the throttled Pod"
+grep -Eq 'throttled in [0-9]+% of its CPU periods in the last interval' "${work_dir}/triage-explain-cpu-busy.txt" ||
+  fail "explain pod does not show the throttled share; see triage-explain-cpu-busy.txt"
+"${cli}" --kubeconfig "${kubeconfig}" --context "${context}" explain pod cpu-busy -n "${namespace}" -o json > "${work_dir}/triage-explain-cpu-busy.json" ||
+  fail "explain pod -o json failed for the throttled Pod"
+jq -e '.. | objects | select(has("cpuThrottling")) | .cpuThrottling | .container == "app" and .throttledPercent >= 75 and .limitMillis == 100 and .quotaMicros == 10000' \
+  "${work_dir}/triage-explain-cpu-busy.json" >/dev/null || fail "explain pod -o json lacks the typed throttling evidence; see triage-explain-cpu-busy.json"
+"${cli}" --kubeconfig "${kubeconfig}" --context "${context}" recommend pod cpu-busy -n "${namespace}" -o json > "${work_dir}/triage-recommend-cpu-busy.json" ||
+  fail "recommend pod failed for the throttled Pod"
+jq -e '[.. | objects | select(.id? == "review-cpu-limit")] | length == 1' "${work_dir}/triage-recommend-cpu-busy.json" >/dev/null ||
+  fail "recommend pod does not give review-cpu-limit for the throttled Pod; see triage-recommend-cpu-busy.json"
 
 # Full detail carries a glossary for the fields it holds and no others: the
 # tmpfs Pod's shmem is defined, and a deep document defines no working set.
@@ -227,4 +250,5 @@ done
 
 outcome=passed
 echo "triage scenario: anon-tight was throttled in $(jq -r '[.[] | select(.deltaKnown == true)][0] | "\(.throttledPeriodsDelta) of \(.periodsDelta)"' "${work_dir}/pod-cpu-anon-tight.json") periods of its last interval; idle-0 in none"
+echo "triage scenario: cpu-busy is listed as cpu-throttled at $(jq -r '[.data.findings[] | select(.target.name == "cpu-busy")][0].numbers.cpuThrottledPercent' "${work_dir}/triage-operator.json")% of periods; anon-large, busy with no CPU limit, is not listed"
 echo "triage scenario verification passed"

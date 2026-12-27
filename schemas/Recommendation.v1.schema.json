@@ -295,6 +295,60 @@
                 "counterDeltaUniform",
                 "counterDeltaWindowCount"
               ]
+            },
+            "cpuThrottling": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "container": {
+                  "type": "string"
+                },
+                "podCgroup": {
+                  "type": "boolean"
+                },
+                "throttledPercent": {
+                  "type": "integer"
+                },
+                "periods": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "throttledPeriods": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "throttledMillis": {
+                  "type": "integer"
+                },
+                "throttledPercentSinceStart": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "quotaMicros": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "periodMicros": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "limitMillis": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                }
+              },
+              "required": [
+                "throttledPercent",
+                "periods",
+                "throttledPeriods",
+                "throttledMillis"
+              ]
             }
           },
           "required": [

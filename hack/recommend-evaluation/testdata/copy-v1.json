@@ -66,5 +66,10 @@
   "memory-not-running-node-pressure": "c9acee1dfe12a6ad0e9a692d6c5b5df9bc9904149c034f0a2296d8ca0117c7e1",
   "memory-evicted-node-pressure": "ec9ef7f9f9b49ab9151f8b860676dfd4b207f458a30ecb56f8060895b1a20759",
   "memory-evicted-storage-limit": "6d56b729e7bc04a54ab954f3fa76a7aac32911002241e2fd94942353e55c2afc",
-  "memory-evicted-after-oom-kill": "c9be727ef9d43287a2d08145462a995eec856e77d41ccaafe75fee2a7f9255ee"
+  "memory-evicted-after-oom-kill": "c9be727ef9d43287a2d08145462a995eec856e77d41ccaafe75fee2a7f9255ee",
+  "memory-cpu-throttled-high": "426eae4146861ebf663f20fa1956493a71c1484b6a815e93e073ed92711bbd67",
+  "memory-cpu-throttled-over-cache": "426eae4146861ebf663f20fa1956493a71c1484b6a815e93e073ed92711bbd67",
+  "memory-cpu-below-threshold": "de5fb9ec6bbd008f0b1546bcc93b4f9b574a6033dbd152ba85222c3cdbe70e4b",
+  "memory-cpu-few-periods": "de5fb9ec6bbd008f0b1546bcc93b4f9b574a6033dbd152ba85222c3cdbe70e4b",
+  "memory-limit-risk-also-throttled": "833dd1d8eb64a427447172c92cd0c667f8aaf8b458aa805f61faa1b9cc332f19"
 }

@@ -78,6 +78,12 @@ func triageNumbersCell(finding triage.Finding) string {
 	if n.OOMKills != nil {
 		add("oomKills", strconv.FormatUint(*n.OOMKills, 10))
 	}
+	if n.CPUThrottledPercent != nil {
+		add("throttled", strconv.Itoa(*n.CPUThrottledPercent)+"%")
+	}
+	if n.CPULimitMillis != nil {
+		add("cpuLimit", strconv.FormatInt(*n.CPULimitMillis, 10)+"m")
+	}
 	if n.LimitUsedPercent != nil {
 		add("limit", strconv.Itoa(*n.LimitUsedPercent)+"%")
 	}
