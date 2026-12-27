@@ -47,6 +47,9 @@ type Numbers struct {
 	Restarts           *int32   `json:"restarts,omitempty"`
 	WorkingSetBytes    *uint64  `json:"workingSetBytes,omitempty"`
 	NodeMemoryPressure *bool    `json:"nodeMemoryPressure,omitempty"`
+	// CPUThrottledPercent and CPULimitMillis are set for cpu-throttled (ADR 0041).
+	CPUThrottledPercent *int   `json:"cpuThrottledPercent,omitempty"`
+	CPULimitMillis      *int64 `json:"cpuLimitMillis,omitempty"`
 }
 
 // Finding is one ranked problem, shown through its worst Pod.
@@ -233,6 +236,21 @@ func numbersFor(pod api.PodSnapshot, result explain.Result) Numbers {
 			return 1
 		},
 	}
+	values["throttled"] = func(n *Numbers) int {
+		if result.CPUThrottling == nil {
+			return 0
+		}
+		percent := result.CPUThrottling.Percent()
+		n.CPUThrottledPercent = &percent
+		return 1
+	}
+	values["cpulimit"] = func(n *Numbers) int {
+		if result.CPUThrottling == nil || !result.CPUThrottling.LimitKnown {
+			return 0
+		}
+		n.CPULimitMillis = &result.CPUThrottling.LimitMillis
+		return 1
+	}
 	var numbers Numbers
 	chosen := 0
 	for _, name := range numberOrder(pod, diagnosis) {
@@ -262,6 +280,8 @@ func numberOrder(pod api.PodSnapshot, diagnosis explain.Diagnosis) []string {
 		return []string{"psi", "high", "pressure", "limit", "total"}
 	case explain.DiagnosisLimitRisk:
 		return []string{"limit", "anon", "cache", "shmem", "total"}
+	case explain.DiagnosisCPUThrottled:
+		return []string{"throttled", "cpulimit", "total", "limit", "restarts"}
 	default:
 		return []string{"total", "anon", "cache", "shmem", "limit"}
 	}

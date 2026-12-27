@@ -414,6 +414,18 @@
                       "null",
                       "boolean"
                     ]
+                  },
+                  "cpuThrottledPercent": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "cpuLimitMillis": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
                   }
                 }
               },

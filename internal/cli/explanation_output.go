@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"time"
 
 	"github.com/danushkastanley/kube-memlens/internal/api"
@@ -49,6 +50,42 @@ type findingEvidence struct {
 	SuggestedChecks   []string           `json:"suggestedChecks"`
 	Caveats           []string           `json:"caveats"`
 	EvidenceWindow    evidenceWindow     `json:"evidenceWindow"`
+	// CPUThrottling is set when a CPU quota throttles the Pod (ADR 0041).
+	CPUThrottling *cpuThrottlingEvidence `json:"cpuThrottling,omitempty"`
+}
+
+// cpuThrottlingEvidence is the cgroup that decided the throttling, over the
+// interval between the last two scans. Container is empty for the Pod cgroup.
+type cpuThrottlingEvidence struct {
+	Container                  string `json:"container,omitempty"`
+	PodCgroup                  bool   `json:"podCgroup,omitempty"`
+	ThrottledPercent           int    `json:"throttledPercent"`
+	Periods                    uint64 `json:"periods"`
+	ThrottledPeriods           uint64 `json:"throttledPeriods"`
+	ThrottledMillis            int64  `json:"throttledMillis"`
+	ThrottledPercentSinceStart *int   `json:"throttledPercentSinceStart,omitempty"`
+	QuotaMicros                uint64 `json:"quotaMicros,omitempty"`
+	PeriodMicros               uint64 `json:"periodMicros,omitempty"`
+	LimitMillis                *int64 `json:"limitMillis,omitempty"`
+}
+
+func cpuThrottlingOutput(throttling *explain.CPUThrottling) *cpuThrottlingEvidence {
+	if throttling == nil {
+		return nil
+	}
+	out := &cpuThrottlingEvidence{
+		Container: throttling.Container, PodCgroup: throttling.PodCgroup, ThrottledPercent: throttling.Percent(),
+		Periods: throttling.Periods, ThrottledPeriods: throttling.ThrottledPeriods, ThrottledMillis: throttling.Throttled.Milliseconds(),
+		QuotaMicros: throttling.QuotaMicros, PeriodMicros: throttling.PeriodMicros,
+	}
+	if throttling.ShareSinceStartKnown {
+		percent := int(math.Round(throttling.ShareSinceStart * 100))
+		out.ThrottledPercentSinceStart = &percent
+	}
+	if throttling.LimitKnown {
+		out.LimitMillis = &throttling.LimitMillis
+	}
+	return out
 }
 
 type evidenceWindow struct {
@@ -302,6 +339,7 @@ func findingOutput(result explain.Result) findingEvidence {
 		Summary: result.Summary, LikelyExplanation: result.LikelyExplanation,
 		Evidence: append([]string(nil), result.Signals...), SuggestedChecks: append([]string(nil), result.SuggestedChecks...),
 		Caveats: append([]string(nil), result.Caveats...), EvidenceWindow: evidenceWindowOutput(result.EvidenceWindow),
+		CPUThrottling: cpuThrottlingOutput(result.CPUThrottling),
 	}
 }
 

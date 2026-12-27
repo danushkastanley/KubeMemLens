@@ -172,6 +172,38 @@ Pod's own memory limit need not have been reached. The same fields are kept
 for a Pod that has been deleted, for as long as its removed record is held.
 `kubectl memlens recommend pod` gives `investigate-eviction` for `evicted`.
 
+## CPU throttling
+
+A Pod stopped by its CPU quota gets the diagnosis `cpu-throttled`
+([ADR 0041](adr/0041-diagnose-cpu-throttling-under-snapshot-schema-12.md)).
+The rule reads the interval between the last two scans, about five seconds:
+
+- at least 20 enforcement periods elapsed; and
+- at least 25% of them were throttled, which is medium severity, or at least
+  75%, which is high.
+
+`oom-risk`, `memory-pressure`, `limit-risk`, `not-running` and `evicted`
+outrank it. `cpu-throttled` outranks the diagnoses that only describe what
+memory is made of, and `normal`.
+
+One optional object, `finding.cpuThrottling`, is added without changing the
+schema version. It is present whenever the rule holds, including beside a
+memory diagnosis, and absent otherwise:
+
+- `container` names the container that decided it, or `podCgroup` is `true`
+  when the Pod's own cgroup did. The most throttled one is shown.
+- `throttledPercent`, `periods`, `throttledPeriods` and `throttledMillis`
+  cover the last interval.
+- `throttledPercentSinceStart` is the share since the cgroup was created. It
+  is context and never decides the diagnosis.
+- `quotaMicros` and `periodMicros` are the kernel's quota, and `limitMillis`
+  the container's Kubernetes CPU limit, each when known.
+
+A bursty workload can be listed in one read and not the next. Throttling shows
+that the quota stopped the cgroup; it does not say how much slower a request
+became. `kubectl memlens recommend pod` gives `review-cpu-limit` and never
+names a value to set. The dashboard's Pod detail shows the same share.
+
 ## Restricted evidence
 
 The development build emits explanation schema **4** and recommendation schema

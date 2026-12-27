@@ -34,6 +34,9 @@ func Pod(pod api.PodSnapshot, now time.Time, staleAfter time.Duration) Assessmen
 		risk.Score += 5
 		risk.Reasons = []string{"a container is close to its own memory limit"}
 	}
+	if result.Diagnosis == explain.DiagnosisCPUThrottled {
+		risk = withScoredReason(risk, 0, "CPU periods were throttled in the last interval")
+	}
 	risk = withPodCgroupEvents(risk, explain.RecentPodCgroupEvents(pod.PodCgroup))
 	if pod.Context.NodeMemoryPressure == "True" {
 		risk = withScoredReason(risk, 25, "node MemoryPressure is true")
