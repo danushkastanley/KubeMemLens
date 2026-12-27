@@ -261,6 +261,7 @@ func (s *Scanner) Scan(ctx context.Context, idx kube.PodIndex) (ScanResult, erro
 			SchemaVersion: api.CurrentSnapshotSchemaVersion,
 			NodeName:      s.NodeName,
 			CapturedAt:    capturedAt,
+			NodePressure:  cgroup.ReadNodePressureDirectory(s.CgroupRoot),
 			Environment: api.NodeEnvironment{
 				CgroupVersion:            cgroup.VersionV2,
 				CgroupDriver:             detectCgroupDriver(entries),

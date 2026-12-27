@@ -170,3 +170,53 @@ func FuzzParseCPUPressure(f *testing.F) {
 		}
 	})
 }
+
+// A container and a Pod cgroup carry cpu.pressure only when the file is
+// there: a kernel without PSI, or a cgroup that has gone, leaves the evidence
+// as it was. A file that is there and cannot be parsed is said to be invalid.
+func TestMemoryReadsCarryCPUPressureOnlyWhenTheFileIsThere(t *testing.T) {
+	container := statFS("anon 4096")
+	if memory, err := ParseFS("container", container); err != nil || memory.CPUPressure != (model.PSIReading{}) {
+		t.Fatalf("without cpu.pressure: %+v (%v)", memory.CPUPressure, err)
+	}
+	container["cpu.pressure"] = &fstest.MapFile{Data: []byte(rootCPUPressure)}
+	memory, err := ParseFS("container", container)
+	if err != nil || memory.TotalBytes != 1048576 || memory.CPUPressure.State != model.IOAvailable || memory.CPUPressure.Some.Avg10 != 5.19 || memory.CPUPressure.DeltaKnown {
+		t.Fatalf("container read = total %d, pressure %+v (%v)", memory.TotalBytes, memory.CPUPressure, err)
+	}
+	container["cpu.pressure"] = &fstest.MapFile{Data: []byte("some avg10=oops\n")}
+	if memory, err := ParseFS("container", container); err != nil || memory.TotalBytes != 1048576 || memory.CPUPressure != (model.PSIReading{State: model.IOInvalid}) {
+		t.Fatalf("with a broken cpu.pressure: total %d, %+v (%v)", memory.TotalBytes, memory.CPUPressure, err)
+	}
+
+	pod := pressureFS(map[string]string{"memory.current": "300\n"})
+	if got, err := readPodCgroupFS(pod); err != nil || got.CPUPressure != (model.PSIReading{}) {
+		t.Fatalf("Pod cgroup without cpu.pressure: %+v (%v)", got.CPUPressure, err)
+	}
+	pod["cpu.pressure"] = &fstest.MapFile{Data: []byte(rootCPUPressure)}
+	if got, err := readPodCgroupFS(pod); err != nil || !got.CurrentKnown || got.CPUPressure.Some.TotalMicros != 778225 {
+		t.Fatalf("Pod cgroup read = %+v (%v)", got, err)
+	}
+	// A Pod cgroup with nothing in it is still the zero value.
+	if got, err := readPodCgroupFS(pressureFS(nil)); err != nil || got != (model.PodCgroupMemory{}) {
+		t.Fatalf("an empty Pod cgroup = %+v (%v)", got, err)
+	}
+}
+
+func TestReadNodePressureDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if got := ReadNodePressureDirectory(dir); got != (model.NodePressure{}) {
+		t.Fatalf("a root with no pressure files = %+v", got)
+	}
+	if got := ReadNodePressureDirectory(filepath.Join(dir, "missing")); got != (model.NodePressure{}) {
+		t.Fatalf("a root that cannot be opened = %+v", got)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "memory.pressure"), []byte(rootMemoryPressure), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := ReadNodePressureDirectory(dir)
+	unreported := model.PSIReading{State: model.IOUnreported}
+	if got.Memory.Full.TotalMicros != 13 || got.CPU != unreported || got.IO != unreported || !got.Known() {
+		t.Fatalf("a root with memory.pressure only = %+v", got)
+	}
+}

@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-const CurrentSnapshotSchemaVersion = CPUSnapshotSchemaVersion
+const CurrentSnapshotSchemaVersion = PressureSnapshotSchemaVersion
 const CurrentIncidentSchemaVersion = 2
 const CurrentExplanationSchemaVersion = 3
 const CurrentRecommendationSchemaVersion = 1
@@ -32,6 +32,9 @@ type AgentSnapshot struct {
 	// NotRunning lists containers Kubernetes reports on the Node that have no
 	// cgroup in this scan; schema 9 only. They never appear in Containers.
 	NotRunning []NotRunningContainer `json:"notRunning,omitempty"`
+	// NodePressure is the Node's memory, CPU and I/O pressure from the root
+	// cgroup; schema 13 only (ADR 0042).
+	NodePressure model.NodePressure `json:"nodePressure,omitzero"`
 }
 
 type NodeEnvironment struct {

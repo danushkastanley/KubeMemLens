@@ -27,6 +27,7 @@ type memoryPressure struct {
 
 func readMemorySignals(fsys fs.FS, breakdown *model.MemoryBreakdown) error {
 	breakdown.IOPressure = readIOPressure(fsys)
+	breakdown.CPUPressure = readCPUPressureIfPresent(fsys)
 	var err error
 	if breakdown.PeakBytes, breakdown.PeakKnown, _, err = readOptionalScalar(fsys, "memory.peak", false); err != nil {
 		return err

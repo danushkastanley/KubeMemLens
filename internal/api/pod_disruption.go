@@ -129,7 +129,8 @@ func notRunningForSchema(entries []NotRunningContainer, version int) []NotRunnin
 	}
 	stripDisruption := version < PodDisruptionSnapshotSchemaVersion && slices.ContainsFunc(entries, notRunningHasDisruption)
 	stripCPU := version < CPUSnapshotSchemaVersion && slices.ContainsFunc(entries, notRunningHasCPU)
-	if !stripDisruption && !stripCPU {
+	stripPressure := version < PressureSnapshotSchemaVersion && slices.ContainsFunc(entries, notRunningHasCPUPressure)
+	if !stripDisruption && !stripCPU && !stripPressure {
 		return entries
 	}
 	items := slices.Clone(entries)
@@ -139,6 +140,9 @@ func notRunningForSchema(entries []NotRunningContainer, version int) []NotRunnin
 		}
 		if stripCPU {
 			items[index] = notRunningWithoutCPU(items[index])
+		}
+		if stripPressure {
+			items[index] = notRunningWithoutCPUPressure(items[index])
 		}
 	}
 	return items
@@ -159,18 +163,22 @@ func postedNotRunningForSchema(entries []NotRunningContainer, version int) []Not
 func notRunningWithoutID(entry NotRunningContainer) bool { return entry.ContainerID == "" }
 
 // ReplayPageForSchema returns a replay page as a schema represents it: below
-// schema 12 its removed entries lose their CPU evidence, below schema 11 they
+// schema 13 its removed entries lose their CPU pressure, below schema 12
+// their CPU quota and throttling, below schema 11 they
 // lose PodDisruption, and a not-running entry with no container ID is left
 // out. The input is not modified.
 func ReplayPageForSchema(page *HistoryReplayPage, version int) *HistoryReplayPage {
-	if page == nil || version >= CPUSnapshotSchemaVersion {
+	if page == nil || version >= PressureSnapshotSchemaVersion {
 		return page
 	}
 	withoutID := func(removal ReplayedRemoval) bool {
 		return version < PodDisruptionSnapshotSchemaVersion && removal.NotRunning != nil && notRunningWithoutID(*removal.NotRunning)
 	}
 	carries := func(removal ReplayedRemoval) bool {
-		if removal.Container != nil && containerHasCPU(*removal.Container) || removal.NotRunning != nil && notRunningHasCPU(*removal.NotRunning) {
+		if removal.Container != nil && containerHasCPUPressure(*removal.Container) || removal.NotRunning != nil && notRunningHasCPUPressure(*removal.NotRunning) {
+			return true
+		}
+		if version < CPUSnapshotSchemaVersion && (removal.Container != nil && containerHasCPU(*removal.Container) || removal.NotRunning != nil && notRunningHasCPU(*removal.NotRunning)) {
 			return true
 		}
 		return version < PodDisruptionSnapshotSchemaVersion && (withoutID(removal) ||
@@ -184,14 +192,20 @@ func ReplayPageForSchema(page *HistoryReplayPage, version int) *HistoryReplayPag
 	copied.Removed = slices.DeleteFunc(slices.Clone(page.Removed), withoutID)
 	for index, removal := range copied.Removed {
 		if removal.Container != nil {
-			container := containerWithoutCPU(*removal.Container)
+			container := containerWithoutCPUPressure(*removal.Container)
+			if version < CPUSnapshotSchemaVersion {
+				container = containerWithoutCPU(container)
+			}
 			if version < PodDisruptionSnapshotSchemaVersion {
 				container.Context.PodDisruption = PodDisruption{}
 			}
 			copied.Removed[index].Container = &container
 		}
 		if removal.NotRunning != nil {
-			entry := notRunningWithoutCPU(*removal.NotRunning)
+			entry := notRunningWithoutCPUPressure(*removal.NotRunning)
+			if version < CPUSnapshotSchemaVersion {
+				entry = notRunningWithoutCPU(entry)
+			}
 			if version < PodDisruptionSnapshotSchemaVersion {
 				entry.Context.PodDisruption = PodDisruption{}
 			}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
 
 	"github.com/danushkastanley/kube-memlens/internal/model"
 )
@@ -57,6 +58,35 @@ func readPressure(fsys fs.FS, name string, parse func([]byte) (model.PSIReading,
 // readCPUPressure reads a cgroup's cpu.pressure.
 func readCPUPressure(fsys fs.FS) model.PSIReading {
 	return readPressure(fsys, "cpu.pressure", ParseCPUPressure)
+}
+
+// readCPUPressureIfPresent is readCPUPressure for a container or a Pod: a
+// cgroup with no cpu.pressure file carries no reading at all, so evidence
+// from a kernel without PSI, and from a cgroup that has just gone, stays as
+// it was before the file was read.
+func readCPUPressureIfPresent(fsys fs.FS) model.PSIReading {
+	reading := readCPUPressure(fsys)
+	if reading.State == model.IOUnreported {
+		return model.PSIReading{}
+	}
+	return reading
+}
+
+// ReadNodePressureDirectory reads the Node's pressure from the cgroup root at
+// dir. A root that cannot be opened, or that has none of the three files,
+// gives the zero value: nothing was read.
+func ReadNodePressureDirectory(dir string) model.NodePressure {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return model.NodePressure{}
+	}
+	defer root.Close()
+	pressure := ReadNodePressure(root.FS())
+	unreported := model.PSIReading{State: model.IOUnreported}
+	if pressure == (model.NodePressure{Memory: unreported, CPU: unreported, IO: unreported}) {
+		return model.NodePressure{}
+	}
+	return pressure
 }
 
 // ReadNodePressure reads the three pressure files of the root cgroup, given

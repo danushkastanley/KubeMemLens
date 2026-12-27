@@ -537,6 +537,79 @@
                         "known"
                       ]
                     },
+                    "cpuPressure": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "some": {
+                          "type": "object",
+                          "properties": {
+                            "avg10": {
+                              "type": "number"
+                            },
+                            "avg60": {
+                              "type": "number"
+                            },
+                            "avg300": {
+                              "type": "number"
+                            },
+                            "totalMicros": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "avg10",
+                            "avg60",
+                            "avg300",
+                            "totalMicros"
+                          ]
+                        },
+                        "full": {
+                          "type": "object",
+                          "properties": {
+                            "avg10": {
+                              "type": "number"
+                            },
+                            "avg60": {
+                              "type": "number"
+                            },
+                            "avg300": {
+                              "type": "number"
+                            },
+                            "totalMicros": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "avg10",
+                            "avg60",
+                            "avg300",
+                            "totalMicros"
+                          ]
+                        },
+                        "counterReset": {
+                          "type": "boolean"
+                        },
+                        "deltaKnown": {
+                          "type": "boolean"
+                        },
+                        "someDeltaMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "fullDeltaMicros": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ]
+                    },
                     "TotalBytes": {
                       "type": "integer",
                       "minimum": 0
@@ -1786,6 +1859,79 @@
                         },
                         "required": [
                           "known"
+                        ]
+                      },
+                      "cpuPressure": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "some": {
+                            "type": "object",
+                            "properties": {
+                              "avg10": {
+                                "type": "number"
+                              },
+                              "avg60": {
+                                "type": "number"
+                              },
+                              "avg300": {
+                                "type": "number"
+                              },
+                              "totalMicros": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "avg10",
+                              "avg60",
+                              "avg300",
+                              "totalMicros"
+                            ]
+                          },
+                          "full": {
+                            "type": "object",
+                            "properties": {
+                              "avg10": {
+                                "type": "number"
+                              },
+                              "avg60": {
+                                "type": "number"
+                              },
+                              "avg300": {
+                                "type": "number"
+                              },
+                              "totalMicros": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "avg10",
+                              "avg60",
+                              "avg300",
+                              "totalMicros"
+                            ]
+                          },
+                          "counterReset": {
+                            "type": "boolean"
+                          },
+                          "deltaKnown": {
+                            "type": "boolean"
+                          },
+                          "someDeltaMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "fullDeltaMicros": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "state"
                         ]
                       },
                       "TotalBytes": {
