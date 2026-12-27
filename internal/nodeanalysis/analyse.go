@@ -74,9 +74,11 @@ func Analyse(input Input) (Analysis, error) {
 		deriveRates(input, &result)
 		pressure(input, &result)
 	}
+	resourcePressure(input, &result)
 	if input.Access == ClusterPods {
 		result.ContributorAccess = ClusterPods
 		aggregateContributors(input, &result)
+		pressureContributors(input, &result)
 		estimates(input, &result)
 	} else {
 		addCaveat(&result, PodAccessDenied)

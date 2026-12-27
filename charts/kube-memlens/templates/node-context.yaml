@@ -42,18 +42,6 @@ roleRef:
   kind: ClusterRole
   name: kube-memlens-node-context-producer
 ---
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: kube-memlens-node-context-viewer
-rules:
-  - apiGroups: ["memory.kubememlens.io"]
-    resources: ["nodecontexts"]
-    verbs: ["get", "list"]
-  - apiGroups: ["memory.kubememlens.io"]
-    resources: ["nodecontexts/history", "nodecontexts/analysis"]
-    verbs: ["get"]
----
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:

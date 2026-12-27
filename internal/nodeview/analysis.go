@@ -82,6 +82,7 @@ func Lines(evidence api.NodeEvidence, now time.Time, width int) []string {
 	if len(a.Signals) == 0 {
 		lines = append(lines, "Pressure evidence: unreported")
 	}
+	lines = append(lines, pressureLines(a, now)...)
 	for _, caveat := range a.Caveats {
 		lines = append(lines, "Caveat: "+string(caveat))
 	}

@@ -1,4 +1,19 @@
 {{- if .Values.collector.enabled }}
+# Node analysis answers from each agent's reading on every install (ADR 0042),
+# so this role is always present. Nothing binds it: it grants nothing until an
+# operator does. Node history needs the optional node context component.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kube-memlens-node-context-viewer
+rules:
+  - apiGroups: ["memory.kubememlens.io"]
+    resources: ["nodecontexts"]
+    verbs: ["get", "list"]
+  - apiGroups: ["memory.kubememlens.io"]
+    resources: ["nodecontexts/history", "nodecontexts/analysis"]
+    verbs: ["get"]
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

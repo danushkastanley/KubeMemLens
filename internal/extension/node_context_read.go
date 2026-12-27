@@ -9,7 +9,7 @@ import (
 )
 
 func (h *ReadHandler) serveNodeContexts(w http.ResponseWriter, r *http.Request, info *apirequest.RequestInfo, schema int) {
-	if schema < 3 || !h.nodeContextEnabled || info.Namespace != "" {
+	if schema < 3 || info.Namespace != "" {
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
@@ -19,6 +19,11 @@ func (h *ReadHandler) serveNodeContexts(w http.ResponseWriter, r *http.Request, 
 	}
 	if info.Subresource == "topology" {
 		h.serveNodeTopology(w, r, info, schema)
+		return
+	}
+	// Node history is kept only by the optional node context component.
+	if info.Subresource == "history" && !h.nodeContextEnabled {
+		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
 	if info.Subresource == "history" && info.Name != "" && info.Verb == "get" && len(info.Parts) == 3 {
@@ -77,11 +82,13 @@ func (h *Handler) discoveryResources() []metav1.APIResource {
 	if len(h.opts.VolumeNamespaces) > 0 {
 		resources = append(resources, metav1.APIResource{Name: "pods/volumes", Namespaced: true, Kind: "PodVolumeContext", Verbs: metav1.Verbs{"get"}})
 	}
+	// Node records and analysis are served on every install: analysis answers
+	// from each agent's pressure reading (ADR 0042). History is not.
+	resources = append(resources,
+		metav1.APIResource{Name: "nodecontexts", SingularName: "nodecontext", Namespaced: false, Kind: "NodeContext", Verbs: metav1.Verbs{"get", "list"}},
+		metav1.APIResource{Name: "nodecontexts/analysis", Namespaced: false, Kind: "NodeMemoryAnalysis", Verbs: metav1.Verbs{"get"}})
 	if h.opts.NodeContextUsername != "" {
-		resources = append(resources,
-			metav1.APIResource{Name: "nodecontexts", SingularName: "nodecontext", Namespaced: false, Kind: "NodeContext", Verbs: metav1.Verbs{"get", "list"}},
-			metav1.APIResource{Name: "nodecontexts/history", Namespaced: false, Kind: "NodeContextHistory", Verbs: metav1.Verbs{"get"}},
-			metav1.APIResource{Name: "nodecontexts/analysis", Namespaced: false, Kind: "NodeMemoryAnalysis", Verbs: metav1.Verbs{"get"}})
+		resources = append(resources, metav1.APIResource{Name: "nodecontexts/history", Namespaced: false, Kind: "NodeContextHistory", Verbs: metav1.Verbs{"get"}})
 	}
 	return resources
 }

@@ -152,6 +152,20 @@ run_removed_records_smoke() {
     hack/verify-removed-records-kind.sh
 }
 
+# Opt-in: off by default and not run in CI. Keeps one CPU of the Node busy
+# for about a minute.
+run_node_pressure_smoke() {
+  if [ "${E2E_RUN_NODE_PRESSURE_SMOKE:-false}" != true ]; then
+    return
+  fi
+  NODE_PRESSURE_CONTEXT="kind-${cluster_name}" NODE_PRESSURE_KUBECONFIG="${kubeconfig}" NODE_PRESSURE_CLI="${cli}" \
+    NODE_PRESSURE_COLLECTOR_NAMESPACE="${namespace}" \
+    NODE_PRESSURE_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
+    NODE_PRESSURE_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/node-pressure" \
+    NODE_PRESSURE_ACKNOWLEDGE=run-and-remove-kube-memlens-node-pressure-check \
+    hack/verify-node-pressure-kind.sh
+}
+
 # Opt-in: off by default and not run in CI. Seeds scenarios only; no agent.
 run_agent_evaluation_smoke() {
   if [ "${E2E_RUN_AGENT_EVALUATION_SMOKE:-false}" != true ]; then return; fi
@@ -479,6 +493,7 @@ run_pod_resource_smoke
 run_tui_smoke
 run_triage_smoke
 run_removed_records_smoke
+run_node_pressure_smoke
 run_agent_evaluation_smoke
 run_live_density_smoke
 [ "${E2E_RUN_RELIABILITY_SMOKE:-false}" != true ] || RELIABILITY_KUBECONFIG="${kubeconfig}" RELIABILITY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/reliability" RELIABILITY_ACKNOWLEDGE=disrupt-and-restore-kube-memlens-components hack/verify-reliability-kind.sh

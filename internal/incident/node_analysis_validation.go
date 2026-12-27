@@ -38,8 +38,12 @@ func validateNodeAnalysis(a nodeanalysis.Analysis, redacted bool) error {
 				return fmt.Errorf("invalid Kubernetes pressure signal")
 			}
 		case "node-full-stall-10s", "node-sustained-full-stall-60s", "node-some-stall-10s", "node-low-reported-stall-10s":
-			if s.Source != nodecontext.Source || s.Value == nil || !nodePercent(*s.Value) || s.Count != nil || s.Unit != "percent" {
+			if s.Source != nodecontext.Source && s.Source != capability.Cgroup || s.Value == nil || !nodePercent(*s.Value) || s.Count != nil || s.Unit != "percent" {
 				return fmt.Errorf("invalid Node PSI signal")
+			}
+		case "node-cpu-some-stall-10s", "node-io-full-stall-10s", "node-io-sustained-full-stall-60s", "node-io-some-stall-10s":
+			if s.Source != capability.Cgroup || s.Value == nil || !nodePercent(*s.Value) || s.Count != nil || s.Unit != "percent" || s.Severity == nodeanalysis.Normal {
+				return fmt.Errorf("invalid Node CPU or I/O pressure signal")
 			}
 		case "observed-pod-oom-kills":
 			if a.ContributorAccess != nodeanalysis.ClusterPods || s.Source != capability.Cgroup || s.Value != nil || s.Unit != "events" {
@@ -70,6 +74,9 @@ func validateNodeAnalysis(a nodeanalysis.Analysis, redacted bool) error {
 		if err := validateNodeRows(r.Workloads, redacted, "workload"); err != nil {
 			return err
 		}
+	}
+	if err := validateNodePressure(a, redacted); err != nil {
+		return err
 	}
 	for _, item := range []struct {
 		e       nodeanalysis.Estimate
@@ -125,7 +132,7 @@ func validateNodeCaveats(values []nodeanalysis.Caveat) error {
 	}
 	for _, v := range values {
 		switch v {
-		case nodeanalysis.SourceMissing, nodeanalysis.SourceFailed, nodeanalysis.SourceStale, nodeanalysis.AgentMissing, nodeanalysis.AgentPartial, nodeanalysis.AgentStale, nodeanalysis.Unmapped, nodeanalysis.IdentityMismatch, nodeanalysis.Skewed, nodeanalysis.NegativeGap, nodeanalysis.Overflow, nodeanalysis.Unqualified, nodeanalysis.SystemOverlap, nodeanalysis.PodAccessDenied, nodeanalysis.HugepagesSeparate, nodeanalysis.CounterReset, nodeanalysis.SwapNotIO, nodeanalysis.NoPressureEvidence, nodeanalysis.CompositionOverlap:
+		case nodeanalysis.SourceMissing, nodeanalysis.SourceFailed, nodeanalysis.SourceStale, nodeanalysis.AgentMissing, nodeanalysis.AgentPartial, nodeanalysis.AgentStale, nodeanalysis.Unmapped, nodeanalysis.IdentityMismatch, nodeanalysis.Skewed, nodeanalysis.NegativeGap, nodeanalysis.Overflow, nodeanalysis.Unqualified, nodeanalysis.SystemOverlap, nodeanalysis.PodAccessDenied, nodeanalysis.HugepagesSeparate, nodeanalysis.CounterReset, nodeanalysis.SwapNotIO, nodeanalysis.NoPressureEvidence, nodeanalysis.CompositionOverlap, nodeanalysis.ContributionIsCorrelation:
 		default:
 			return fmt.Errorf("unknown Node analysis caveat")
 		}

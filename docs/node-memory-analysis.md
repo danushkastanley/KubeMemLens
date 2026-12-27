@@ -77,6 +77,49 @@ observed container full avg10; percentages are never summed. Ties use namespace,
 kind, name and UID. Responses return 20 rows by default and at most 100 per
 ranking level. Unmapped containers reduce coverage and exclude a qualified gap.
 
+## Node pressure from the agent
+
+Each agent reads its Node's memory, CPU and I/O pressure from the root cgroup
+with every scan. Node analysis uses that reading as follows.
+
+- **Memory.** Where the optional Node-context component reports the kubelet's
+  memory PSI, that stays the source. Where it does not, the agent's reading is
+  judged at the thresholds above, so `explain node` answers on a default
+  install. The kubelet facts in the rest of the document (working set, system
+  containers, the accounting estimates) stay unreported and say so.
+- **CPU and I/O.** Always from the agent. I/O is judged at the same
+  thresholds as memory. CPU is a warning at most, at some avg10 of 10% or
+  more: the kernel reports no full stall for a whole Node's CPU.
+
+A reading older than 30 seconds, or from another instance of the Node, is not
+used. A file the agent could not read is not known, never zero.
+
+For each resource under pressure the analysis lists the Pods on the Node with
+two numbers that are never combined into a score:
+
+| Resource | Uses | Stalled |
+| --- | --- | --- |
+| Memory | The Pod's share of the charged memory of the Pods the agent mapped | Its memory some and full avg10 |
+| CPU | Its share of the CPU time those Pods used in the last scan interval | Its CPU some avg10 |
+| I/O | Not known: the agent reads no I/O volume | Its I/O some and full avg10 |
+
+The list is ordered by use where use is known and by stall otherwise, and says
+what share of use the listed Pods cover. Shares are of the mapped Pods, not
+of the whole Node: system daemons and the kernel are outside the list.
+
+Every list carries the caveat `contribution-is-correlation`. These Pods used
+the most, or stalled the most, while the Node was under pressure. That does
+not show which Pod caused it: the heaviest user is often the one that stalls
+least.
+
+`explain node` needs `get` on `nodecontexts` and `nodecontexts/analysis`. The
+chart installs the `kube-memlens-node-context-viewer` role for that on every
+install and binds it to nobody.
+
+The lists need permission to list Pods in every namespace, as the rankings
+do. A reader with Node access only gets the pressure and no Pod names. A
+redacted Node incident keeps the numbers and replaces the names.
+
 ## Authorisation and API
 
 The opt-in Node viewer role includes `get nodecontexts/analysis`. That permission

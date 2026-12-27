@@ -97,6 +97,9 @@ type Input struct {
 	Qualification      *Qualification
 	Rank               Metric
 	Limit              int
+	// AgentPressure is the Node's pressure from its agent, if one was read.
+	// It is Node evidence, so it does not depend on Access.
+	AgentPressure *AgentPressure
 }
 
 type CgroupFrame struct {
@@ -109,15 +112,21 @@ type CgroupFrame struct {
 // Container contains only fields required for analysis; raw paths, labels,
 // identifiers from other Nodes, and arbitrary source text do not enter it.
 type Container struct {
-	ID                    string
-	Namespace             string
-	PodName               string
-	PodUID                string
-	ContainerName         string
-	WorkloadKind          string
-	WorkloadName          string
-	Charge                Charges
-	PSIFullAvg10          *float64
+	ID              string
+	Namespace       string
+	PodName         string
+	PodUID          string
+	ContainerName   string
+	WorkloadKind    string
+	WorkloadName    string
+	Charge          Charges
+	PSIFullAvg10    *float64
+	MemorySomeAvg10 *float64
+	CPUSomeAvg10    *float64
+	IOSomeAvg10     *float64
+	IOFullAvg10     *float64
+	// CPUUsageMicros is the CPU time used in the last scan interval.
+	CPUUsageMicros        *uint64
 	OOMKills              *uint64
 	OOMWindowStartedAt    time.Time
 	CompositionConsistent bool
@@ -147,6 +156,8 @@ type Analysis struct {
 	Unaccounted       Estimate             `json:"unaccounted"`
 	Rankings          *Rankings            `json:"rankings,omitempty"`
 	ContributorAccess Access               `json:"contributorAccess"`
+	// Pressure lists each resource the Node is under pressure for (ADR 0042).
+	Pressure []ResourcePressure `json:"pressure,omitempty"`
 }
 
 type Facts struct {
