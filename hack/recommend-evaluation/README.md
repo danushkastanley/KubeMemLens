@@ -31,6 +31,8 @@ and has a dedicated missing-guard regression.
 
 Three synthetic cases added with ADR 0040 cover `investigate-eviction`: a Pod evicted for memory under node pressure, one evicted for its own storage limit, and one whose eviction message is unclassified after an OOM kill, where the eviction outranks the kill. The not-running case under node pressure now prohibits `investigate-eviction`, as its negative label.
 
+Five synthetic cases added with ADR 0041 cover `review-cpu-limit`: a container throttled in most periods of the last interval, one throttled in 40% of them over a cache-heavy composition, and three where the step is prohibited: too small a share, too few periods to decide, and a memory limit risk that outranks the throttling.
+
 Each case labels diagnosis, confidence, expected next-check IDs, prohibited IDs
 and abstention. Labels are written before evaluating the cases. Input DTOs carry
 only numbers, explicit missing values and closed state vocabularies. Adapters call

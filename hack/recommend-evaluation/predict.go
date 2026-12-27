@@ -61,7 +61,31 @@ func fixturePod(in Memory) api.PodSnapshot {
 	if in.NodePressure {
 		pod.Context.NodeMemoryPressure = "True"
 	}
-	return withEviction(withNotRunning(pod, in), in)
+	return withEviction(withNotRunning(withThrottling(pod, in), in), in)
+}
+
+// withThrottling sets the measured container's CPU evidence as the collector
+// would after two scans (ADR 0041). Like withEviction it goes through JSON, so
+// the evaluator also builds against a base revision without the fields.
+func withThrottling(pod api.PodSnapshot, in Memory) api.PodSnapshot {
+	deltas := map[string]string{
+		"high":            `"periods":400,"throttledPeriods":120,"periodsDelta":50,"throttledPeriodsDelta":49,"throttledMicrosDelta":4000000`,
+		"medium":          `"periods":400,"throttledPeriods":120,"periodsDelta":50,"throttledPeriodsDelta":20,"throttledMicrosDelta":900000`,
+		"below-threshold": `"periods":400,"throttledPeriods":300,"periodsDelta":50,"throttledPeriodsDelta":5,"throttledMicrosDelta":100000`,
+		"few-periods":     `"periods":10,"throttledPeriods":10,"periodsDelta":10,"throttledPeriodsDelta":10,"throttledMicrosDelta":900000`,
+	}[in.Throttled]
+	if deltas == "" || len(pod.Containers) == 0 {
+		return pod
+	}
+	cpu := `{"known":true,"quotaMicros":10000,"periodMicros":100000,"usageKnown":true,"throttlingKnown":true,"deltaKnown":true,` + deltas + `}`
+	container := &pod.Containers[0]
+	if err := json.Unmarshal([]byte(`{"cpu":`+cpu+`}`), &container.Memory); err != nil {
+		panic(err) // the documents above are constants
+	}
+	if err := json.Unmarshal([]byte(`{"cpu":{"limitKnown":true,"limitMillis":100}}`), &container.Context); err != nil {
+		panic(err)
+	}
+	return pod
 }
 
 // withEviction marks the Pod as evicted, as the agent would classify the

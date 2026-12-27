@@ -1942,6 +1942,149 @@
       }
     },
     {
+      "id": "memory-cpu-throttled-high",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "cpu-throttled",
+        "confidence": "high",
+        "checks": [
+          "review-cpu-limit",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "observe-bounded-history",
+          "validate-limit-headroom"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "throttled": "high"
+      }
+    },
+    {
+      "id": "memory-cpu-throttled-over-cache",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "cpu-throttled",
+        "confidence": "high",
+        "checks": [
+          "review-cpu-limit",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "inspect-file-cache",
+          "observe-bounded-history"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 31457280,
+        "file": 41943040,
+        "slab": 5242880,
+        "throttled": "medium"
+      }
+    },
+    {
+      "id": "memory-cpu-below-threshold",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "normal",
+        "confidence": "low",
+        "checks": [
+          "observe-bounded-history",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "review-cpu-limit"
+        ],
+        "abstain": true
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "throttled": "below-threshold"
+      }
+    },
+    {
+      "id": "memory-cpu-few-periods",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "normal",
+        "confidence": "low",
+        "checks": [
+          "observe-bounded-history",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "review-cpu-limit"
+        ],
+        "abstain": true
+      },
+      "memory": {
+        "charge": 104857600,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "throttled": "few-periods"
+      }
+    },
+    {
+      "id": "memory-limit-risk-also-throttled",
+      "family": "memory",
+      "provenance": {
+        "source": "synthetic",
+        "consent": "not-applicable",
+        "sanitisation": "numeric-allowlist-v1"
+      },
+      "expected": {
+        "diagnosis": "limit-risk",
+        "confidence": "medium",
+        "checks": [
+          "validate-limit-headroom",
+          "no-automatic-mutation"
+        ],
+        "prohibited": [
+          "review-cpu-limit"
+        ],
+        "abstain": false
+      },
+      "memory": {
+        "charge": 94371840,
+        "anon": 57671680,
+        "file": 31457280,
+        "slab": 5242880,
+        "max": 104857600,
+        "throttled": "high"
+      }
+    },
+    {
       "id": "volume-local-tmpfs",
       "family": "volume",
       "provenance": {
