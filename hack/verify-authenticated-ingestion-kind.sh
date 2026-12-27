@@ -82,7 +82,9 @@ jq -e '
     {name:"clusterstatus", singularName:"clusterstatus", namespaced:false, kind:"ClusterStatus", verbs:["get"]},
     {name:"metrics", singularName:"metrics", namespaced:false, kind:"Metrics", verbs:["get"]},
     {name:"ingestionepochs", singularName:"ingestionepoch", namespaced:false, kind:"IngestionEpoch", verbs:["get"]},
-    {name:"nodesnapshots", singularName:"nodesnapshot", namespaced:false, kind:"NodeSnapshot", verbs:["create"]}
+    {name:"nodesnapshots", singularName:"nodesnapshot", namespaced:false, kind:"NodeSnapshot", verbs:["create"]},
+    {name:"nodecontexts", singularName:"nodecontext", namespaced:false, kind:"NodeContext", verbs:["get","list"]},
+    {name:"nodecontexts/analysis", singularName:"", namespaced:false, kind:"NodeMemoryAnalysis", verbs:["get"]}
   ])
 ' "${work_dir}/discovery.json" >/dev/null
 ports=$(kctl get service kube-memlens-collector -n "${namespace}" -o jsonpath='{range .spec.ports[*]}{.port}{"\n"}{end}')

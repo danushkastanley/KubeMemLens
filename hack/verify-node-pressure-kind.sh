@@ -117,6 +117,7 @@ kctl wait --namespace "${namespace}" --for=condition=Ready pod --all --timeout=2
 # The Node's CPU "some" average over ten seconds must cross the warning
 # threshold, from the agent's reading, and every busy Pod must be listed with
 # what it used and how much it stalled. The list is ordered by use.
+# shellcheck disable=SC2016 # A jq program: its variables are jq's, not the shell's.
 pressured='
   [.analysis.pressure[]? | select(.resource == "cpu")][0] as $cpu
   | $cpu != null and $cpu.severity == "warning" and $cpu.source == "cgroup" and $cpu.someAvg10 >= 10
