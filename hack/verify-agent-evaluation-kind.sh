@@ -175,7 +175,10 @@ prove_kubectl_tool() {
   (cd "${root}/../.." && go build -o "${work_dir}/kubectl-tool" ./hack/agent-evaluation/kubectl-tool) ||
     fail "the kubectl tool did not build"
   call() {
-    jq -cn --argjson id "$1" '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"kubectl",arguments:{args:$ARGS.positional}}}' --args "${@:2}"
+    # The arguments go through standard input: jq would read "-n" and "-o"
+    # given after --args as options of its own.
+    printf '%s\n' "${@:2}" | jq -R . |
+      jq -cs --argjson id "$1" '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"kubectl",arguments:{args:.}}}'
   }
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"agent-evaluation-check","version":"0"}}}'
