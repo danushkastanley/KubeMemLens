@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "cost-request-above-peak",
+      "containers": [{"requestBytes": 2147483648, "peakBytes": 805306368}],
+      "pods": 1,
+      "startedAgeSeconds": 2592000,
+      "expected": {
+        "requested": {"bytes": 2147483648, "perMonth": "6.40"},
+        "peak": {"bytes": 805306368, "perMonth": "2.40"},
+        "requestedAbovePeak": {"bytes": 1342177280, "perMonth": "4.00"},
+        "peakSinceKnown": true,
+        "caveats": []
+      }
+    },
+    {
+      "id": "cost-peak-above-request",
+      "containers": [{"requestBytes": 536870912, "peakBytes": 1073741824}],
+      "pods": 1,
+      "startedAgeSeconds": 2592000,
+      "expected": {
+        "requested": {"bytes": 536870912, "perMonth": "1.60"},
+        "peak": {"bytes": 1073741824, "perMonth": "3.20"},
+        "requestedAbovePeak": {"bytes": 0, "perMonth": "0.00"},
+        "peakSinceKnown": true,
+        "caveats": []
+      }
+    },
+    {
+      "id": "cost-no-request",
+      "containers": [{"peakBytes": 805306368}],
+      "pods": 1,
+      "startedAgeSeconds": 2592000,
+      "expected": {
+        "requested": {"bytes": 0, "perMonth": "0.00"},
+        "peakSinceKnown": false,
+        "caveats": ["request-not-set"]
+      }
+    },
+    {
+      "id": "cost-no-peak",
+      "containers": [{"requestBytes": 1073741824}],
+      "pods": 1,
+      "startedAgeSeconds": 2592000,
+      "expected": {
+        "requested": {"bytes": 1073741824, "perMonth": "3.20"},
+        "peakSinceKnown": false,
+        "caveats": ["peak-unavailable"]
+      }
+    },
+    {
+      "id": "cost-young-container",
+      "containers": [{"requestBytes": 1073741824, "peakBytes": 104857600}],
+      "pods": 1,
+      "startedAgeSeconds": 3600,
+      "expected": {
+        "requested": {"bytes": 1073741824, "perMonth": "3.20"},
+        "peak": {"bytes": 104857600, "perMonth": "0.31"},
+        "requestedAbovePeak": {"bytes": 968884224, "perMonth": "2.89"},
+        "peakSinceKnown": true,
+        "caveats": ["peak-window-short"]
+      }
+    },
+    {
+      "id": "cost-start-unknown",
+      "containers": [{"requestBytes": 1073741824, "peakBytes": 536870912}],
+      "pods": 1,
+      "expected": {
+        "requested": {"bytes": 1073741824, "perMonth": "3.20"},
+        "peak": {"bytes": 536870912, "perMonth": "1.60"},
+        "requestedAbovePeak": {"bytes": 536870912, "perMonth": "1.60"},
+        "peakSinceKnown": false,
+        "caveats": ["peak-window-unknown"]
+      }
+    },
+    {
+      "id": "cost-workload-replicas",
+      "containers": [
+        {"requestBytes": 536870912, "peakBytes": 268435456},
+        {"requestBytes": 536870912, "peakBytes": 268435456},
+        {"requestBytes": 536870912, "peakBytes": 268435456}
+      ],
+      "pods": 3,
+      "startedAgeSeconds": 2592000,
+      "expected": {
+        "requested": {"bytes": 1610612736, "perMonth": "4.80"},
+        "peak": {"bytes": 805306368, "perMonth": "2.40"},
+        "requestedAbovePeak": {"bytes": 805306368, "perMonth": "2.40"},
+        "peakSinceKnown": true,
+        "caveats": ["replicas-differ"]
+      }
+    },
+    {
+      "id": "cost-cpu-price",
+      "containers": [
+        {"requestBytes": 1073741824, "peakBytes": 536870912, "cpuRequestMillis": 250},
+        {"requestBytes": 1073741824, "peakBytes": 536870912}
+      ],
+      "pods": 1,
+      "startedAgeSeconds": 2592000,
+      "cpuPriced": true,
+      "expected": {
+        "requested": {"bytes": 2147483648, "perMonth": "6.40"},
+        "peak": {"bytes": 1073741824, "perMonth": "3.20"},
+        "requestedAbovePeak": {"bytes": 1073741824, "perMonth": "3.20"},
+        "peakSinceKnown": true,
+        "cpu": {"requestedMillis": 250, "requestedPerMonth": "6.25", "containersWithoutRequest": 1},
+        "caveats": []
+      }
+    }
+  ]
+}
