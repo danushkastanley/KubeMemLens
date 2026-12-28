@@ -578,6 +578,156 @@
             ]
           }
         },
+        "cost": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "currency": {
+              "type": "string"
+            },
+            "hoursPerMonth": {
+              "type": "integer"
+            },
+            "pods": {
+              "type": "integer"
+            },
+            "memory": {
+              "type": "object",
+              "properties": {
+                "pricePerGiBMonth": {
+                  "type": "string"
+                },
+                "requested": {
+                  "type": "object",
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "perMonth": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "perMonth"
+                  ]
+                },
+                "peak": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "perMonth": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "perMonth"
+                  ]
+                },
+                "requestedAbovePeak": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "perMonth": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bytes",
+                    "perMonth"
+                  ]
+                },
+                "peakSince": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "containersWithPeak": {
+                  "type": "integer"
+                },
+                "containersWithoutRequest": {
+                  "type": "integer"
+                },
+                "containersWithoutPeak": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "pricePerGiBMonth",
+                "requested",
+                "containersWithPeak"
+              ]
+            },
+            "cpu": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "pricePerCoreMonth": {
+                  "type": "string"
+                },
+                "requestedMillis": {
+                  "type": "integer"
+                },
+                "requestedPerMonth": {
+                  "type": "string"
+                },
+                "containersWithoutRequest": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "pricePerCoreMonth",
+                "requestedMillis",
+                "requestedPerMonth"
+              ]
+            },
+            "caveats": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "currency",
+            "hoursPerMonth",
+            "memory"
+          ]
+        },
         "automaticMutation": {
           "type": "boolean"
         }

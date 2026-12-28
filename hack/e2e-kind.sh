@@ -437,6 +437,24 @@ done
 grep -q '^Pods seen: ' "${work_dir}/triage.txt"
 "${cli}" "${cli_args[@]}" recommend pod "${collector_pod}" -n "${namespace}" --output json > "${work_dir}/recommend.json"
 grep -q '"automaticMutation": false' "${work_dir}/recommend.json"
+# Cost section (ADR 0043): priced only when a price file is named, from the
+# collector Pod's own request and its cgroup's peak.
+if jq -e 'has("cost")' "${work_dir}/recommend.json" >/dev/null; then
+  echo "recommend printed a cost section without --prices" >&2
+  exit 1
+fi
+printf 'apiVersion: memlens.kubememlens.io/v1\nkind: Prices\ncurrency: USD\nmemory:\n  perGiBMonth: "3.20"\n' > "${work_dir}/prices.yaml"
+"${cli}" "${cli_args[@]}" recommend pod "${collector_pod}" -n "${namespace}" --prices "${work_dir}/prices.yaml" --output json > "${work_dir}/recommend-cost.json"
+jq -e '
+  .cost.currency == "USD" and .cost.hoursPerMonth == 730 and .cost.memory.pricePerGiBMonth == "3.20"
+  and .cost.memory.requested.bytes > 0 and .cost.memory.peak.bytes > 0 and .cost.memory.containersWithPeak >= 1
+  and ([.cost.memory.requested.perMonth, .cost.memory.peak.perMonth, .cost.memory.requestedAbovePeak.perMonth] | all(test("^[0-9]+\\.[0-9]{2}$")))
+  and (.cost | has("cpu") | not) and .automaticMutation == false' "${work_dir}/recommend-cost.json" >/dev/null || {
+  echo "recommend --prices did not price the collector Pod's request and peak" >&2
+  jq -c '.cost' "${work_dir}/recommend-cost.json" >&2 || true
+  exit 1
+}
+echo "recommend --prices: $(jq -r '.cost.memory | "requested \(.requested.bytes) bytes at \(.requested.perMonth), peak \(.peak.bytes) bytes at \(.peak.perMonth), not used \(.requestedAbovePeak.perMonth) USD a month"' "${work_dir}/recommend-cost.json")"
 "${cli}" "${cli_args[@]}" history pod "${collector_pod}" -n "${namespace}" > "${work_dir}/history.txt"
 grep -q '^Pod:' "${work_dir}/history.txt"
 grep -q '^TIME' "${work_dir}/history.txt"

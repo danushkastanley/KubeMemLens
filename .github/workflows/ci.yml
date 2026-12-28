@@ -298,6 +298,9 @@ jobs:
       - name: Fuzz cpu.pressure parsing
         run: go test ./internal/cgroup -run='^$' -fuzz='^FuzzParseCPUPressure$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
 
+      - name: Fuzz price file parsing
+        run: go test ./internal/cost -run='^$' -fuzz='^FuzzParsePrices$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
+
       - name: Fuzz scoped pagination
         run: go test ./internal/collector -run='^$' -fuzz='^FuzzPaginateKeys$' -fuzztime=10s -fuzzminimizetime=5s -parallel=2 -timeout=2m
 
