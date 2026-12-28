@@ -33,6 +33,21 @@ Three synthetic cases added with ADR 0040 cover `investigate-eviction`: a Pod ev
 
 Five synthetic cases added with ADR 0041 cover `review-cpu-limit`: a container throttled in most periods of the last interval, one throttled in 40% of them over a cache-heavy composition, and three where the step is prohibited: too small a share, too few periods to decide, and a memory limit risk that outranks the throttling.
 
+## Cost cases
+
+`testdata/cost-v1.json` holds eight cases for the cost section of ADR 0043:
+request above peak, peak above request, no request, no peak, a young
+container, an unknown start, a workload with replicas and a CPU price. Each
+labels the requested, peak and request-above-peak amounts in bytes and in
+money, whether the peak's start is known, the CPU amount and the caveat codes.
+The labels were worked out by hand at 3.20 a GiB-month and 25.00 a core-month
+and committed before the evaluator read them. They are not recommendation
+rules, so they have no precision or recall: every label must equal what
+`internal/cost` returns, the report's `cost` section names any field that
+differs, and every caveat code needs at least one case. Inputs are numbers and
+explicit missing values only. The revision comparison reports changes in the
+recommendation cases only; a cost difference fails the current gate instead.
+
 Each case labels diagnosis, confidence, expected next-check IDs, prohibited IDs
 and abstention. Labels are written before evaluating the cases. Input DTOs carry
 only numbers, explicit missing values and closed state vocabularies. Adapters call

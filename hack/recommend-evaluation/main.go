@@ -11,6 +11,11 @@ import (
 )
 
 func run(input io.Reader, copies io.Reader, output io.Writer) error {
+	return runWithCost(input, copies, nil, output)
+}
+
+// runWithCost also evaluates the cost cases, when given, and fails with them.
+func runWithCost(input io.Reader, copies io.Reader, costCases io.Reader, output io.Writer) error {
 	corpus, err := loadCorpus(input)
 	if err != nil {
 		return err
@@ -39,6 +44,18 @@ func run(input io.Reader, copies io.Reader, output io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if costCases != nil {
+		costCorpus, err := loadCostCorpus(costCases)
+		if err != nil {
+			return err
+		}
+		costReport, err := evaluateCost(costCorpus)
+		if err != nil {
+			return fmt.Errorf("cost evaluation failed")
+		}
+		report.Cost = &costReport
+		report.Passed = report.Passed && costReport.Passed
+	}
 	encoder := json.NewEncoder(output)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(report); err != nil {
@@ -53,6 +70,7 @@ func run(input io.Reader, copies io.Reader, output io.Writer) error {
 func main() {
 	path := flag.String("corpus", "hack/recommend-evaluation/testdata/corpus-v1.json", "bounded labelled corpus")
 	copies := flag.String("reviewed-copy", "hack/recommend-evaluation/testdata/copy-v1.json", "reviewed recommendation text hashes")
+	costPath := flag.String("cost-cases", "hack/recommend-evaluation/testdata/cost-v1.json", "bounded labelled cost cases")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "unexpected arguments")
@@ -70,7 +88,13 @@ func main() {
 		os.Exit(2)
 	}
 	defer copyFile.Close()
-	if err := run(input, copyFile, os.Stdout); err != nil {
+	costFile, err := os.Open(*costPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot open cost cases")
+		os.Exit(2)
+	}
+	defer costFile.Close()
+	if err := runWithCost(input, copyFile, costFile, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
