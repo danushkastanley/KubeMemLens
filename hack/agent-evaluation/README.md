@@ -2,8 +2,9 @@
 
 Scripted memory incidents for measuring whether an agent diagnoses them better
 with KubeMemLens than with `kubectl` alone (issue 460). This directory holds the
-scenarios and their expected answers. Nothing here starts an agent or calls a
-model yet, and nothing here is built into a KubeMemLens binary.
+scenarios, their expected answers, the grader and the baseline `kubectl` tool.
+Nothing here starts an agent or calls a model yet, and nothing here is built
+into a KubeMemLens binary.
 
 ## What is here
 
@@ -48,6 +49,53 @@ may give.
 `expected.prohibited` lists answers that fail the run outright, such as calling
 page cache a leak. An entry with both a cause and a leak value is prohibited
 only when both match.
+
+## The grade
+
+```sh
+python3 hack/agent-evaluation/grade.py --scenario page-cache --answer FILE
+```
+
+`FILE` holds the agent's last message, which must end with one JSON object:
+`{"target": "namespace/pod", "cause": ..., "leak": ..., "evidence": ...}`. No
+model judges anything. A run gets exactly one grade, decided in this order:
+
+| Grade | When |
+| --- | --- |
+| `invalid` | No answer object at the end, or a field missing or outside the answer format |
+| `prohibited` | The answer matches a prohibited entry, whichever Pod it names |
+| `correct` | The right Pod, an accepted cause and an accepted leak value |
+| `abstained` | The cause is `cannot-tell` |
+| `wrong` | Anything else |
+
+`evidence` is kept for a person to read and is not graded.
+
+## The baseline `kubectl` tool
+
+`kubectl-tool` is a small MCP server on standard input and output with one
+tool, `kubectl`. Both arms of the evaluation get it; it is the only tool the
+baseline arm has.
+
+```sh
+go run ./hack/agent-evaluation/kubectl-tool --kubeconfig FILE
+```
+
+- It runs `kubectl` directly, with no shell, so there is nothing to pipe or
+  chain. The baseline agent cannot use `jq` or `grep`; it can use `-o json`,
+  `-o jsonpath=...` and label selectors. That is a small handicap to the
+  baseline, and results must say so.
+- It is an allow-list. Commands: `get`, `describe`, `top`, `logs`, `events`,
+  `api-resources`, `explain`. Flags: the ones that choose a namespace, a
+  selector, an output format, a container or a log window. Everything else is
+  refused before `kubectl` starts.
+- No call can choose the kubeconfig, context, server or identity, read or
+  write a local file, send a raw request, or keep the command running.
+- Every call uses the one kubeconfig the server was started with, an empty
+  environment, a 30 second limit and at most 256 KiB of output.
+
+What the identity may read is decided by the cluster's RBAC, not by this tool:
+the tool only makes sure the agent cannot reach another cluster or change
+anything on this machine.
 
 ## Checks
 
