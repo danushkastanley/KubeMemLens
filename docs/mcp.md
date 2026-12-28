@@ -204,9 +204,14 @@ data is the restricted recommendation, and `source` says so.
 
 It gives no request or limit values. KubeMemLens does not know a workload's
 service levels, traffic or delivery process, so the recommendations name the
-checks to make before anyone changes a limit. Sizing with cost estimates is
-planned in
-[#313](https://github.com/danushkastanley/KubeMemLens/issues/313).
+checks to make before anyone changes a limit.
+
+When the server is started with `--prices <file>`, the data also carries the
+`cost` section described in [Cost estimates](cost-estimates.md): the price of
+the observed memory request and peak, from your price file. The file is read
+once, when the server starts. No tool takes a price or a path, so an agent
+cannot supply or change one, and a file the server cannot use stops it before
+it serves anything. A restricted result and a removed Pod carry no `cost`.
 
 | Input | Meaning |
 | --- | --- |

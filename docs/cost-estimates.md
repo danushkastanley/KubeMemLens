@@ -127,5 +127,7 @@ Money is a string, so no rounding is added by a JSON reader.
 - There is no cost section for a Pod that has been removed, with `--volumes`,
   or in restricted mode, where there is no request or peak to price.
   `--prices` in restricted mode is refused.
-- `memlens_recommend`, the MCP tool, does not return a cost section yet.
+- `memlens_recommend`, the MCP tool, returns the cost section only when the
+  server was started with `kubectl memlens mcp --prices <file>`. An agent
+  cannot pass a price.
 - Node cost, idle Node capacity and cluster totals are not covered.

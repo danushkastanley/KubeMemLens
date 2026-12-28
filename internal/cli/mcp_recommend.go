@@ -7,6 +7,7 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/capability"
 	"github.com/danushkastanley/kube-memlens/internal/client"
+	"github.com/danushkastanley/kube-memlens/internal/cost"
 	"github.com/danushkastanley/kube-memlens/internal/mcpserver"
 	"github.com/danushkastanley/kube-memlens/internal/output"
 )
@@ -34,7 +35,7 @@ func (s *mcpSession) recommend(ctx context.Context, input mcpserver.RecommendInp
 		return errorDocument(scope, err), true
 	}
 	defer release()
-	document, err := recommendationFor(ctx, opts, target)
+	document, err := recommendationFor(ctx, opts, target, s.prices)
 	if err != nil {
 		return errorDocument(scope, err), true
 	}
@@ -44,7 +45,10 @@ func (s *mcpSession) recommend(ctx context.Context, input mcpserver.RecommendInp
 // recommendationFor reads one Pod or workload and returns its recommendation
 // in the ADR 0034 envelope: the deep recommendation document, or the
 // restricted report when deep evidence is not available to the caller.
-func recommendationFor(ctx context.Context, opts client.Options, target explanationTarget) (output.Document, error) {
+// With prices it adds the cost section `recommend --prices` writes. A
+// restricted report and a removed Pod have no request or peak to price, so
+// they carry none; the tool does not fail for that, as the command does.
+func recommendationFor(ctx context.Context, opts client.Options, target explanationTarget, prices *cost.Prices) (output.Document, error) {
 	scope := output.Scope{Namespace: target.Namespace, Target: &output.Target{Kind: target.Kind, Name: target.Name}}
 	if target.Kind == "Pod" {
 		session, err := currentPodSession(ctx, opts, target.Name)
@@ -63,6 +67,7 @@ func recommendationFor(ctx context.Context, opts client.Options, target explanat
 			return deepDocument(kindRecommendation, document.GeneratedAt, scope, document, []api.PodSnapshot{pod}), nil
 		}
 		document := podRecommendation(target, pod, time.Now().UTC())
+		document.Cost = podCost(ctx, session.Reader, prices, []api.PodSnapshot{pod}, document.GeneratedAt)
 		return deepDocument(kindRecommendation, document.GeneratedAt, scope, document, []api.PodSnapshot{pod}), nil
 	}
 	session, err := currentSession(ctx, opts)
@@ -77,5 +82,6 @@ func recommendationFor(ctx context.Context, opts client.Options, target explanat
 		return output.Document{}, err
 	}
 	document := workloadRecommendation(workload)
+	document.Cost = podCost(ctx, session.Reader, prices, workload.Pods, document.GeneratedAt)
 	return deepDocument(kindRecommendation, document.GeneratedAt, scope, document, workload.Pods), nil
 }
