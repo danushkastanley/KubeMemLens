@@ -25,7 +25,9 @@ const (
 )
 
 type KubernetesAPIClient struct {
-	baseURL     string
+	baseURL string
+	// coreURL is the Kubernetes core API, used only for a Pod's own status.
+	coreURL     string
 	httpClient  *http.Client
 	scope       ReadScope
 	traceConfig *rest.Config
@@ -58,7 +60,7 @@ func NewKubernetesAPIClient(config *rest.Config, scope ReadScope, timeout time.D
 		return nil, fmt.Errorf("create Kubernetes API transport: %w", err)
 	}
 	baseURL := strings.TrimRight(copied.Host, "/") + "/apis/" + api.MemoryAPIGroup + "/" + api.MemoryAPIVersion
-	return &KubernetesAPIClient{baseURL: baseURL, httpClient: httpClient, scope: scope, traceConfig: freezeTraceConfig(copied), incidentTLS: verifiedIncidentTLS(copied)}, nil
+	return &KubernetesAPIClient{baseURL: baseURL, coreURL: strings.TrimRight(copied.Host, "/") + "/api/v1", httpClient: httpClient, scope: scope, traceConfig: freezeTraceConfig(copied), incidentTLS: verifiedIncidentTLS(copied)}, nil
 }
 
 func (c *KubernetesAPIClient) Health(ctx context.Context) error {

@@ -449,12 +449,13 @@ jq -e '
   .cost.currency == "USD" and .cost.hoursPerMonth == 730 and .cost.memory.pricePerGiBMonth == "3.20"
   and .cost.memory.requested.bytes > 0 and .cost.memory.peak.bytes > 0 and .cost.memory.containersWithPeak >= 1
   and ([.cost.memory.requested.perMonth, .cost.memory.peak.perMonth, .cost.memory.requestedAbovePeak.perMonth] | all(test("^[0-9]+\\.[0-9]{2}$")))
+  and (.cost.memory.peakSince | type == "string") and ([.cost.caveats[]?.code] | index("peak-window-unknown") | not)
   and (.cost | has("cpu") | not) and .automaticMutation == false' "${work_dir}/recommend-cost.json" >/dev/null || {
-  echo "recommend --prices did not price the collector Pod's request and peak" >&2
+  echo "recommend --prices did not price the collector Pod's request and peak, with the period the peak covers" >&2
   jq -c '.cost' "${work_dir}/recommend-cost.json" >&2 || true
   exit 1
 }
-echo "recommend --prices: $(jq -r '.cost.memory | "requested \(.requested.bytes) bytes at \(.requested.perMonth), peak \(.peak.bytes) bytes at \(.peak.perMonth), not used \(.requestedAbovePeak.perMonth) USD a month"' "${work_dir}/recommend-cost.json")"
+echo "recommend --prices: $(jq -r '.cost.memory | "requested \(.requested.bytes) bytes at \(.requested.perMonth), peak \(.peak.bytes) bytes at \(.peak.perMonth), not used \(.requestedAbovePeak.perMonth) USD a month, peak since \(.peakSince)"' "${work_dir}/recommend-cost.json")"
 "${cli}" "${cli_args[@]}" history pod "${collector_pod}" -n "${namespace}" > "${work_dir}/history.txt"
 grep -q '^Pod:' "${work_dir}/history.txt"
 grep -q '^TIME' "${work_dir}/history.txt"

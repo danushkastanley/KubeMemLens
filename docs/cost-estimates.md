@@ -48,8 +48,8 @@ Without `--prices` there is no cost section. No default path is read.
 Cost per month (730 hours), for this Pod, from your price file:
   Memory price: 3.20 USD per GiB
   Requested: 2.00 GiB, 6.40 USD
-  Peak used since the containers started: 768.00 MiB, 2.40 USD
-  Requested and not used since the containers started: 1.25 GiB, 4.00 USD
+  Peak used since 2026-12-24T09:14:00Z: 768.00 MiB, 2.40 USD
+  Requested and not used since 2026-12-24T09:14:00Z: 1.25 GiB, 4.00 USD
   CPU requested: 500m at 24.00 USD per core, 12.00 USD
   These are prices of what was observed. They do not say what the request should be.
 ```
@@ -59,7 +59,7 @@ Cost per month (730 hours), for this Pod, from your price file:
 | Amount | Meaning |
 | --- | --- |
 | Requested | The memory request Kubernetes has, summed over the running containers that have one |
-| Peak used | The sum of each container's `memory.peak`: the most it has been charged since it started |
+| Peak used | The sum of each container's `memory.peak`: the most it has been charged since it started. `peakSince` is when the youngest of those containers started |
 | Requested and not used | For each container, the request less the peak where the request is larger, then summed |
 | CPU requested | The CPU request, summed over the running containers that have one |
 
@@ -89,10 +89,11 @@ is `schemas/Recommendation.v1.schema.json`.
     "requested": {"bytes": 2147483648, "perMonth": "6.40"},
     "peak": {"bytes": 805306368, "perMonth": "2.40"},
     "requestedAbovePeak": {"bytes": 1342177280, "perMonth": "4.00"},
+    "peakSince": "2026-12-24T09:14:00Z",
     "containersWithPeak": 1
   },
   "cpu": {"pricePerCoreMonth": "24.00", "requestedMillis": 500, "requestedPerMonth": "12.00"},
-  "caveats": [{"code": "peak-window-unknown", "text": "..."}]
+  "caveats": [{"code": "request-not-set", "text": "..."}]
 }
 ```
 
@@ -110,9 +111,17 @@ Money is a string, so no rounding is added by a JSON reader.
 
 ## Limits
 
-- **The peak's period is not reported yet.** The evidence does not hold when a
-  container started, so every block carries `peak-window-unknown` today. A
-  container that started ten minutes ago has a peak that says little.
+- **The peak's period needs one extra read.** The evidence does not hold when
+  a container started, so `recommend --prices` reads each Pod's own status
+  from the Kubernetes API with your access (`get` on `pods` in that
+  namespace). If that is refused, the Pod has been replaced since the evidence
+  was taken, or a container with a peak has no start time, the block carries
+  `peak-window-unknown` and no `peakSince`. The amounts are the same either
+  way.
+- A workload with more than 20 Pods reports the period as not known, so the
+  command does not read every replica.
+- The extra read is made only over the Kubernetes API connection. With a
+  direct collector URL or the service proxy the period is not known.
 - A workload's figure covers the replicas seen now. It is not a monthly average.
 - A container that is not running is not priced.
 - There is no cost section for a Pod that has been removed, with `--volumes`,
