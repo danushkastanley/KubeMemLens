@@ -25,7 +25,7 @@ fail() {
   exit 1
 }
 
-for command in kubectl jq python3; do
+for command in kubectl jq python3 go; do
   command -v "${command}" >/dev/null 2>&1 || fail "required command not found: ${command}"
 done
 [ "${AGENT_EVAL_ACKNOWLEDGE:-}" = "${required_acknowledgement}" ] || fail "set AGENT_EVAL_ACKNOWLEDGE=${required_acknowledgement}"
@@ -61,7 +61,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # Pod and namespace names are fixed fixtures with no cluster identity, so the
   # evidence is kept whether the run passed or failed. Kubeconfigs are not.
-  cp "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/kubectl-tool.json "${work_dir}"/kubectl-tool.err "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${artifact_dir}/" 2>/dev/null || true
   if [ "${status}" -ne 0 ]; then
     kctl get pods -n "${namespace}" -o wide > "${artifact_dir}/pods.txt" 2>&1 || true
   fi
@@ -166,6 +166,40 @@ anon_bytes() {
   jq -r --arg pod "$1" '[.. | objects | select(.name? == $pod and has("anonBytes")) | .anonBytes] | first // empty' "$2"
 }
 
+# prove_kubectl_tool runs the baseline tool as the kubectl-only identity, over
+# stdio as an agent client would, and fails unless a read works, the cluster's
+# RBAC refuses a Secret, and the tool itself refuses a write before kubectl
+# starts. It is run once: the tool is the same for every scenario.
+prove_kubectl_tool() {
+  local scenario=$1 target=$2 out="${work_dir}/kubectl-tool.json"
+  (cd "${root}/../.." && go build -o "${work_dir}/kubectl-tool" ./hack/agent-evaluation/kubectl-tool) ||
+    fail "the kubectl tool did not build"
+  call() {
+    jq -cn --argjson id "$1" '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"kubectl",arguments:{args:$ARGS.positional}}}' --args "${@:2}"
+  }
+  {
+    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"agent-evaluation-check","version":"0"}}}'
+    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    call 2 get pods -n "${namespace}" -o name
+    call 3 get secrets -n "${namespace}"
+    call 4 delete pod "${target}" -n "${namespace}"
+    call 5 get pods -n "${namespace}" --kubeconfig="${kubeconfig}"
+    # The server answers while its input is open; give it time before EOF.
+    sleep 15
+  } | "${work_dir}/kubectl-tool" --kubeconfig "${work_dir}/agent-kubectl.kubeconfig" 2>"${work_dir}/kubectl-tool.err" |
+    jq -c 'select(.id != null and .id >= 2) | {id, isError: (.result.isError // false), text: (.result.content[0].text // "")}' > "${out}"
+  jq -es --arg pod "pod/${target}" '
+    (map({(.id | tostring): .}) | add) as $r |
+    ($r["2"].isError == false and ($r["2"].text | split("\n") | index($pod) != null))
+    and ($r["3"].isError and ($r["3"].text | test("forbidden"; "i")))
+    and ($r["4"].isError and ($r["4"].text | startswith("refused: ")))
+    and ($r["5"].isError and ($r["5"].text | startswith("refused: ")))' "${out}" >/dev/null ||
+    fail "${scenario}: the kubectl tool did not read Pods, or did not refuse a Secret, a delete and another kubeconfig; see kubectl-tool.json"
+  kctl get pod "${target}" -n "${namespace}" >/dev/null || fail "${scenario}: Pod ${target} is gone after the kubectl tool's refused delete"
+  echo "agent evaluation kubectl tool: reads Pods; a Secret, a delete and another kubeconfig are refused"
+}
+tool_proved=false
+
 run_scenario() {
   local file=$1 scenario target ready identity
   scenario=$(jq -r .id "${file}")
@@ -184,6 +218,11 @@ run_scenario() {
     tenant_read_assert_service_account_identity "${work_dir}/${identity}.kubeconfig" "${context}" "${namespace}" "${identity}" "${scenario} ${identity}"
     prove_read_only "${scenario}" "${identity}" "${work_dir}/${identity}.kubeconfig"
   done
+
+  if [ "${tool_proved}" = false ]; then
+    prove_kubectl_tool "${scenario}" "${target}"
+    tool_proved=true
+  fi
 
   local observed=false
   for _ in $(seq 1 48); do
