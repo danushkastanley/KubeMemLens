@@ -170,8 +170,11 @@ func nodeArrayLimit(field string) int {
 		return MaxNodeInstances
 	case "points":
 		return 61
-	case "pods", "workloads":
+	case "pods", "workloads", "contributors":
 		return 100
+	case "pressure":
+		// One entry for each of memory, CPU and I/O (ADR 0042).
+		return 3
 	case "signals":
 		return 16
 	case "caveats":

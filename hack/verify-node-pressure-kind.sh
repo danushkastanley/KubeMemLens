@@ -185,5 +185,21 @@ echo "node pressure check: ${node} reports CPU pressure, some avg10 ${some}%, fr
 echo "node pressure check: all ${loops} busy Pods are listed by use with their stall; the list covers ${covered}% of mapped CPU use"
 echo "node pressure check: explain node --rank cpu puts the ${loops} busy Pods first"
 echo "node pressure check: triage --node lists the Node under CPU pressure with the busy Pods, apart from the findings"
+
+# A capture taken while the Node is under pressure carries the pressure list
+# and its contributors, and must read back from its file. replay reads the
+# file with no cluster access. compare is not used: it needs the kubelet's
+# memory samples, which a default install does not have.
+capture="${work_dir}/node-under-pressure.incident.json"
+memlens capture --node "${node}" --output "${capture}" > /dev/null 2>> "${work_dir}/explain-node.err" ||
+  fail "capture --node failed while the Node was under pressure; see explain-node.err"
+jq -e '.evidence.analysis.pressure | length >= 1' "${capture}" >/dev/null ||
+  fail "the Node capture carries no resource pressure; see node-under-pressure.incident.json"
+"${cli}" --kubeconfig "${work_dir}/missing-offline-config" replay "${capture}" \
+  > "${work_dir}/node-under-pressure.replay.txt" 2>> "${work_dir}/explain-node.err" ||
+  fail "a Node capture taken under pressure could not be read back; see explain-node.err"
+grep -q '^Node incident captured: ' "${work_dir}/node-under-pressure.replay.txt" ||
+  fail "replay of the Node capture printed no Node incident; see node-under-pressure.replay.txt"
+echo "node pressure check: a capture taken under pressure reads back from its file"
 outcome=passed
 echo "node pressure verification passed"

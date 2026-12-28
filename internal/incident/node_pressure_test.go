@@ -186,3 +186,41 @@ func TestNodeValidationAcceptsCPUAndIORankings(t *testing.T) {
 		}
 	}
 }
+
+// A Node incident that carries resource pressure can be read back. The wire
+// reader bounds every array by its field name, and an array it has no bound
+// for is refused, so the pressure list and its contributors each need one.
+func TestNodeIncidentWithPressureReadsBackFromItsFile(t *testing.T) {
+	redacted := pressuredNodeFixture(t)
+	redactNode(&redacted)
+	for name, bundle := range map[string]NodeBundle{"as captured": pressuredNodeFixture(t), "redacted": redacted} {
+		data, err := json.Marshal(bundle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := decodeNode(data)
+		if err != nil {
+			t.Fatalf("%s: a Node incident with resource pressure could not be read back: %v", name, err)
+		}
+		if len(decoded.Evidence.Analysis.Pressure) != 2 || len(decoded.Evidence.Analysis.Pressure[0].Contributors) != 2 {
+			t.Fatalf("%s: pressure read back as %+v", name, decoded.Evidence.Analysis.Pressure)
+		}
+	}
+	// The bounds hold: a fourth resource and a 101st contributor are refused.
+	b := pressuredNodeFixture(t)
+	b.Evidence.Analysis.Pressure = append(b.Evidence.Analysis.Pressure, b.Evidence.Analysis.Pressure[0], b.Evidence.Analysis.Pressure[0])
+	if data, _ := json.Marshal(b); true {
+		if _, err := decodeNode(data); err == nil || !strings.Contains(err.Error(), "pressure array limit exceeded") {
+			t.Fatalf("four pressure entries gave %v", err)
+		}
+	}
+	b = pressuredNodeFixture(t)
+	for len(b.Evidence.Analysis.Pressure[0].Contributors) <= nodeanalysis.MaxContributors {
+		b.Evidence.Analysis.Pressure[0].Contributors = append(b.Evidence.Analysis.Pressure[0].Contributors, b.Evidence.Analysis.Pressure[0].Contributors[0])
+	}
+	if data, _ := json.Marshal(b); true {
+		if _, err := decodeNode(data); err == nil || !strings.Contains(err.Error(), "contributors array limit exceeded") {
+			t.Fatalf("101 contributors gave %v", err)
+		}
+	}
+}
