@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -95,5 +97,65 @@ func TestMCPRestrictedWorkloadKeepsItsLargestPods(t *testing.T) {
 	}
 	if len(doc.Truncation) != 1 || doc.Truncation[0].Field != "data.children" || *doc.Truncation[0].Available != replicas {
 		t.Fatalf("truncation %+v; want data.children cut from %d", doc.Truncation, replicas)
+	}
+}
+
+// Started with --prices, the server's memlens_recommend returns the cost
+// section `recommend --prices` writes for the same target, and nothing else
+// differs. Without the flag there is no cost section.
+func TestMCPRecommendPricesFromTheServersPriceFileOnly(t *testing.T) {
+	session, kubeconfig := testMCPSession(t)
+	path := writeTemp(t, costPriceFile)
+	for name, request := range map[string]struct {
+		input mcpserver.RecommendInput
+		args  []string
+	}{
+		"a Pod":      {mcpserver.RecommendInput{Kind: "pod", Name: "api-7f9c4"}, []string{"recommend", "pod", "api-7f9c4", "-n", "payments"}},
+		"a workload": {mcpserver.RecommendInput{Kind: "workload", Name: "deployment/api", Namespace: "payments"}, []string{"recommend", "workload", "deployment/api", "-n", "payments"}},
+	} {
+		session.prices = nil
+		document, failed := session.recommend(context.Background(), request.input)
+		if _, data := envelopeData(t, document); failed || data["cost"] != nil {
+			t.Fatalf("%s: with no price file the tool returned cost %v (failed %t)", name, data["cost"], failed)
+		}
+		prices, err := loadPrices(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		session.prices = prices
+		document, failed = session.recommend(context.Background(), request.input)
+		kind, data := envelopeData(t, document)
+		block, _ := data["cost"].(map[string]any)
+		if failed || kind != kindRecommendation || block == nil || block["currency"] != "EUR" {
+			t.Fatalf("%s: kind %q, failed %t, cost %v", name, kind, failed, data["cost"])
+		}
+		if command := commandJSON(t, kubeconfig, append(request.args, "--prices", path)...); !reflect.DeepEqual(data, command) {
+			t.Errorf("%s: the tool and the command disagree\ntool:    %v\ncommand: %v", name, data, command)
+		}
+	}
+	// No tool input can carry a price or a path to one.
+	input := reflect.TypeFor[mcpserver.RecommendInput]()
+	for i := 0; i < input.NumField(); i++ {
+		if name := strings.ToLower(input.Field(i).Name); strings.Contains(name, "price") || strings.Contains(name, "cost") || strings.Contains(name, "file") || strings.Contains(name, "path") {
+			t.Errorf("memlens_recommend takes %s; prices come only from the server's --prices", input.Field(i).Name)
+		}
+	}
+}
+
+// A price file the server cannot use stops it before it serves anything.
+func TestMCPRefusesToStartWithABadPriceFile(t *testing.T) {
+	_, kubeconfig := testMCPSession(t)
+	bad := writeTemp(t, strings.Replace(costPriceFile, `"3.20"`, `3.20`, 1))
+	var stdout, stderr bytes.Buffer
+	root := NewRootCommand(&stdout, &stderr)
+	root.SetIn(strings.NewReader(""))
+	root.SetArgs([]string{"mcp", "--kubeconfig", kubeconfig, "--prices", bad})
+	err := root.Execute()
+	var exit *output.ExitError
+	if !errors.As(err, &exit) || exit.Code != output.ExitUsage || !strings.Contains(err.Error(), "price file") || stdout.Len() != 0 {
+		t.Fatalf("mcp --prices with a bad file: %v, stdout %q", err, stdout.String())
+	}
+	if strings.Contains(stderr.String(), "Waiting for a client") {
+		t.Fatalf("the server announced itself before refusing: %s", stderr.String())
 	}
 }

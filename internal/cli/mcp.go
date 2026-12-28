@@ -12,6 +12,7 @@ import (
 
 	"github.com/danushkastanley/kube-memlens/internal/buildinfo"
 	"github.com/danushkastanley/kube-memlens/internal/client"
+	"github.com/danushkastanley/kube-memlens/internal/cost"
 	"github.com/danushkastanley/kube-memlens/internal/explain"
 	"github.com/danushkastanley/kube-memlens/internal/kube"
 	"github.com/danushkastanley/kube-memlens/internal/mcpserver"
@@ -29,6 +30,7 @@ const (
 
 func newMCPCommand(flags *collectorFlags) *cobra.Command {
 	var allowContexts []string
+	var pricesPath string
 	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Serve read-only memory tools to an AI agent over MCP on stdio",
@@ -40,10 +42,17 @@ func newMCPCommand(flags *collectorFlags) *cobra.Command {
 			"  claude mcp add memlens -- kubectl memlens mcp --context prod-readonly",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// The price file is the operator's, read once before the server
+			// starts. No tool takes a price or a path (ADR 0043).
+			prices, err := loadPrices(pricesPath)
+			if err != nil {
+				return err
+			}
 			session, err := newMCPSession(flags, allowContexts)
 			if err != nil {
 				return err
 			}
+			session.prices = prices
 			fmt.Fprintf(cmd.ErrOrStderr(), "KubeMemLens MCP server on stdio, read-only, %s. Waiting for a client; close its input to stop.\n", session.identity())
 			version := buildinfo.Current(runtime.Version(), runtime.GOOS, runtime.GOARCH).Version
 			return mcpserver.ServeStdio(cmd.Context(), mcpserver.Config{Version: version, Triage: session.triage, Explain: session.explain,
@@ -51,6 +60,7 @@ func newMCPCommand(flags *collectorFlags) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringArrayVar(&allowContexts, "allow-context", nil, "another kubeconfig context a tool call may name; repeat for more")
+	cmd.Flags().StringVar(&pricesPath, "prices", "", "price file memlens_recommend adds a cost section from; read once at start, and no tool call can supply or change a price")
 	return cmd
 }
 
@@ -64,6 +74,8 @@ type mcpSession struct {
 	pinned  string
 	allowed map[string]bool
 	slots   chan struct{}
+	// prices is the operator's price file, or nil when none was given.
+	prices *cost.Prices
 }
 
 func newMCPSession(flags *collectorFlags, allowContexts []string) (*mcpSession, error) {

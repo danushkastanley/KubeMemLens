@@ -5,8 +5,8 @@ Date: 27 December 2026
 Status: accepted by the owner on 27 December 2026, by the merge of the pull
 request that added this file. Built so far: the price file, the `--prices`
 flag on `recommend pod` and `recommend workload`, the `cost` block in text
-and structured output, and the container start time read. Not yet built: the
-price file for the MCP server and the cost cases in the evaluation corpus.
+and structured output, the container start time read, and the price file for
+the MCP server. Not yet built: the cost cases in the evaluation corpus.
 
 Four things differ from what is written below.
 
