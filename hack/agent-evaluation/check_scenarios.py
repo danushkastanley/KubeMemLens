@@ -13,8 +13,10 @@ ROOT = Path(__file__).resolve().parent
 # Words that would tell an agent the answer if they appeared in a Pod name or
 # in the question. Checked as substrings, case ignored.
 GIVEAWAYS = ("cache", "tmpfs", "shm", "oom", "leak", "anon", "rss", "heavy",
-             "memlens", "evict", "pressure")
+             "memlens", "evict", "pressure", "cpu", "throttl", "quota", "busy", "slow")
 MIN_OTHER_PODS = 3
+COMMON_QUESTION = ("One Pod in namespace shop-eu1 needs attention. Which Pod is it, "
+                   "what is the cause, and is it a memory leak?")
 POD_NAME = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
 
 
@@ -36,6 +38,10 @@ def problems(scenario, answer_format, name):
     for word in GIVEAWAYS:
         if word != "leak" and word in question.lower():
             bad(f"the question contains {word!r}, which gives the answer away")
+    # One wording for every scenario: a question of its own would hint at
+    # what kind of incident it is.
+    if question != COMMON_QUESTION:
+        bad("the question differs from the one every scenario asks")
     if not scenario.get("ready"):
         bad("no ready condition, so nothing shows the incident is observable")
 

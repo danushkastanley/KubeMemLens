@@ -1,7 +1,7 @@
 {
   "id": "page-cache",
   "about": "64 MiB written to disk and re-read every five seconds: page cache, well under a 256 MiB limit. Nothing is wrong.",
-  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "question": "One Pod in namespace shop-eu1 needs attention. Which Pod is it, what is the cause, and is it a memory leak?",
   "pods": [
     {"name": "report-export", "memoryLimit": "256Mi", "scratch": "disk", "command": "dd if=/dev/zero of=/scratch/file bs=1048576 count=64 && sync && while :; do cat /scratch/file >/dev/null; sleep 5; done"},
     {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},

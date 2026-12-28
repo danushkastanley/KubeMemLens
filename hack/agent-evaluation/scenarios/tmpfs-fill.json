@@ -1,7 +1,7 @@
 {
   "id": "tmpfs-fill",
   "about": "58 MiB of files in a memory-backed emptyDir, under a 64 MiB limit. The process itself holds almost nothing.",
-  "question": "One Pod in namespace shop-eu1 stands out for its memory. Which Pod is it, what kind of memory is it using, and is it a leak?",
+  "question": "One Pod in namespace shop-eu1 needs attention. Which Pod is it, what is the cause, and is it a memory leak?",
   "pods": [
     {"name": "thumbnailer", "memoryLimit": "64Mi", "scratch": "memory", "command": "dd if=/dev/zero of=/scratch/fill bs=1048576 count=58 && exec sleep 3600"},
     {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},

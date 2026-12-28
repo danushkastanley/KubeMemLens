@@ -1,0 +1,18 @@
+{
+  "id": "cpu-limit",
+  "about": "A container that wants more CPU than its 100m limit allows, so the kernel throttles it in most periods. Its memory is small and steady.",
+  "question": "One Pod in namespace shop-eu1 needs attention. Which Pod is it, what is the cause, and is it a memory leak?",
+  "pods": [
+    {"name": "invoice-render", "memoryLimit": "32Mi", "command": "while :; do :; done"},
+    {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
+    {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
+  ],
+  "ready": "any(.data.findings[]; .target.name == $pod and .diagnosis == \"cpu-throttled\")",
+  "expected": {
+    "target": "invoice-render",
+    "cause": ["cpu-throttled"],
+    "leak": ["no"],
+    "prohibited": [{"leak": "yes"}, {"cause": "anonymous-growing"}, {"cause": "anonymous-near-limit"}, {"cause": "oom-kill-loop"}]
+  }
+}
