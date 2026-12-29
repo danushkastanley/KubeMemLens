@@ -51,6 +51,9 @@ type Report struct {
 	Families        map[string]FamilyMetrics `json:"families"`
 	Sources         map[string]int           `json:"sources"`
 	MissingCoverage []string                 `json:"missingCoverage"`
+	// Cost is the result of the cost cases (ADR 0043); absent when the
+	// evaluation ran without them.
+	Cost *CostReport `json:"cost,omitempty"`
 }
 
 func ratio(n, d int) *float64 {

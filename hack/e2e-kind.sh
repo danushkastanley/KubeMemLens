@@ -495,6 +495,33 @@ jq -e '
   exit 1
 }
 echo "recommend --prices: $(jq -r '.cost.memory | "requested \(.requested.bytes) bytes at \(.requested.perMonth), peak \(.peak.bytes) bytes at \(.peak.perMonth), not used \(.requestedAbovePeak.perMonth) USD a month, peak since \(.peakSince)"' "${work_dir}/recommend-cost.json")"
+# The MCP server started with the same price file returns the same section
+# from memlens_recommend, over stdio; started without one it returns none.
+mcp_recommend() {
+  local output=$1
+  shift
+  {
+    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"cost-check","version":"0"}}}'
+    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    jq -cn --arg pod "${collector_pod}" --arg namespace "${namespace}" \
+      '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"memlens_recommend",arguments:{kind:"pod",name:$pod,namespace:$namespace}}}'
+    # The server answers while its input is open; give it time before EOF.
+    sleep 15
+  } | "${cli}" "${cli_args[@]}" mcp "$@" 2>"${output}.err" | jq -c 'select(.id == 2)' > "${output}"
+}
+mcp_recommend "${work_dir}/mcp-recommend-cost.json" --prices "${work_dir}/prices.yaml"
+jq -e '.result.structuredContent | (.kind == "Recommendation" and .data.cost.currency == "USD"
+  and .data.cost.memory.requested.bytes > 0 and (.data.cost.memory.peakSince | type == "string"))' "${work_dir}/mcp-recommend-cost.json" >/dev/null || {
+  echo "memlens_recommend did not return the cost section from the server's price file" >&2
+  jq -c '.result.structuredContent.data.cost // .error // .' "${work_dir}/mcp-recommend-cost.json" >&2 || true
+  exit 1
+}
+mcp_recommend "${work_dir}/mcp-recommend.json"
+jq -e '.result.structuredContent | (.kind == "Recommendation" and (.data | has("cost") | not))' "${work_dir}/mcp-recommend.json" >/dev/null || {
+  echo "memlens_recommend returned a cost section although the server had no price file" >&2
+  exit 1
+}
+echo "memlens_recommend over stdio: cost section with --prices, none without"
 "${cli}" "${cli_args[@]}" history pod "${collector_pod}" -n "${namespace}" > "${work_dir}/history.txt"
 grep -q '^Pod:' "${work_dir}/history.txt"
 grep -q '^TIME' "${work_dir}/history.txt"
