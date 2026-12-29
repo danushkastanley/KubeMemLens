@@ -200,8 +200,8 @@ def check(args):
     for label, path in (("kubectl kubeconfig", args.kubeconfig_kubectl), ("memlens kubeconfig", args.kubeconfig_memlens)):
         if not args.preflight and not (path is not None and path.is_file()):
             return f"the {label} {path} is not a file"
-    if shutil.which(str(args.client)) is None:
-        return f"the client {args.client} was not found"
+    if args.client is None:
+        return "the client was not found; name it with --client"
     return None
 
 
@@ -257,6 +257,9 @@ def main(argv=None):
                         help="check the whole batch, its acknowledgement and the key, and start nothing")
     parser.add_argument("--only", help="start the runs of this one scenario of the batch")
     args = parser.parse_args(argv)
+    # The client is started with a search path of the system directories only,
+    # so it is found here, on the caller's, and started by its full path.
+    args.client = shutil.which(args.client)
     if args.kubectl is None and shutil.which("kubectl"):
         args.kubectl = Path(shutil.which("kubectl"))
     for name in ("kubeconfig_kubectl", "kubeconfig_memlens", "kubectl_tool", "memlens", "kubectl"):

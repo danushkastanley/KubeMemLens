@@ -197,6 +197,15 @@ class Runner(unittest.TestCase):
             self.assertEqual((code, len(calls)), (2, 4), err)
             self.assertIn(text, err)
 
+    def test_a_client_named_without_a_path_is_found_on_the_callers_search_path(self):
+        # The client's own environment has only the system directories, so a
+        # client installed anywhere else must be started by its full path.
+        self.base[self.base.index("--client") + 1] = "claude"
+        ack = "start-1-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"
+        code, out, err, calls = self.start(["--arm", "kubectl"], {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: ack,
+                                                                  "PATH": f"{self.scratch}:{os.environ['PATH']}"})
+        self.assertEqual((code, len(calls)), (0, 1), out + err)
+
     def test_a_client_that_hangs_or_prints_garbage_is_recorded_not_fatal(self):
         ack = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-1-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
         for mode, stopped in (("hang", True), ("garbage", False)):
