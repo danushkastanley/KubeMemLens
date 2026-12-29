@@ -111,6 +111,11 @@ spec:
       labels: {k8s-app: metrics-server}
     spec:
       serviceAccountName: metrics-server
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
       priorityClassName: system-cluster-critical
       nodeSelector: {kubernetes.io/os: linux}
       tolerations:
