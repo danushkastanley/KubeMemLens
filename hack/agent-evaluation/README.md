@@ -98,10 +98,46 @@ What the identity may read is decided by the cluster's RBAC, not by this tool:
 the tool only makes sure the agent cannot reach another cluster or change
 anything on this machine.
 
+## Running a batch
+
+`run-batch.sh` runs a batch end to end. For each scenario it seeds the
+scenario, runs the verifier's checks on it (observable, and both identities
+read-only), runs the agents, checks that the scenario did not change while
+they ran, and removes it.
+
+```sh
+AGENT_EVAL_CONTEXT=kind-NAME AGENT_EVAL_KUBECONFIG=FILE AGENT_EVAL_CLI=PATH \
+  AGENT_EVAL_WORKLOAD_IMAGE=IMAGE@sha256:DIGEST AGENT_EVAL_ARTIFACT_DIR=DIRECTORY \
+  AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios \
+  AGENT_EVAL_MODEL=MODEL AGENT_EVAL_MAX_BUDGET_USD=0.50 AGENT_EVAL_OUTPUT=NEW_DIRECTORY \
+  AGENT_EVAL_SCENARIOS="page-cache" AGENT_EVAL_ARMS="kubectl memlens" AGENT_EVAL_TRIALS=1 \
+  hack/agent-evaluation/run-batch.sh
+```
+
+- **Nothing starts by default.** Before anything is seeded it prints every run
+  of the batch and stops, as `run.py` does below. `AGENT_EVAL_RUN_ACKNOWLEDGE`
+  names the whole batch: the acknowledgement of one scenario's runs does not
+  start a batch of six scenarios.
+- **An agent only runs on a scenario that has just passed the verifier.** The
+  seeding, the checks and the removal are `hack/verify-agent-evaluation-kind.sh`
+  itself, which calls back for the runs.
+- **A scenario that changed is a failed batch.** After a scenario's runs, its
+  ready condition must still hold, and a target whose memory is meant to grow
+  must not have restarted. If not, the batch stops and says to discard that
+  scenario's results. The leak scenario reaches its limit about an hour after
+  it is seeded, so keep its runs well inside that.
+- **The namespace is removed** when the batch ends, fails or is interrupted.
+  The cluster is yours to create and delete; use a disposable kind cluster
+  with the chart installed.
+
+The kind harness runs this path with `stand-in-client.py` in place of the
+model client. The stand-in calls no model: it makes one real read through each
+MCP server a run would have and always answers cannot-tell.
+
 ## Running an agent
 
 `run.py` runs a model client on one scenario that is already seeded and
-observable. It spends money and sends the question, the tool descriptions and
+observable; `run-batch.sh` calls it. It spends money and sends the question, the tool descriptions and
 every tool result to the model provider, so it does not start by default.
 
 ```sh
@@ -160,8 +196,9 @@ E2E_CLUSTER_NAME=kube-memlens-verify E2E_RUN_AGENT_EVALUATION_SMOKE=true \
   E2E_ARTIFACT_DIR="$(mktemp -d)" hack/e2e-kind.sh
 ```
 
-That run seeds one scenario at a time, removes it, and deletes the cluster. It
-is opt-in and no CI lane runs it.
+That run seeds one scenario at a time, removes it, and deletes the cluster.
+It then runs `run-batch.sh` on one scenario with the stand-in client. It is
+opt-in and no CI lane runs it.
 
 ## Read-only
 

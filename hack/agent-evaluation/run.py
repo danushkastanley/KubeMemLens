@@ -9,8 +9,8 @@ This starts a model client and spends money, so it never starts by default: it
 prints the batch and the acknowledgement that names it, and runs only when
 AGENT_EVAL_RUN_ACKNOWLEDGE holds exactly that text.
 
-The scenario must already be seeded and observable. Each run is the client in
-print mode with every built-in tool switched off and one or two MCP servers:
+The scenario must already be seeded and observable; run-batch.sh seeds each
+one, calls this for it and removes it. Each run is the client in print mode with every built-in tool switched off and one or two MCP servers:
 the read-only kubectl tool, and for the memlens arm `kubectl memlens mcp` too.
 The client gets an empty working directory, an empty home and an environment
 that holds the API key and nothing else of the caller's.
@@ -55,11 +55,13 @@ def system_prompt(answer_format):
 
 
 def mcp_config(arm, args):
-    servers = {"kubectl": {"command": str(args.kubectl_tool), "args": ["--kubeconfig", str(args.kubeconfig_kubectl)]}}
+    # The client's search path is cut down to the system directories, so the
+    # tool is told where kubectl is and does not look for it.
+    identity = args.kubeconfig_memlens if arm == "memlens" else args.kubeconfig_kubectl
+    servers = {"kubectl": {"command": str(args.kubectl_tool), "args": ["--kubeconfig", str(identity), "--kubectl", str(args.kubectl)]}}
     if arm == "memlens":
         # The memlens arm keeps kubectl, as an operator's agent would, and
         # reads with the identity that also holds the KubeMemLens viewer role.
-        servers["kubectl"]["args"] = ["--kubeconfig", str(args.kubeconfig_memlens)]
         servers["memlens"] = {"command": str(args.memlens), "args": ["mcp", "--kubeconfig", str(args.kubeconfig_memlens)]}
     return {"mcpServers": servers}
 
@@ -151,6 +153,8 @@ def summarise(stream_path):
 
 
 def batch(args):
+    """Every run of the batch. The acknowledgement names all of them, even
+    when --only starts the runs of one scenario."""
     return [(scenario, arm, trial) for scenario in args.scenario for arm in args.arm for trial in range(1, args.trials + 1)]
 
 
@@ -170,16 +174,31 @@ def check(args):
     for scenario in args.scenario:
         if not (ROOT / "scenarios" / f"{scenario}.json").is_file() or "/" in scenario or scenario.startswith("."):
             return f"no scenario named {scenario!r}"
+    if args.only is not None and args.only not in args.scenario:
+        return f"--only names {args.only!r}, which is not a scenario of this batch"
+    if args.only is not None and args.preflight:
+        return "--preflight checks the whole batch; it does not go with --only"
     output = args.output.resolve()
     if output == REPOSITORY or REPOSITORY in output.parents:
         return "the output directory is inside the repository; raw event streams stay out of git"
-    if output.exists():
+    if args.only is None and output.exists():
         return f"the output directory {output} already exists; name a new one"
-    for label, path in (("kubectl tool", args.kubectl_tool), ("memlens binary", args.memlens)):
+    if args.only is not None:
+        # The batch's earlier scenarios made the directory; this one's files
+        # must not be there yet.
+        taken = [name for name in (f"{args.only}-{arm}-{trial}.stream.jsonl" for arm in args.arm for trial in range(1, args.trials + 1))
+                 if (output / name).exists()]
+        if taken:
+            return f"{output / taken[0]} already exists; scenario {args.only} has already run in this batch"
+    if args.kubectl is None:
+        return "kubectl was not found; name it with --kubectl"
+    for label, path in (("kubectl tool", args.kubectl_tool), ("memlens binary", args.memlens), ("kubectl binary", args.kubectl)):
         if not (path.is_file() and os.access(path, os.X_OK)):
             return f"the {label} {path} is not an executable file"
+    # A preflight comes before any scenario is seeded, so before its
+    # identities have kubeconfigs.
     for label, path in (("kubectl kubeconfig", args.kubeconfig_kubectl), ("memlens kubeconfig", args.kubeconfig_memlens)):
-        if not path.is_file():
+        if not args.preflight and not (path is not None and path.is_file()):
             return f"the {label} {path} is not a file"
     if shutil.which(str(args.client)) is None:
         return f"the client {args.client} was not found"
@@ -228,14 +247,21 @@ def main(argv=None):
     parser.add_argument("--max-budget-usd", type=float, required=True, help="spend cap for each run")
     parser.add_argument("--timeout-seconds", type=int, default=600)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
-    parser.add_argument("--kubeconfig-kubectl", type=Path, required=True)
-    parser.add_argument("--kubeconfig-memlens", type=Path, required=True)
+    parser.add_argument("--kubeconfig-kubectl", type=Path, help="not needed with --preflight")
+    parser.add_argument("--kubeconfig-memlens", type=Path, help="not needed with --preflight")
     parser.add_argument("--kubectl-tool", type=Path, required=True)
     parser.add_argument("--memlens", type=Path, required=True)
+    parser.add_argument("--kubectl", type=Path, help="kubectl for the tool to run; found on PATH when left out")
     parser.add_argument("--client", default="claude")
+    parser.add_argument("--preflight", action="store_true",
+                        help="check the whole batch, its acknowledgement and the key, and start nothing")
+    parser.add_argument("--only", help="start the runs of this one scenario of the batch")
     args = parser.parse_args(argv)
-    for name in ("kubeconfig_kubectl", "kubeconfig_memlens", "kubectl_tool", "memlens"):
-        setattr(args, name, getattr(args, name).resolve())
+    if args.kubectl is None and shutil.which("kubectl"):
+        args.kubectl = Path(shutil.which("kubectl"))
+    for name in ("kubeconfig_kubectl", "kubeconfig_memlens", "kubectl_tool", "memlens", "kubectl"):
+        if getattr(args, name) is not None:
+            setattr(args, name, getattr(args, name).resolve())
 
     problem = check(args)
     if problem:
@@ -246,14 +272,23 @@ def main(argv=None):
           f"(at most {len(runs) * args.max_budget_usd:.2f} in all) and {args.timeout_seconds} seconds.")
     for scenario, arm, trial in runs:
         print(f"  {scenario}  arm={arm}  trial={trial}")
+    # Its own lines on standard output, so a caller can show the batch and
+    # still stop at the right place.
+    sys.stdout.flush()
     if os.environ.get(ACKNOWLEDGE) != wanted:
         print(f"Nothing was started. To run exactly this batch, set {ACKNOWLEDGE}={wanted}", file=sys.stderr)
         return 2
     if not os.environ.get(KEY):
         print(f"agent run error: {KEY} is not set; the client reads no other credential in bare mode", file=sys.stderr)
         return 2
+    if args.preflight:
+        print("Preflight passed: the batch may start. Nothing was started.")
+        return 0
     answer_format = json.loads((ROOT / "answer-format.json").read_text())
-    args.output.mkdir(mode=0o700, parents=True)
+    args.output.mkdir(mode=0o700, parents=True, exist_ok=args.only is not None)
+    if args.only is not None:
+        runs = [run for run in runs if run[0] == args.only]
+        print(f"Starting the {len(runs)} runs of scenario {args.only}.")
     for scenario, arm, trial in runs:
         summary = run_one(args, scenario, arm, trial, answer_format)
         print(f"{scenario} {arm} {trial}: {summary['grade']}, {summary['toolCallCount']} tool calls, "

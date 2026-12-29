@@ -50,9 +50,9 @@ class Runner(unittest.TestCase):
         self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.client = self.scratch / "claude"
         self.client.write_text(STAND_IN)
-        for name in ("kubectl-tool", "kubectl-memlens"):
+        for name in ("kubectl-tool", "kubectl-memlens", "kubectl"):
             (self.scratch / name).write_text("#!/bin/sh\n")
-        for path in (self.client, self.scratch / "kubectl-tool", self.scratch / "kubectl-memlens"):
+        for path in (self.client, self.scratch / "kubectl-tool", self.scratch / "kubectl-memlens", self.scratch / "kubectl"):
             path.chmod(path.stat().st_mode | stat.S_IXUSR)
         for name in ("k.kubeconfig", "m.kubeconfig"):
             (self.scratch / name).write_text("apiVersion: v1\n")
@@ -61,7 +61,7 @@ class Runner(unittest.TestCase):
         self.base = ["--scenario", "page-cache", "--model", "stand-in-model", "--max-budget-usd", "0.25", "--output", str(self.output),
                      "--kubeconfig-kubectl", str(self.scratch / "k.kubeconfig"), "--kubeconfig-memlens", str(self.scratch / "m.kubeconfig"),
                      "--kubectl-tool", str(self.scratch / "kubectl-tool"), "--memlens", str(self.scratch / "kubectl-memlens"),
-                     "--client", str(self.client), "--timeout-seconds", "2"]
+                     "--kubectl", str(self.scratch / "kubectl"), "--client", str(self.client), "--timeout-seconds", "2"]
 
     def start(self, extra, environment):
         environment = {"PATH": os.environ["PATH"], "KUBECONFIG": "/home/someone/.kube/config", "AWS_PROFILE": "production",
@@ -133,7 +133,12 @@ class Runner(unittest.TestCase):
             self.assertEqual(sorted(servers), ["kubectl"] if arm == "kubectl" else ["kubectl", "memlens"])
             self.assertEqual(argv[argv.index("--allowed-tools") + 1], "mcp__kubectl" if arm == "kubectl" else "mcp__kubectl,mcp__memlens")
             config = "k.kubeconfig" if arm == "kubectl" else "m.kubeconfig"
-            self.assertTrue(all(server["args"][-1].endswith(config) for server in servers.values()))
+            for server in servers.values():
+                self.assertTrue(server["args"][server["args"].index("--kubeconfig") + 1].endswith(config))
+            # The client's search path has no kubectl on most machines, so the
+            # tool is given the path and does not look for it.
+            tool = servers["kubectl"]["args"]
+            self.assertEqual(tool[tool.index("--kubectl") + 1], str((self.scratch / "kubectl").resolve()))
             # Both arms get the same question and the same instructions.
             self.assertEqual(argv[argv.index("--print") + 1], calls[0]["argv"][calls[0]["argv"].index("--print") + 1])
             self.assertEqual(argv[argv.index("--system-prompt") + 1], calls[0]["argv"][calls[0]["argv"].index("--system-prompt") + 1])
@@ -146,6 +151,51 @@ class Runner(unittest.TestCase):
         for path in self.output.iterdir():
             self.assertNotIn("secret-key-value", path.read_text())
         self.assertNotIn("secret-key-value", out)
+
+    def test_a_batch_seeded_one_scenario_at_a_time_is_acknowledged_whole(self):
+        batch = ["--scenario", "tmpfs-fill", "--arm", "kubectl", "--arm", "memlens"]
+        whole = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-4-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
+        # The acknowledgement of one scenario's two runs does not start them:
+        # the owner agreed to four runs or to none.
+        part = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-2-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
+        for extra in (["--preflight"], ["--only", "page-cache"]):
+            code, out, err, calls = self.start(batch + extra, part)
+            self.assertEqual((code, calls), (2, []), out + err)
+            self.assertIn("Nothing was started", err)
+
+        # A preflight needs no kubeconfig, since nothing is seeded yet, and
+        # starts nothing even when the batch is acknowledged.
+        base, self.base = self.base, [a for a in self.base if "kubeconfig" not in a]
+        code, out, _, calls = self.start(batch + ["--preflight"], whole)
+        self.assertEqual((code, calls, self.output.exists()), (0, [], False), out)
+        for line in ("page-cache  arm=memlens  trial=1", "tmpfs-fill  arm=kubectl  trial=1", "Nothing was started"):
+            self.assertIn(line, out)
+        code, _, err, calls = self.start(batch + ["--preflight"], {run.ACKNOWLEDGE: whole[run.ACKNOWLEDGE]})
+        self.assertEqual((code, calls), (2, []), err)
+        code, _, err, calls = self.start(batch + ["--only", "page-cache"], whole)
+        self.assertEqual((code, calls), (2, []), "runs need the kubeconfigs")
+        self.base = base
+
+        code, out, err, calls = self.start(batch + ["--only", "page-cache"], whole)
+        self.assertEqual((code, len(calls)), (0, 2), out + err)
+        # Once the batch has an output directory, a whole batch or a
+        # preflight into it is refused: only its own scenarios may add to it.
+        for extra in ([], ["--preflight"]):
+            code, _, err, calls = self.start(batch + extra, whole)
+            self.assertEqual((code, len(calls)), (2, 2), err)
+            self.assertIn("already exists", err)
+        code, out, err, calls = self.start(batch + ["--only", "tmpfs-fill"], whole)
+        self.assertEqual((code, len(calls)), (0, 4), out + err)
+        self.assertEqual(sorted(p.name for p in self.output.glob("*.summary.json")),
+                         ["page-cache-kubectl-1.summary.json", "page-cache-memlens-1.summary.json",
+                          "tmpfs-fill-kubectl-1.summary.json", "tmpfs-fill-memlens-1.summary.json"])
+        # A scenario's runs are never started twice into one batch, and a
+        # scenario outside the batch is refused.
+        for extra, text in ((["--only", "page-cache"], "already run"), (["--only", "cpu-limit"], "not a scenario of this batch"),
+                            (["--only", "page-cache", "--preflight"], "does not go with --only")):
+            code, _, err, calls = self.start(batch + extra, whole)
+            self.assertEqual((code, len(calls)), (2, 4), err)
+            self.assertIn(text, err)
 
     def test_a_client_that_hangs_or_prints_garbage_is_recorded_not_fatal(self):
         ack = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-1-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
