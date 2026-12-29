@@ -296,6 +296,12 @@ def main(argv=None):
         summary = run_one(args, scenario, arm, trial, answer_format)
         print(f"{scenario} {arm} {trial}: {summary['grade']}, {summary['toolCallCount']} tool calls, "
               f"output tokens {summary['outputTokens']}, cost {summary['costUsd']}")
+        if summary["clientReportedError"] and not summary["outputTokens"] and not summary["toolCallCount"]:
+            # The model never answered: a refused key, model or credit. Every
+            # later run would fail the same way and be graded as if it had run.
+            print(f"agent run error: the client reported an error before the model answered, so the batch stops here: "
+                  f"{(summary['finalMessage'] or '')[:300]}", file=sys.stderr)
+            return 1
     return 0
 
 
