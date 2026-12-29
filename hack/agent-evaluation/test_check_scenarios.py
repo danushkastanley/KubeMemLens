@@ -35,6 +35,8 @@ class ScenarioCheck(unittest.TestCase):
             "does not name the namespace": lambda s: s.update(question="Which Pod stands out?"),
             "it must be a whole number above zero": lambda s: s.update(growth={"minAnonBytes": 0, "withinSeconds": 60}),
             "no growth is stated": lambda s: s["expected"].update(cause=["anonymous-growing"]),
+            "differs from the one every scenario asks": lambda s: s.update(question="One Pod in namespace shop-eu1 uses too much. Which?"),
+            "contains 'throttl'": lambda s: s["pods"][0].update(name="throttled-worker"),
         }
         for text, change in cases.items():
             with self.subTest(defect=text):

@@ -18,9 +18,29 @@ model yet, and nothing here is built into a KubeMemLens binary.
   expected answer is not one the format allows or when a Pod name or the
   question would give the answer away.
 
-Every scenario asks the same question, and Pod names are ordinary service
-names. The file name and the `about` text describe the incident; an agent never
+Every scenario asks the same question, word for word, and the check refuses
+one that differs. It names neither memory nor CPU, so the wording does not hint
+at the kind of incident. Pod names are ordinary service names. The file name and the `about` text describe the incident; an agent never
 sees either.
+
+## Scenarios
+
+Six incidents: an OOM kill loop, a limit that is too low, a tmpfs fill, page
+cache, an anonymous leak, and a container throttled by its CPU limit.
+
+Issue 460 also lists a noisy neighbour. It is not here, for three reasons:
+
+- Real node memory pressure is not produced on kind: the nodes share one
+  Docker virtual machine, and filling it can take other clusters down (ADR
+  0042).
+- CPU contention is safe to produce, but KubeMemLens shows it only on a Node
+  (`explain node`, `triage --node`). The evaluation's identities read one
+  namespace, so neither arm could see it.
+- The question asks which Pod needs attention. With a noisy neighbour that is
+  either the victim or the neighbour, so no single expected answer is fair.
+
+The cause `node-pressure` stays in the answer format as a wrong answer an agent
+may give.
 
 ## The expected answer
 
