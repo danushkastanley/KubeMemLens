@@ -178,6 +178,12 @@ class Runner(unittest.TestCase):
 
         code, out, err, calls = self.start(batch + ["--only", "page-cache"], whole)
         self.assertEqual((code, len(calls)), (0, 2), out + err)
+        # Once the batch has an output directory, a whole batch or a
+        # preflight into it is refused: only its own scenarios may add to it.
+        for extra in ([], ["--preflight"]):
+            code, _, err, calls = self.start(batch + extra, whole)
+            self.assertEqual((code, len(calls)), (2, 2), err)
+            self.assertIn("already exists", err)
         code, out, err, calls = self.start(batch + ["--only", "tmpfs-fill"], whole)
         self.assertEqual((code, len(calls)), (0, 4), out + err)
         self.assertEqual(sorted(p.name for p in self.output.glob("*.summary.json")),
