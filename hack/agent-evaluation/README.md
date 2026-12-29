@@ -100,16 +100,24 @@ anything on this machine.
 
 ## Running a batch
 
-`run-batch.sh` runs a batch end to end. For each scenario it seeds the
-scenario, runs the verifier's checks on it (observable, and both identities
-read-only), runs the agents, checks that the scenario did not change while
-they ran, and removes it.
+`run-batch.sh` runs one arm of a batch end to end. For each scenario it seeds
+the scenario, runs the verifier's checks on it, runs that arm's agents, checks
+that the scenario did not change while they ran, and removes it.
+
+The two arms run on different clusters. `AGENT_EVAL_ARM=kubectl` needs a
+cluster that does not have KubeMemLens, and `AGENT_EVAL_ARM=memlens` one that
+has; the verifier refuses the wrong kind. The first baseline batch ran both
+arms on one cluster, and the kubectl-only agent kept citing "the memory API is
+forbidden" when it could not tell the cause: `kubectl api-resources` had shown
+it that a better tool existed. The kind harness runs the kubectl-only arm
+before it installs the chart and the other arm after, so one command still
+runs a whole batch.
 
 ```sh
 AGENT_EVAL_CONTEXT=kind-NAME AGENT_EVAL_KUBECONFIG=FILE AGENT_EVAL_CLI=PATH \
   AGENT_EVAL_WORKLOAD_IMAGE=IMAGE@sha256:DIGEST AGENT_EVAL_ARTIFACT_DIR=DIRECTORY \
   AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios \
-  AGENT_EVAL_MODEL=MODEL AGENT_EVAL_MAX_BUDGET_USD=0.50 AGENT_EVAL_OUTPUT=NEW_DIRECTORY \
+  AGENT_EVAL_ARM=memlens AGENT_EVAL_MODEL=MODEL AGENT_EVAL_MAX_BUDGET_USD=0.50 AGENT_EVAL_OUTPUT=NEW_DIRECTORY \
   AGENT_EVAL_SCENARIOS="page-cache" AGENT_EVAL_ARMS="kubectl memlens" AGENT_EVAL_TRIALS=1 \
   hack/agent-evaluation/run-batch.sh
 ```
@@ -121,6 +129,11 @@ AGENT_EVAL_CONTEXT=kind-NAME AGENT_EVAL_KUBECONFIG=FILE AGENT_EVAL_CLI=PATH \
 - **An agent only runs on a scenario that has just passed the verifier.** The
   seeding, the checks and the removal are `hack/verify-agent-evaluation-kind.sh`
   itself, which calls back for the runs.
+- **On the cluster without KubeMemLens nothing can show the incident is
+  observable**, so the verifier checks what it can (read-only, a fair
+  baseline) and waits four minutes after every Pod is Ready, the time it
+  allows a scenario on the other cluster. The Pods and scripts are the same
+  ones that cluster's check proves.
 - **A scenario that changed is a failed batch.** After a scenario's runs, its
   ready condition must still hold, and a target whose memory is meant to grow
   must not have restarted. If not, the batch stops and says to discard that
@@ -228,7 +241,13 @@ has, and no more. The verifier checks both on every scenario, reading as the
 - **`kubectl top` works.** The harness installs
   `hack/agent-evaluation/metrics-server.yaml` for the evaluation and removes
   it afterwards. Without it the baseline has no memory figure at all, which is
-  not how most clusters are.
+  not how most clusters are. The verifier waits until every Pod has a figure.
+- **One incident a scenario.** Every Pod has a 100m CPU limit, so a target
+  that spins is throttled as well as whatever else it does, and then two
+  answers are right. The first baseline batch had one such scenario. The
+  verifier fails a target that uses half its CPU limit unless throttling is
+  the expected answer.
+- **The kubectl-only arm's cluster has no KubeMemLens**, as above.
 
 What stays readable is what a real cluster shows: limits, volumes (a memory
 backed `emptyDir` is in the spec), restarts, termination reasons and events.
