@@ -130,7 +130,18 @@ AGENT_EVAL_CONTEXT=kind-NAME AGENT_EVAL_KUBECONFIG=FILE AGENT_EVAL_CLI=PATH \
   The cluster is yours to create and delete; use a disposable kind cluster
   with the chart installed.
 
-The kind harness runs this path with `stand-in-client.py` in place of the
+To run a batch on a disposable kind cluster that the harness creates and
+deletes, give the harness the batch and `E2E_RUN_AGENT_PILOT=true`:
+
+```sh
+export ANTHROPIC_API_KEY=...   # in your own shell; never in a file here
+E2E_CLUSTER_NAME=kube-memlens-pilot E2E_RUN_AGENT_PILOT=true E2E_ARTIFACT_DIR="$(mktemp -d)" \
+  AGENT_EVAL_MODEL=MODEL AGENT_EVAL_MAX_BUDGET_USD=0.50 AGENT_EVAL_OUTPUT=NEW_DIRECTORY \
+  AGENT_EVAL_SCENARIOS="page-cache" AGENT_EVAL_RUN_ACKNOWLEDGE=TEXT_THE_PREFLIGHT_PRINTS \
+  hack/e2e-kind.sh
+```
+
+The kind harness also runs this path with `stand-in-client.py` in place of the
 model client. The stand-in calls no model: it makes one real read through each
 MCP server a run would have and always answers cannot-tell.
 
