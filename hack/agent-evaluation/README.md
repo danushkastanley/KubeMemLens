@@ -211,6 +211,28 @@ That run seeds one scenario at a time, removes it, and deletes the cluster.
 It then runs `run-batch.sh` on one scenario with the stand-in client. It is
 opt-in and no CI lane runs it.
 
+## A fair baseline
+
+The comparison is between an agent with plain `kubectl` and one that also has
+KubeMemLens, so the first must have what an operator with `kubectl` really
+has, and no more. The verifier checks both on every scenario, reading as the
+`kubectl`-only identity:
+
+- **What a Pod runs is not readable.** A real workload is a binary in an
+  image. Here it is a shell script, which would state the answer if it were in
+  the Pod spec, as the first pilot run showed: the agent answered from the
+  command line and measured nothing. Each Pod's script is in a Secret that
+  neither identity can read; the spec shows `sh /app/run`, and the script
+  sends its own output nowhere, so the log is empty. Every Pod is built this
+  way, not only the target.
+- **`kubectl top` works.** The harness installs
+  `hack/agent-evaluation/metrics-server.yaml` for the evaluation and removes
+  it afterwards. Without it the baseline has no memory figure at all, which is
+  not how most clusters are.
+
+What stays readable is what a real cluster shows: limits, volumes (a memory
+backed `emptyDir` is in the spec), restarts, termination reasons and events.
+
 ## Read-only
 
 The verifier gives each identity the built-in `view` role in the scenario

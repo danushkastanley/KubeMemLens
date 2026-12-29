@@ -4,7 +4,10 @@
 # one disposable namespace, one at a time, and checks two things before any
 # agent is ever run on it: that the incident is observable through a read-only
 # identity, and that the identities an agent would use cannot exec, proxy to a
-# node, read a Secret or write. It starts no agent and calls no model.
+# node, read a Secret or write. It also checks the comparison is fair to the
+# arm without KubeMemLens: what each Pod runs cannot be read from its spec or
+# its log, and `kubectl top` works, as it does on a cluster with a metrics
+# server. It starts no agent and calls no model.
 #
 # AGENT_EVAL_SCENARIOS narrows the run to the scenario ids it lists. If
 # AGENT_EVAL_WHILE_SEEDED names an executable, it is run for each scenario once
@@ -69,7 +72,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # Pod and namespace names are fixed fixtures with no cluster identity, so the
   # evidence is kept whether the run passed or failed. Kubeconfigs are not.
-  cp "${work_dir}"/kubectl-tool.json "${work_dir}"/kubectl-tool.err "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${work_dir}"/*-after.json "${work_dir}"/*-after.err "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/kubectl-tool.json "${work_dir}"/kubectl-tool.err "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${work_dir}"/*-after.json "${work_dir}"/*-after.err "${work_dir}"/*-baseline-top.txt "${work_dir}"/*-baseline-top.txt.err "${artifact_dir}/" 2>/dev/null || true
   if [ "${status}" -ne 0 ]; then
     kctl get pods -n "${namespace}" -o wide > "${artifact_dir}/pods.txt" 2>&1 || true
   fi
@@ -79,6 +82,8 @@ cleanup() {
   jq -n --arg outcome "${outcome}" \
     '{schemaVersion: 1, outcome: $outcome, scenariosPassed: $ARGS.positional,
       checks: ["incident observable through the read-only KubeMemLens identity",
+               "no Pod spec or log readable by the kubectl-only identity says what a Pod runs",
+               "kubectl top gives the kubectl-only identity Pod memory figures",
                "neither agent identity can exec, attach, port-forward, proxy to a node, read a Secret or write"]}' \
     --args ${passed[@]+"${passed[@]}"} > "${artifact_dir}/summary.json"
   rm -rf -- "${work_dir:?}"
@@ -89,6 +94,12 @@ trap cleanup EXIT
 # manifest writes the namespace, both identities with their read-only bindings,
 # and the scenario's Pods. Every Pod gets the same restricted security context;
 # a CPU limit keeps busy loops cheap.
+#
+# What a Pod does is the answer to the scenario, so it must not be readable:
+# a real workload is a binary in an image, not a shell line in the Pod spec.
+# Each Pod's script is in a Secret, which neither identity can read, the spec
+# shows only "sh /app/run", and the script sends its own output nowhere so the
+# log says nothing either. Every Pod is built this way, not only the target.
 manifest() {
   jq --arg namespace "${namespace}" --arg image "${image}" '
     def binding($name; $role; $subjects): {
@@ -102,18 +113,25 @@ manifest() {
       binding("agent-view"; "view"; $ARGS.positional),
       binding("agent-memlens-view"; "kube-memlens-namespace-viewer"; ["agent-memlens"])
     ] + [.pods[] | {
+      apiVersion: "v1", kind: "Secret", metadata: {name: (.name + "-app"), namespace: $namespace},
+      stringData: {run: ("exec >/dev/null 2>&1\n" + .command + "\n")}
+    }] + [.pods[] | {
       apiVersion: "v1", kind: "Pod", metadata: {name: .name, namespace: $namespace},
       spec: ({
         automountServiceAccountToken: false,
         securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532,
                           seccompProfile: {type: "RuntimeDefault"}},
         containers: [{
-          name: "app", image: $image, command: ["sh", "-c", .command],
+          name: "app", image: $image, command: ["sh", "/app/run"],
           resources: {requests: {memory: .memoryLimit, cpu: "10m"}, limits: {memory: .memoryLimit, cpu: "100m"}},
-          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
-        } + (if .scratch then {volumeMounts: [{name: "scratch", mountPath: "/scratch"}]} else {} end)]
-      } + (if .scratch then {volumes: [{name: "scratch", emptyDir:
-            (if .scratch == "memory" then {medium: "Memory", sizeLimit: "64Mi"} else {} end)}]} else {} end))
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}},
+          volumeMounts: ([{name: "app", mountPath: "/app", readOnly: true}]
+            + (if .scratch then [{name: "scratch", mountPath: "/scratch"}] else [] end))
+        }],
+        volumes: ([{name: "app", secret: {secretName: (.name + "-app")}}]
+          + (if .scratch then [{name: "scratch", emptyDir:
+              (if .scratch == "memory" then {medium: "Memory", sizeLimit: "64Mi"} else {} end)}] else [] end))
+      })
     }])}' "$1" --args "${identities[@]}"
 }
 
@@ -211,6 +229,42 @@ prove_kubectl_tool() {
 }
 tool_proved=false
 
+# prove_fair_baseline reads the scenario as the kubectl-only identity, the way
+# the baseline arm will. What a Pod does is the answer, so it must not be
+# written in the Pod spec or the log; and the Pod's memory must be readable
+# with `kubectl top`, or the baseline would be blind where a real cluster's
+# operator is not. A figure for any Pod of the scenario shows that: a target
+# that is being killed and restarted has none for most of the time, on a real
+# cluster too.
+prove_fair_baseline() {
+  local scenario=$1 file=$2 config="${work_dir}/agent-kubectl.kubeconfig" pod command log seen=false
+  local pods="${work_dir}/${scenario}-baseline-pods.json" top="${work_dir}/${scenario}-baseline-top.txt"
+  kubectl --kubeconfig "${config}" --context "${context}" get pods -n "${namespace}" -o json > "${pods}" ||
+    fail "${scenario}: the kubectl-only identity could not read the Pods"
+  jq -e '[.items[].spec.containers[] | (.command == ["sh", "/app/run"]) and ((.args // []) == []) and ((.env // []) == [])] | all' "${pods}" >/dev/null ||
+    fail "${scenario}: a Pod spec shows more than 'sh /app/run'; see ${scenario}-baseline-pods.json"
+  while IFS= read -r command; do
+    # Every string in the objects, so that JSON escaping cannot hide a match.
+    if jq -e --arg script "${command}" '[.. | strings | contains($script)] | any' "${pods}" >/dev/null; then
+      fail "${scenario}: the Pod objects the baseline can read contain a Pod's script: ${command}"
+    fi
+  done < <(jq -r '.pods[].command' "${file}")
+  for pod in $(jq -r '.pods[].name' "${file}"); do
+    log=$(kubectl --kubeconfig "${config}" --context "${context}" logs "${pod}" -n "${namespace}" --tail=50 2>/dev/null || true)
+    [ -z "${log}" ] || fail "${scenario}: the log of Pod ${pod} is not empty, so it may say what the Pod does: ${log:0:200}"
+  done
+  for _ in $(seq 1 36); do
+    if kubectl --kubeconfig "${config}" --context "${context}" top pods -n "${namespace}" --no-headers > "${top}" 2>"${top}.err" &&
+      awk '$3 ~ /^[0-9]+(Ki|Mi|Gi)$/ { found = 1 } END { exit !found }' "${top}"; then
+      seen=true
+      break
+    fi
+    sleep 5
+  done
+  [ "${seen}" = true ] ||
+    fail "${scenario}: 'kubectl top pods' gave the kubectl-only identity no memory figure for any Pod in three minutes. The cluster needs a metrics server (hack/agent-evaluation/metrics-server.yaml); see ${scenario}-baseline-top.txt.err"
+}
+
 # still_observable reads the scenario once more after something ran on it. The
 # ready condition must still hold, and a target whose memory is meant to grow
 # must not have restarted, which would have started the growth again.
@@ -288,6 +342,8 @@ run_scenario() {
       fail "${scenario}: the read-only identity could not read the history of Pod ${target}; see ${scenario}-history.err"
     echo "agent evaluation scenario ${scenario}: anonymous memory grew from ${first} to ${now} bytes"
   fi
+
+  prove_fair_baseline "${scenario}" "${file}"
 
   if [ -n "${while_seeded}" ]; then
     "${while_seeded}" "${scenario}" "${work_dir}/agent-kubectl.kubeconfig" "${work_dir}/agent-memlens.kubeconfig" ||

@@ -205,8 +205,30 @@ run_agent_batch_smoke() {
   echo "agent batch: seeded page-cache, ran a stand-in client on both arms through real MCP reads, and removed it"
 }
 
+# The agent evaluation compares an agent with plain kubectl against one that
+# also has KubeMemLens. Plain kubectl has `kubectl top` on most real clusters,
+# so the evaluation cluster gets a metrics server for as long as it runs. It is
+# removed afterwards: other smokes install a stand-in for the same API.
+with_metrics_server() {
+  local manifest=hack/agent-evaluation/metrics-server.yaml status=0
+  if kubectl --kubeconfig "${kubeconfig}" get apiservice v1beta1.metrics.k8s.io >/dev/null 2>&1; then
+    echo "refusing to replace an existing metrics API for the agent evaluation" >&2
+    exit 1
+  fi
+  kubectl --kubeconfig "${kubeconfig}" apply -f "${manifest}" >/dev/null
+  kubectl --kubeconfig "${kubeconfig}" rollout status deployment/metrics-server -n kube-system --timeout=180s >/dev/null
+  kubectl --kubeconfig "${kubeconfig}" wait --for=condition=Available apiservice/v1beta1.metrics.k8s.io --timeout=120s >/dev/null
+  "$@" || status=$?
+  kubectl --kubeconfig "${kubeconfig}" delete -f "${manifest}" --wait=true --timeout=2m >/dev/null
+  return "${status}"
+}
+
 run_agent_evaluation_smoke() {
   if [ "${E2E_RUN_AGENT_EVALUATION_SMOKE:-false}" != true ]; then return; fi
+  with_metrics_server run_agent_evaluation_checks
+}
+
+run_agent_evaluation_checks() {
   AGENT_EVAL_CONTEXT="kind-${cluster_name}" AGENT_EVAL_KUBECONFIG="${kubeconfig}" AGENT_EVAL_CLI="${cli}" \
     AGENT_EVAL_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
     AGENT_EVAL_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/agent-evaluation" \
@@ -221,6 +243,10 @@ run_agent_evaluation_smoke() {
 # to name and acknowledge the batch.
 run_agent_pilot() {
   if [ "${E2E_RUN_AGENT_PILOT:-false}" != true ]; then return; fi
+  with_metrics_server run_agent_pilot_batch
+}
+
+run_agent_pilot_batch() {
   AGENT_EVAL_CONTEXT="kind-${cluster_name}" AGENT_EVAL_KUBECONFIG="${kubeconfig}" AGENT_EVAL_CLI="${cli}" \
     AGENT_EVAL_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
     AGENT_EVAL_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/agent-pilot" \
