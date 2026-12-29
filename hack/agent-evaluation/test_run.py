@@ -226,6 +226,7 @@ class Runner(unittest.TestCase):
             self.assertIn(text, err)
         code, _, err, calls = self.start(["--arm", "kubectl", "--only", "page-cache", "--only-arm", "memlens"], one)
         self.assertEqual((code, len(calls)), (2, 2), err)
+        self.assertIn("names an arm of this batch", err)
 
     def test_a_client_named_without_a_path_is_found_on_the_callers_search_path(self):
         # The client's own environment has only the system directories, so a
