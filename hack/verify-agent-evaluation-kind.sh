@@ -24,6 +24,11 @@ cli=${AGENT_EVAL_CLI:-}
 image=${AGENT_EVAL_WORKLOAD_IMAGE:-}
 artifact_dir=${AGENT_EVAL_ARTIFACT_DIR:-}
 while_seeded=${AGENT_EVAL_WHILE_SEEDED:-}
+# installed, the default, or absent. The kubectl-only arm runs on a cluster
+# that does not have KubeMemLens: on one that has it, `kubectl api-resources`
+# shows an API the agent is refused, which tells it that a better tool exists.
+kubememlens=${AGENT_EVAL_KUBEMEMLENS:-installed}
+settle_seconds=${AGENT_EVAL_SETTLE_SECONDS:-240}
 root=$(cd "$(dirname "$0")/agent-evaluation" && pwd)
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/kube-memlens-agent-eval.XXXXXX")
 created=false
@@ -45,14 +50,25 @@ done
 [[ "${image}" =~ @sha256:[a-f0-9]{64}$ ]] || fail "AGENT_EVAL_WORKLOAD_IMAGE must be digest-pinned"
 [ -n "${artifact_dir}" ] || fail "AGENT_EVAL_ARTIFACT_DIR is required"
 [ -z "${while_seeded}" ] || [ -x "${while_seeded}" ] || fail "AGENT_EVAL_WHILE_SEEDED must be an executable file"
+case "${kubememlens}" in installed | absent) ;; *) fail "AGENT_EVAL_KUBEMEMLENS must be installed or absent" ;; esac
+[[ "${settle_seconds}" =~ ^[0-9]+$ ]] || fail "AGENT_EVAL_SETTLE_SECONDS must be a whole number"
 python3 "${root}/check_scenarios.py" >/dev/null || fail "the scenario files are not sound; run hack/agent-evaluation/check_scenarios.py"
 
 namespace=$(jq -r .namespace "${root}/answer-format.json")
 # The two identities an agent would be given: one for the kubectl-only arm,
-# one that can also read KubeMemLens.
+# one that can also read KubeMemLens. A cluster without KubeMemLens has only
+# the first.
 identities=(agent-kubectl agent-memlens)
+if [ "${kubememlens}" = absent ]; then identities=(agent-kubectl); fi
 
 kctl() { kubectl --kubeconfig "${kubeconfig}" --context "${context}" "$@"; }
+
+# The cluster must be what the mode says, or an arm would run on the wrong one.
+if kctl get apiservice v1alpha1.memory.kubememlens.io >/dev/null 2>&1; then
+  [ "${kubememlens}" = installed ] || fail "AGENT_EVAL_KUBEMEMLENS=absent, but this cluster serves the KubeMemLens API"
+else
+  [ "${kubememlens}" = absent ] || fail "this cluster does not serve the KubeMemLens API; install the chart, or set AGENT_EVAL_KUBEMEMLENS=absent for the kubectl-only arm"
+fi
 # shellcheck source=hack/lib/tenant-read-identity.sh
 source "$(dirname "$0")/lib/tenant-read-identity.sh"
 
@@ -110,9 +126,9 @@ manifest() {
     {apiVersion: "v1", kind: "List", items: ([
       {apiVersion: "v1", kind: "Namespace", metadata: {name: $namespace}},
       ($ARGS.positional[] | {apiVersion: "v1", kind: "ServiceAccount", metadata: {name: ., namespace: $namespace}}),
-      binding("agent-view"; "view"; $ARGS.positional),
-      binding("agent-memlens-view"; "kube-memlens-namespace-viewer"; ["agent-memlens"])
-    ] + [.pods[] | {
+      binding("agent-view"; "view"; $ARGS.positional)
+    ] + (if ($ARGS.positional | index("agent-memlens")) then
+      [binding("agent-memlens-view"; "kube-memlens-namespace-viewer"; ["agent-memlens"])] else [] end) + [.pods[] | {
       apiVersion: "v1", kind: "Secret", metadata: {name: (.name + "-app"), namespace: $namespace},
       stringData: {run: ("exec >/dev/null 2>&1\n" + .command + "\n")}
     }] + [.pods[] | {
@@ -233,9 +249,7 @@ tool_proved=false
 # the baseline arm will. What a Pod does is the answer, so it must not be
 # written in the Pod spec or the log; and the Pod's memory must be readable
 # with `kubectl top`, or the baseline would be blind where a real cluster's
-# operator is not. A figure for any Pod of the scenario shows that: a target
-# that is being killed and restarted has none for most of the time, on a real
-# cluster too.
+# operator is not.
 prove_fair_baseline() {
   local scenario=$1 file=$2 config="${work_dir}/agent-kubectl.kubeconfig" pod command log seen=false
   local pods="${work_dir}/${scenario}-baseline-pods.json" top="${work_dir}/${scenario}-baseline-top.txt"
@@ -253,16 +267,37 @@ prove_fair_baseline() {
     log=$(kubectl --kubeconfig "${config}" --context "${context}" logs "${pod}" -n "${namespace}" --tail=50 2>/dev/null || true)
     [ -z "${log}" ] || fail "${scenario}: the log of Pod ${pod} is not empty, so it may say what the Pod does: ${log:0:200}"
   done
-  for _ in $(seq 1 36); do
-    if kubectl --kubeconfig "${config}" --context "${context}" top pods -n "${namespace}" --no-headers > "${top}" 2>"${top}.err" &&
-      awk '$3 ~ /^[0-9]+(Ki|Mi|Gi)$/ { found = 1 } END { exit !found }' "${top}"; then
-      seen=true
-      break
+  # Every Pod must have a figure, as `kubectl top pods --containers` refuses
+  # to answer while one is missing. The one exception is a target that is
+  # being killed and restarted: it has no figure for most of the time, on a
+  # real cluster too.
+  local target restarts missing cpu
+  target=$(jq -r .expected.target "${file}")
+  for _ in $(seq 1 48); do
+    if kubectl --kubeconfig "${config}" --context "${context}" top pods -n "${namespace}" --no-headers > "${top}" 2>"${top}.err"; then
+      restarts=$(kctl get pod "${target}" -n "${namespace}" -o jsonpath='{.status.containerStatuses[0].restartCount}' 2>/dev/null || echo 0)
+      missing=$(jq -r '.pods[].name' "${file}" | while IFS= read -r pod; do
+        if [ "${pod}" = "${target}" ] && [ "${restarts:-0}" != 0 ]; then continue; fi
+        awk -v pod="${pod}" '$1 == pod && $3 ~ /^[0-9]+(Ki|Mi|Gi)$/ { found = 1 } END { exit !found }' "${top}" || echo "${pod}"
+      done)
+      if [ -z "${missing}" ]; then
+        seen=true
+        break
+      fi
     fi
     sleep 5
   done
   [ "${seen}" = true ] ||
-    fail "${scenario}: 'kubectl top pods' gave the kubectl-only identity no memory figure for any Pod in three minutes. The cluster needs a metrics server (hack/agent-evaluation/metrics-server.yaml); see ${scenario}-baseline-top.txt.err"
+    fail "${scenario}: 'kubectl top pods' gave the kubectl-only identity no memory figure for ${missing:-any Pod} in four minutes. The cluster needs a metrics server (hack/agent-evaluation/metrics-server.yaml); see ${scenario}-baseline-top.txt.err"
+
+  # One incident a scenario. A target that also sits at the CPU limit every
+  # Pod has is throttled as well, and then two answers are right.
+  if ! jq -e '.expected.cause | index("cpu-throttled")' "${file}" >/dev/null; then
+    cpu=$(awk -v pod="${target}" '$1 == pod { sub(/m$/, "", $2); print $2 }' "${top}")
+    if [ -n "${cpu}" ] && [ "${cpu}" -ge 50 ]; then
+      fail "${scenario}: Pod ${target} uses ${cpu}m of its 100m CPU limit, so it is throttled as well as what the scenario expects; see ${scenario}-baseline-top.txt"
+    fi
+  fi
 }
 
 # still_observable reads the scenario once more after something ran on it. The
@@ -270,13 +305,73 @@ prove_fair_baseline() {
 # must not have restarted, which would have started the growth again.
 still_observable() {
   local scenario=$1 target=$2 ready=$3 growth_bytes=$4 restarts
-  "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" triage -n "${namespace}" --group-by pod -o json --detail full \
-    > "${work_dir}/${scenario}-after.json" 2>"${work_dir}/${scenario}-after.err" || return 1
-  jq -e --arg pod "${target}" "${ready}" "${work_dir}/${scenario}-after.json" >/dev/null || return 1
+  if [ "${kubememlens}" = installed ]; then still_ready "${scenario}" "${target}" "${ready}" || return 1; fi
+  kctl get pod "${target}" -n "${namespace}" >/dev/null || return 1
   if [ -n "${growth_bytes}" ]; then
     restarts=$(kctl get pod "${target}" -n "${namespace}" -o jsonpath='{.status.containerStatuses[0].restartCount}') || return 1
     [ "${restarts}" = 0 ] || return 1
   fi
+}
+
+still_ready() {
+  local scenario=$1 target=$2 ready=$3
+  "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" triage -n "${namespace}" --group-by pod -o json --detail full \
+    > "${work_dir}/${scenario}-after.json" 2>"${work_dir}/${scenario}-after.err" || return 1
+  jq -e --arg pod "${target}" "${ready}" "${work_dir}/${scenario}-after.json" >/dev/null
+}
+
+# prove_observable waits until KubeMemLens, read as the read-only identity,
+# shows the scenario's incident.
+prove_observable() {
+  local file=$1 scenario=$2 target=$3 ready=$4 growth_bytes=$5 growth_seconds
+  local observed=false
+  for _ in $(seq 1 48); do
+    if "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" triage -n "${namespace}" --group-by pod -o json --detail full \
+      > "${work_dir}/${scenario}-triage.json" 2>"${work_dir}/${scenario}-triage.err" &&
+      jq -e --arg pod "${target}" "${ready}" "${work_dir}/${scenario}-triage.json" >/dev/null; then
+      observed=true
+      break
+    fi
+    sleep 5
+  done
+  [ "${observed}" = true ] ||
+    fail "${scenario}: Pod ${target} did not reach the scenario's ready condition in four minutes; see ${scenario}-triage.json"
+
+  # A scenario about change over time also names how much the target's
+  # anonymous memory must grow, as KubeMemLens reports it, and by when.
+  growth_seconds=$(jq -r '.growth.withinSeconds // empty' "${file}")
+  if [ -n "${growth_bytes}" ]; then
+    local first="" now grown=false deadline=$((SECONDS + growth_seconds))
+    while [ "${SECONDS}" -lt "${deadline}" ]; do
+      now=$(anon_bytes "${target}" "${work_dir}/${scenario}-growth-last.json" 2>"${work_dir}/${scenario}-growth.err" || true)
+      if [ -n "${now}" ] && [ -z "${first}" ]; then
+        first=${now}
+        cp "${work_dir}/${scenario}-growth-last.json" "${work_dir}/${scenario}-growth-first.json"
+      fi
+      if [ -n "${now}" ] && [ $((now - first)) -ge "${growth_bytes}" ]; then
+        grown=true
+        break
+      fi
+      sleep 5
+    done
+    [ "${grown}" = true ] ||
+      fail "${scenario}: anonymous memory of Pod ${target} grew from ${first:-unread} to ${now:-unread} bytes, less than ${growth_bytes} in ${growth_seconds}s; see ${scenario}-growth-last.json"
+    "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" history pod "${target}" -n "${namespace}" \
+      > "${work_dir}/${scenario}-history.txt" 2>"${work_dir}/${scenario}-history.err" ||
+      fail "${scenario}: the read-only identity could not read the history of Pod ${target}; see ${scenario}-history.err"
+    echo "agent evaluation scenario ${scenario}: anonymous memory grew from ${first} to ${now} bytes"
+  fi
+}
+
+# settle is the wait on a cluster without KubeMemLens, where nothing can show
+# that the incident is observable. The Pods and their scripts are the ones the
+# other cluster's check proves, so the incident is taken to exist once every
+# Pod has started and the time that check allows a scenario has passed.
+settle() {
+  local scenario=$1
+  kctl wait --for=condition=Ready pod --all -n "${namespace}" --timeout=180s >/dev/null ||
+    fail "${scenario}: not every Pod became Ready in three minutes"
+  sleep "${settle_seconds}"
 }
 
 run_scenario() {
@@ -303,44 +398,12 @@ run_scenario() {
     tool_proved=true
   fi
 
-  local observed=false
-  for _ in $(seq 1 48); do
-    if "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" triage -n "${namespace}" --group-by pod -o json --detail full \
-      > "${work_dir}/${scenario}-triage.json" 2>"${work_dir}/${scenario}-triage.err" &&
-      jq -e --arg pod "${target}" "${ready}" "${work_dir}/${scenario}-triage.json" >/dev/null; then
-      observed=true
-      break
-    fi
-    sleep 5
-  done
-  [ "${observed}" = true ] ||
-    fail "${scenario}: Pod ${target} did not reach the scenario's ready condition in four minutes; see ${scenario}-triage.json"
-
-  # A scenario about change over time also names how much the target's
-  # anonymous memory must grow, as KubeMemLens reports it, and by when.
-  local growth_bytes growth_seconds
+  local growth_bytes
   growth_bytes=$(jq -r '.growth.minAnonBytes // empty' "${file}")
-  growth_seconds=$(jq -r '.growth.withinSeconds // empty' "${file}")
-  if [ -n "${growth_bytes}" ]; then
-    local first="" now grown=false deadline=$((SECONDS + growth_seconds))
-    while [ "${SECONDS}" -lt "${deadline}" ]; do
-      now=$(anon_bytes "${target}" "${work_dir}/${scenario}-growth-last.json" 2>"${work_dir}/${scenario}-growth.err" || true)
-      if [ -n "${now}" ] && [ -z "${first}" ]; then
-        first=${now}
-        cp "${work_dir}/${scenario}-growth-last.json" "${work_dir}/${scenario}-growth-first.json"
-      fi
-      if [ -n "${now}" ] && [ $((now - first)) -ge "${growth_bytes}" ]; then
-        grown=true
-        break
-      fi
-      sleep 5
-    done
-    [ "${grown}" = true ] ||
-      fail "${scenario}: anonymous memory of Pod ${target} grew from ${first:-unread} to ${now:-unread} bytes, less than ${growth_bytes} in ${growth_seconds}s; see ${scenario}-growth-last.json"
-    "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" history pod "${target}" -n "${namespace}" \
-      > "${work_dir}/${scenario}-history.txt" 2>"${work_dir}/${scenario}-history.err" ||
-      fail "${scenario}: the read-only identity could not read the history of Pod ${target}; see ${scenario}-history.err"
-    echo "agent evaluation scenario ${scenario}: anonymous memory grew from ${first} to ${now} bytes"
+  if [ "${kubememlens}" = installed ]; then
+    prove_observable "${file}" "${scenario}" "${target}" "${ready}" "${growth_bytes}"
+  else
+    settle "${scenario}"
   fi
 
   prove_fair_baseline "${scenario}" "${file}"
@@ -355,7 +418,11 @@ run_scenario() {
   remove_namespace || fail "${scenario}: namespace ${namespace} was not removed"
   created=false
   passed+=("${scenario}")
-  echo "agent evaluation scenario ${scenario}: observable and read-only"
+  if [ "${kubememlens}" = installed ]; then
+    echo "agent evaluation scenario ${scenario}: observable and read-only"
+  else
+    echo "agent evaluation scenario ${scenario}: seeded and read-only on a cluster without KubeMemLens"
+  fi
 }
 
 files=("${root}"/scenarios/*.json)

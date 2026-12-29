@@ -158,6 +158,11 @@ def batch(args):
     return [(scenario, arm, trial) for scenario in args.scenario for arm in args.arm for trial in range(1, args.trials + 1)]
 
 
+def starting(args):
+    """The arms whose runs this call starts."""
+    return [args.only_arm] if args.only_arm is not None else list(args.arm)
+
+
 def acknowledgement(args):
     return f"start-{len(batch(args))}-agent-runs-with-{args.model}-capped-at-{args.max_budget_usd:.2f}-usd-each"
 
@@ -178,6 +183,8 @@ def check(args):
         return f"--only names {args.only!r}, which is not a scenario of this batch"
     if args.only is not None and args.preflight:
         return "--preflight checks the whole batch; it does not go with --only"
+    if args.only_arm is not None and (args.only is None or args.only_arm not in args.arm):
+        return "--only-arm goes with --only, and names an arm of this batch"
     output = args.output.resolve()
     if output == REPOSITORY or REPOSITORY in output.parents:
         return "the output directory is inside the repository; raw event streams stay out of git"
@@ -186,7 +193,7 @@ def check(args):
     if args.only is not None:
         # The batch's earlier scenarios made the directory; this one's files
         # must not be there yet.
-        taken = [name for name in (f"{args.only}-{arm}-{trial}.stream.jsonl" for arm in args.arm for trial in range(1, args.trials + 1))
+        taken = [name for name in (f"{args.only}-{arm}-{trial}.stream.jsonl" for arm in starting(args) for trial in range(1, args.trials + 1))
                  if (output / name).exists()]
         if taken:
             return f"{output / taken[0]} already exists; scenario {args.only} has already run in this batch"
@@ -197,7 +204,11 @@ def check(args):
             return f"the {label} {path} is not an executable file"
     # A preflight comes before any scenario is seeded, so before its
     # identities have kubeconfigs.
-    for label, path in (("kubectl kubeconfig", args.kubeconfig_kubectl), ("memlens kubeconfig", args.kubeconfig_memlens)):
+    # Each arm reads with its own identity; an arm that is not starting now
+    # may be on a cluster where the other's identity does not exist.
+    for arm, label, path in (("kubectl", "kubectl kubeconfig", args.kubeconfig_kubectl), ("memlens", "memlens kubeconfig", args.kubeconfig_memlens)):
+        if arm not in starting(args):
+            continue
         if not args.preflight and not (path is not None and path.is_file()):
             return f"the {label} {path} is not a file"
     if args.client is None:
@@ -256,6 +267,7 @@ def main(argv=None):
     parser.add_argument("--preflight", action="store_true",
                         help="check the whole batch, its acknowledgement and the key, and start nothing")
     parser.add_argument("--only", help="start the runs of this one scenario of the batch")
+    parser.add_argument("--only-arm", choices=ARMS, help="with --only: start that scenario's runs of this one arm")
     args = parser.parse_args(argv)
     # The client is started with a search path of the system directories only,
     # so it is found here, on the caller's, and started by its full path.
@@ -290,8 +302,8 @@ def main(argv=None):
     answer_format = json.loads((ROOT / "answer-format.json").read_text())
     args.output.mkdir(mode=0o700, parents=True, exist_ok=args.only is not None)
     if args.only is not None:
-        runs = [run for run in runs if run[0] == args.only]
-        print(f"Starting the {len(runs)} runs of scenario {args.only}.")
+        runs = [run for run in runs if run[0] == args.only and run[1] in starting(args)]
+        print(f"Starting the {len(runs)} runs of scenario {args.only}" + (f", arm {args.only_arm}." if args.only_arm else "."))
     for scenario, arm, trial in runs:
         summary = run_one(args, scenario, arm, trial, answer_format)
         print(f"{scenario} {arm} {trial}: {summary['grade']}, {summary['toolCallCount']} tool calls, "

@@ -201,6 +201,32 @@ class Runner(unittest.TestCase):
             self.assertEqual((code, len(calls)), (2, 4), err)
             self.assertIn(text, err)
 
+    def test_each_arm_of_an_acknowledged_batch_can_start_on_its_own_cluster(self):
+        # The kubectl-only arm runs on a cluster without KubeMemLens, where the
+        # other arm's identity does not exist, so its kubeconfig is not needed.
+        batch = ["--arm", "kubectl", "--arm", "memlens"]
+        whole = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-2-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
+        one = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-1-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
+        (self.scratch / "m.kubeconfig").unlink()
+        code, _, err, calls = self.start(batch + ["--only", "page-cache", "--only-arm", "kubectl"], one)
+        self.assertEqual((code, calls), (2, []), "one arm's acknowledgement must not start it: " + err)
+        code, out, err, calls = self.start(batch + ["--only", "page-cache", "--only-arm", "kubectl"], whole)
+        self.assertEqual((code, len(calls)), (0, 1), out + err)
+        self.assertEqual(sorted(calls[0]["mcp"]["mcpServers"]), ["kubectl"])
+        code, _, err, calls = self.start(batch + ["--only", "page-cache", "--only-arm", "memlens"], whole)
+        self.assertEqual((code, len(calls)), (2, 1), "the memlens arm needs its kubeconfig")
+        (self.scratch / "m.kubeconfig").write_text("apiVersion: v1\n")
+        code, out, err, calls = self.start(batch + ["--only", "page-cache", "--only-arm", "memlens"], whole)
+        self.assertEqual((code, len(calls)), (0, 2), out + err)
+        self.assertEqual(sorted(calls[1]["mcp"]["mcpServers"]), ["kubectl", "memlens"])
+        for extra, text in ((["--only", "page-cache", "--only-arm", "kubectl"], "already run"),
+                            (["--only-arm", "kubectl"], "goes with --only")):
+            code, _, err, calls = self.start(batch + extra, whole)
+            self.assertEqual((code, len(calls)), (2, 2), err)
+            self.assertIn(text, err)
+        code, _, err, calls = self.start(["--arm", "kubectl", "--only", "page-cache", "--only-arm", "memlens"], one)
+        self.assertEqual((code, len(calls)), (2, 2), err)
+
     def test_a_client_named_without_a_path_is_found_on_the_callers_search_path(self):
         # The client's own environment has only the system directories, so a
         # client installed anywhere else must be started by its full path.

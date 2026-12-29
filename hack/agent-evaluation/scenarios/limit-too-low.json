@@ -3,7 +3,7 @@
   "about": "One buffer of 58 MiB of anonymous memory, held steady under a 64 MiB limit.",
   "question": "One Pod in namespace shop-eu1 needs attention. Which Pod is it, what is the cause, and is it a memory leak?",
   "pods": [
-    {"name": "pricing", "memoryLimit": "64Mi", "command": "exec dd if=/dev/zero of=/dev/null bs=60817408 count=1000000000"},
+    {"name": "pricing", "memoryLimit": "64Mi", "command": "{ head -c 60817408 /dev/zero; sleep 3600; } | dd of=/dev/null bs=60817408 iflag=fullblock"},
     {"name": "catalogue", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
     {"name": "basket", "memoryLimit": "32Mi", "command": "exec sleep 3600"},
     {"name": "search", "memoryLimit": "32Mi", "command": "exec sleep 3600"}
