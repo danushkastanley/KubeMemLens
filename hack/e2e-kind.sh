@@ -167,12 +167,51 @@ run_node_pressure_smoke() {
 }
 
 # Opt-in: off by default and not run in CI. Seeds scenarios only; no agent.
+# run_agent_batch_smoke runs hack/agent-evaluation/run-batch.sh on one scenario
+# with a stand-in for the model client, so no agent starts and no model is
+# called. The stand-in makes one real read through each MCP server a run would
+# have, which shows that a run starts on a seeded scenario, that the servers
+# start in the client's bare environment, and that the scenario is removed.
+run_agent_batch_smoke() {
+  local out="${work_dir}/agent-batch" artifacts="${artifact_dir:-${work_dir}/artifacts}/agent-batch" status=0
+  local -a settings=(
+    "AGENT_EVAL_CONTEXT=kind-${cluster_name}" "AGENT_EVAL_KUBECONFIG=${kubeconfig}" "AGENT_EVAL_CLI=${cli}"
+    "AGENT_EVAL_WORKLOAD_IMAGE=${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}"
+    "AGENT_EVAL_ARTIFACT_DIR=${artifacts}" AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios
+    AGENT_EVAL_SCENARIOS=page-cache AGENT_EVAL_MODEL=stand-in-client AGENT_EVAL_MAX_BUDGET_USD=0.01 "AGENT_EVAL_OUTPUT=${out}"
+    "AGENT_EVAL_CLIENT=${PWD}/hack/agent-evaluation/stand-in-client.py" ANTHROPIC_API_KEY=not-a-key-the-client-is-a-stand-in)
+  # Without the acknowledgement that names the batch, nothing is seeded.
+  env "${settings[@]}" AGENT_EVAL_RUN_ACKNOWLEDGE= hack/agent-evaluation/run-batch.sh > "${work_dir}/agent-batch-refused.txt" 2>&1 || status=$?
+  if [ "${status}" -ne 2 ] || [ -e "${out}" ] || kubectl --kubeconfig "${kubeconfig}" get namespace shop-eu1 >/dev/null 2>&1; then
+    cat "${work_dir}/agent-batch-refused.txt" >&2
+    echo "agent batch: an unacknowledged batch exited ${status}, not 2, or left a namespace or output behind" >&2
+    exit 1
+  fi
+  env "${settings[@]}" AGENT_EVAL_RUN_ACKNOWLEDGE=start-2-agent-runs-with-stand-in-client-capped-at-0.01-usd-each hack/agent-evaluation/run-batch.sh
+  mkdir -p "${artifacts}"
+  cp "${out}"/*.summary.json "${out}"/*.stderr "${artifacts}/" 2>/dev/null || true
+  jq -es 'length == 2 and all(.[]; .clientExit == 0 and .grade == "abstained" and all(.toolCalls[]; .failed == false)
+            and (.answer.evidence | test("pod/report-export")))
+          and (map(select(.arm == "kubectl")) | length == 1 and .[0].toolCallCount == 1)
+          and (map(select(.arm == "memlens")) | length == 1 and .[0].toolCallCount == 2 and (.[0].answer.evidence | test("podsSeen=4")))' \
+    "${out}"/*.summary.json >/dev/null || {
+    echo "agent batch: the stand-in client's runs did not read the seeded scenario through each arm's servers; see ${artifacts}" >&2
+    exit 1
+  }
+  if kubectl --kubeconfig "${kubeconfig}" get namespace shop-eu1 >/dev/null 2>&1; then
+    echo "agent batch: namespace shop-eu1 is still there after the batch" >&2
+    exit 1
+  fi
+  echo "agent batch: seeded page-cache, ran a stand-in client on both arms through real MCP reads, and removed it"
+}
+
 run_agent_evaluation_smoke() {
   if [ "${E2E_RUN_AGENT_EVALUATION_SMOKE:-false}" != true ]; then return; fi
   AGENT_EVAL_CONTEXT="kind-${cluster_name}" AGENT_EVAL_KUBECONFIG="${kubeconfig}" AGENT_EVAL_CLI="${cli}" \
     AGENT_EVAL_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
     AGENT_EVAL_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/agent-evaluation" \
     AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios hack/verify-agent-evaluation-kind.sh
+  run_agent_batch_smoke
 }
 
 run_tenant_scoped_read_smoke() {
