@@ -53,6 +53,9 @@ check-support-contract:
 .PHONY: check-agent-evaluation
 check-agent-evaluation:
 	python3 hack/agent-evaluation/test_check_scenarios.py
+	python3 hack/agent-evaluation/test_grade.py
+	python3 hack/agent-evaluation/test_run.py
+	go test ./hack/agent-evaluation/...
 	python3 hack/agent-evaluation/check_scenarios.py
 
 check-scale-contract:
