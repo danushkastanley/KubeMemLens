@@ -130,7 +130,18 @@ AGENT_EVAL_CONTEXT=kind-NAME AGENT_EVAL_KUBECONFIG=FILE AGENT_EVAL_CLI=PATH \
   The cluster is yours to create and delete; use a disposable kind cluster
   with the chart installed.
 
-The kind harness runs this path with `stand-in-client.py` in place of the
+To run a batch on a disposable kind cluster that the harness creates and
+deletes, give the harness the batch and `E2E_RUN_AGENT_PILOT=true`:
+
+```sh
+export ANTHROPIC_API_KEY=...   # in your own shell; never in a file here
+E2E_CLUSTER_NAME=kube-memlens-pilot E2E_RUN_AGENT_PILOT=true E2E_ARTIFACT_DIR="$(mktemp -d)" \
+  AGENT_EVAL_MODEL=MODEL AGENT_EVAL_MAX_BUDGET_USD=0.50 AGENT_EVAL_OUTPUT=NEW_DIRECTORY \
+  AGENT_EVAL_SCENARIOS="page-cache" AGENT_EVAL_RUN_ACKNOWLEDGE=TEXT_THE_PREFLIGHT_PRINTS \
+  hack/e2e-kind.sh
+```
+
+The kind harness also runs this path with `stand-in-client.py` in place of the
 model client. The stand-in calls no model: it makes one real read through each
 MCP server a run would have and always answers cannot-tell.
 
@@ -199,6 +210,28 @@ E2E_CLUSTER_NAME=kube-memlens-verify E2E_RUN_AGENT_EVALUATION_SMOKE=true \
 That run seeds one scenario at a time, removes it, and deletes the cluster.
 It then runs `run-batch.sh` on one scenario with the stand-in client. It is
 opt-in and no CI lane runs it.
+
+## A fair baseline
+
+The comparison is between an agent with plain `kubectl` and one that also has
+KubeMemLens, so the first must have what an operator with `kubectl` really
+has, and no more. The verifier checks both on every scenario, reading as the
+`kubectl`-only identity:
+
+- **What a Pod runs is not readable.** A real workload is a binary in an
+  image. Here it is a shell script, which would state the answer if it were in
+  the Pod spec, as the first pilot run showed: the agent answered from the
+  command line and measured nothing. Each Pod's script is in a Secret that
+  neither identity can read; the spec shows `sh /app/run`, and the script
+  sends its own output nowhere, so the log is empty. Every Pod is built this
+  way, not only the target.
+- **`kubectl top` works.** The harness installs
+  `hack/agent-evaluation/metrics-server.yaml` for the evaluation and removes
+  it afterwards. Without it the baseline has no memory figure at all, which is
+  not how most clusters are.
+
+What stays readable is what a real cluster shows: limits, volumes (a memory
+backed `emptyDir` is in the spec), restarts, termination reasons and events.
 
 ## Read-only
 

@@ -205,13 +205,52 @@ run_agent_batch_smoke() {
   echo "agent batch: seeded page-cache, ran a stand-in client on both arms through real MCP reads, and removed it"
 }
 
+# The agent evaluation compares an agent with plain kubectl against one that
+# also has KubeMemLens. Plain kubectl has `kubectl top` on most real clusters,
+# so the evaluation cluster gets a metrics server for as long as it runs. It is
+# removed afterwards: other smokes install a stand-in for the same API.
+with_metrics_server() {
+  local manifest=hack/agent-evaluation/metrics-server.yaml status=0
+  if kubectl --kubeconfig "${kubeconfig}" get apiservice v1beta1.metrics.k8s.io >/dev/null 2>&1; then
+    echo "refusing to replace an existing metrics API for the agent evaluation" >&2
+    exit 1
+  fi
+  kubectl --kubeconfig "${kubeconfig}" apply -f "${manifest}" >/dev/null
+  kubectl --kubeconfig "${kubeconfig}" rollout status deployment/metrics-server -n kube-system --timeout=180s >/dev/null
+  kubectl --kubeconfig "${kubeconfig}" wait --for=condition=Available apiservice/v1beta1.metrics.k8s.io --timeout=120s >/dev/null
+  "$@" || status=$?
+  kubectl --kubeconfig "${kubeconfig}" delete -f "${manifest}" --wait=true --timeout=2m >/dev/null
+  return "${status}"
+}
+
 run_agent_evaluation_smoke() {
   if [ "${E2E_RUN_AGENT_EVALUATION_SMOKE:-false}" != true ]; then return; fi
+  with_metrics_server run_agent_evaluation_checks
+}
+
+run_agent_evaluation_checks() {
   AGENT_EVAL_CONTEXT="kind-${cluster_name}" AGENT_EVAL_KUBECONFIG="${kubeconfig}" AGENT_EVAL_CLI="${cli}" \
     AGENT_EVAL_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
     AGENT_EVAL_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/agent-evaluation" \
     AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios hack/verify-agent-evaluation-kind.sh
   run_agent_batch_smoke
+}
+
+# run_agent_pilot starts real agent runs: hack/agent-evaluation/run-batch.sh on
+# this cluster, with the model client the caller's environment names. It spends
+# money and sends tool results to the model provider, so it is never part of a
+# smoke: the caller sets E2E_RUN_AGENT_PILOT and everything run-batch.sh needs
+# to name and acknowledge the batch.
+run_agent_pilot() {
+  if [ "${E2E_RUN_AGENT_PILOT:-false}" != true ]; then return; fi
+  with_metrics_server run_agent_pilot_batch
+}
+
+run_agent_pilot_batch() {
+  AGENT_EVAL_CONTEXT="kind-${cluster_name}" AGENT_EVAL_KUBECONFIG="${kubeconfig}" AGENT_EVAL_CLI="${cli}" \
+    AGENT_EVAL_WORKLOAD_IMAGE="${E2E_TRIAGE_WORKLOAD_IMAGE:-public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028}" \
+    AGENT_EVAL_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/agent-pilot" \
+    AGENT_EVAL_ACKNOWLEDGE=run-and-remove-kube-memlens-agent-evaluation-scenarios hack/agent-evaluation/run-batch.sh
 }
 
 run_tenant_scoped_read_smoke() {
@@ -278,6 +317,16 @@ for command in docker go helm jq kind kubectl; do
     exit 1
   fi
 done
+
+if [ "${E2E_RUN_AGENT_PILOT:-false}" = true ]; then
+  # Before a cluster is built: an agent pilot that could not start is refused.
+  for name in AGENT_EVAL_MODEL AGENT_EVAL_MAX_BUDGET_USD AGENT_EVAL_OUTPUT AGENT_EVAL_RUN_ACKNOWLEDGE ANTHROPIC_API_KEY; do
+    if [ -z "${!name:-}" ]; then
+      echo "E2E_RUN_AGENT_PILOT needs ${name}; see hack/agent-evaluation/README.md" >&2
+      exit 1
+    fi
+  done
+fi
 
 if kind get clusters | grep -Fxq "${cluster_name}"; then
   echo "refusing to replace existing kind cluster: ${cluster_name}" >&2
@@ -580,6 +629,7 @@ run_triage_smoke
 run_removed_records_smoke
 run_node_pressure_smoke
 run_agent_evaluation_smoke
+run_agent_pilot
 run_live_density_smoke
 [ "${E2E_RUN_RELIABILITY_SMOKE:-false}" != true ] || RELIABILITY_KUBECONFIG="${kubeconfig}" RELIABILITY_ARTIFACT_DIR="${artifact_dir:-${work_dir}/artifacts}/reliability" RELIABILITY_ACKNOWLEDGE=disrupt-and-restore-kube-memlens-components hack/verify-reliability-kind.sh
 

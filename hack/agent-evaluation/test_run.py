@@ -26,6 +26,10 @@ with open(os.path.join(here, "calls.jsonl"), "a") as log:
 mode = open(os.path.join(here, "mode")).read().strip()
 if mode == "hang":
     time.sleep(60)
+if mode == "refused":
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": "API Error: 400 no workspace",
+                      "num_turns": 1, "duration_ms": 300, "total_cost_usd": 0, "usage": {"output_tokens": 0}}))
+    sys.exit(1)
 if mode == "garbage":
     sys.stdout.write("not json\n[1, 2]\n{\"type\": \"assistant\", \"message\": 7}\n{\"type\": \"result\", \"usage\": \"x\", \"num_turns\": true}\n")
     sys.exit(3)
@@ -196,6 +200,25 @@ class Runner(unittest.TestCase):
             code, _, err, calls = self.start(batch + extra, whole)
             self.assertEqual((code, len(calls)), (2, 4), err)
             self.assertIn(text, err)
+
+    def test_a_client_named_without_a_path_is_found_on_the_callers_search_path(self):
+        # The client's own environment has only the system directories, so a
+        # client installed anywhere else must be started by its full path.
+        self.base[self.base.index("--client") + 1] = "claude"
+        ack = "start-1-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"
+        code, out, err, calls = self.start(["--arm", "kubectl"], {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: ack,
+                                                                  "PATH": f"{self.scratch}:{os.environ['PATH']}"})
+        self.assertEqual((code, len(calls)), (0, 1), out + err)
+
+    def test_a_batch_stops_at_a_run_the_model_never_answered(self):
+        # A refused key or model fails every run the same way. The run is
+        # recorded, and the rest of the batch is not started.
+        (self.scratch / "mode").write_text("refused")
+        ack = "start-2-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"
+        code, out, err, calls = self.start(["--arm", "kubectl", "--arm", "memlens"], {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: ack})
+        self.assertEqual((code, len(calls)), (1, 1), out + err)
+        self.assertIn("API Error: 400 no workspace", err)
+        self.assertTrue((self.output / "page-cache-kubectl-1.summary.json").exists())
 
     def test_a_client_that_hangs_or_prints_garbage_is_recorded_not_fatal(self):
         ack = {"ANTHROPIC_API_KEY": "k", run.ACKNOWLEDGE: "start-1-agent-runs-with-stand-in-model-capped-at-0.25-usd-each"}
