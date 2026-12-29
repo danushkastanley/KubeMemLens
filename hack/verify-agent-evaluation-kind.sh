@@ -5,6 +5,12 @@
 # agent is ever run on it: that the incident is observable through a read-only
 # identity, and that the identities an agent would use cannot exec, proxy to a
 # node, read a Secret or write. It starts no agent and calls no model.
+#
+# AGENT_EVAL_SCENARIOS narrows the run to the scenario ids it lists. If
+# AGENT_EVAL_WHILE_SEEDED names an executable, it is run for each scenario once
+# the scenario has passed these checks and before it is removed, with the
+# scenario id and the two identities' kubeconfigs. hack/agent-evaluation/
+# run-batch.sh uses that to run agents; nothing else sets it.
 
 set -Eeuo pipefail
 
@@ -14,6 +20,7 @@ kubeconfig=${AGENT_EVAL_KUBECONFIG:-${KUBECONFIG:-}}
 cli=${AGENT_EVAL_CLI:-}
 image=${AGENT_EVAL_WORKLOAD_IMAGE:-}
 artifact_dir=${AGENT_EVAL_ARTIFACT_DIR:-}
+while_seeded=${AGENT_EVAL_WHILE_SEEDED:-}
 root=$(cd "$(dirname "$0")/agent-evaluation" && pwd)
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/kube-memlens-agent-eval.XXXXXX")
 created=false
@@ -34,6 +41,7 @@ done
 [ -x "${cli}" ] || fail "AGENT_EVAL_CLI must be executable"
 [[ "${image}" =~ @sha256:[a-f0-9]{64}$ ]] || fail "AGENT_EVAL_WORKLOAD_IMAGE must be digest-pinned"
 [ -n "${artifact_dir}" ] || fail "AGENT_EVAL_ARTIFACT_DIR is required"
+[ -z "${while_seeded}" ] || [ -x "${while_seeded}" ] || fail "AGENT_EVAL_WHILE_SEEDED must be an executable file"
 python3 "${root}/check_scenarios.py" >/dev/null || fail "the scenario files are not sound; run hack/agent-evaluation/check_scenarios.py"
 
 namespace=$(jq -r .namespace "${root}/answer-format.json")
@@ -61,7 +69,7 @@ cleanup() {
   mkdir -p "${artifact_dir}"
   # Pod and namespace names are fixed fixtures with no cluster identity, so the
   # evidence is kept whether the run passed or failed. Kubeconfigs are not.
-  cp "${work_dir}"/kubectl-tool.json "${work_dir}"/kubectl-tool.err "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${artifact_dir}/" 2>/dev/null || true
+  cp "${work_dir}"/kubectl-tool.json "${work_dir}"/kubectl-tool.err "${work_dir}"/*-triage.json "${work_dir}"/*-triage.err "${work_dir}"/*-growth-first.json "${work_dir}"/*-growth-last.json "${work_dir}"/*-growth.err "${work_dir}"/*-history.txt "${work_dir}"/*-history.err "${work_dir}"/*-access.txt "${work_dir}"/*-after.json "${work_dir}"/*-after.err "${artifact_dir}/" 2>/dev/null || true
   if [ "${status}" -ne 0 ]; then
     kctl get pods -n "${namespace}" -o wide > "${artifact_dir}/pods.txt" 2>&1 || true
   fi
@@ -203,6 +211,20 @@ prove_kubectl_tool() {
 }
 tool_proved=false
 
+# still_observable reads the scenario once more after something ran on it. The
+# ready condition must still hold, and a target whose memory is meant to grow
+# must not have restarted, which would have started the growth again.
+still_observable() {
+  local scenario=$1 target=$2 ready=$3 growth_bytes=$4 restarts
+  "${cli}" --kubeconfig "${work_dir}/agent-memlens.kubeconfig" triage -n "${namespace}" --group-by pod -o json --detail full \
+    > "${work_dir}/${scenario}-after.json" 2>"${work_dir}/${scenario}-after.err" || return 1
+  jq -e --arg pod "${target}" "${ready}" "${work_dir}/${scenario}-after.json" >/dev/null || return 1
+  if [ -n "${growth_bytes}" ]; then
+    restarts=$(kctl get pod "${target}" -n "${namespace}" -o jsonpath='{.status.containerStatuses[0].restartCount}') || return 1
+    [ "${restarts}" = 0 ] || return 1
+  fi
+}
+
 run_scenario() {
   local file=$1 scenario target ready identity
   scenario=$(jq -r .id "${file}")
@@ -267,13 +289,30 @@ run_scenario() {
     echo "agent evaluation scenario ${scenario}: anonymous memory grew from ${first} to ${now} bytes"
   fi
 
+  if [ -n "${while_seeded}" ]; then
+    "${while_seeded}" "${scenario}" "${work_dir}/agent-kubectl.kubeconfig" "${work_dir}/agent-memlens.kubeconfig" ||
+      fail "${scenario}: the step run while the scenario was seeded failed"
+    still_observable "${scenario}" "${target}" "${ready}" "${growth_bytes}" ||
+      fail "${scenario}: the scenario changed while it was seeded, so what ran on it may have seen another incident; discard those results. See ${scenario}-after.json"
+  fi
+
   remove_namespace || fail "${scenario}: namespace ${namespace} was not removed"
   created=false
   passed+=("${scenario}")
   echo "agent evaluation scenario ${scenario}: observable and read-only"
 }
 
-for file in "${root}"/scenarios/*.json; do
+files=("${root}"/scenarios/*.json)
+if [ -n "${AGENT_EVAL_SCENARIOS:-}" ]; then
+  files=()
+  for id in ${AGENT_EVAL_SCENARIOS}; do
+    if ! [[ "${id}" =~ ^[a-z0-9-]+$ ]] || ! [ -f "${root}/scenarios/${id}.json" ]; then
+      fail "AGENT_EVAL_SCENARIOS names no scenario '${id}'"
+    fi
+    files+=("${root}/scenarios/${id}.json")
+  done
+fi
+for file in "${files[@]}"; do
   run_scenario "${file}"
 done
 
