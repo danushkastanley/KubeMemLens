@@ -281,7 +281,9 @@ model review. It does not block 2.0.0.
 
 ## Breaking changes
 
-Candidates; each needs a decision before E1 closes.
+Candidates; each needs a decision before E1 closes. The draft list, with a
+recommendation for each and the changes ADR 0034 already decided, is in
+[Breaking changes in 2.0.0](breaking-changes-2.0.md).
 
 | Change | Why | Who notices |
 | --- | --- | --- |
