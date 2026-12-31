@@ -1,8 +1,6 @@
 package cgroup
 
 import (
-	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -138,9 +136,16 @@ func readOptionalEvents(fsys fs.FS, name string, keys map[string]struct{}) (map[
 func ParseMemoryPressure(data []byte) (memoryPressure, error) {
 	var pressure memoryPressure
 	seen := map[string]bool{}
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	for lineNo := 1; scanner.Scan(); lineNo++ {
-		fields := strings.Fields(scanner.Text())
+	reader := lines{rest: data}
+	for lineNo := 1; ; lineNo++ {
+		raw, ok, err := reader.next()
+		if err != nil {
+			return memoryPressure{}, err
+		}
+		if !ok {
+			break
+		}
+		fields := strings.Fields(string(raw))
 		if len(fields) == 0 {
 			continue
 		}
@@ -160,9 +165,6 @@ func ParseMemoryPressure(data []byte) (memoryPressure, error) {
 		} else {
 			pressure.Full = sample
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return memoryPressure{}, err
 	}
 	if !seen["some"] || !seen["full"] {
 		return memoryPressure{}, errors.New("expected some and full pressure lines")

@@ -1,8 +1,6 @@
 package cgroup
 
 import (
-	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -148,12 +146,19 @@ func ParseMemoryEvents(data []byte) (MemoryEvents, error) {
 func parseKeyValues(data []byte, known map[string]struct{}) (map[string]uint64, map[string]uint64, error) {
 	values := make(map[string]uint64)
 	unknown := make(map[string]uint64)
-	scanner := bufio.NewScanner(bytes.NewReader(data))
+	reader := lines{rest: data}
 
 	lineNo := 0
-	for scanner.Scan() {
+	for {
+		raw, ok, err := reader.next()
+		if err != nil {
+			return nil, nil, err
+		}
+		if !ok {
+			break
+		}
 		lineNo++
-		line := strings.TrimSpace(scanner.Text())
+		line := strings.TrimSpace(string(raw))
 		if line == "" {
 			continue
 		}
@@ -173,10 +178,6 @@ func parseKeyValues(data []byte, known map[string]struct{}) (map[string]uint64, 
 			continue
 		}
 		unknown[fields[0]] = value
-	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, nil, err
 	}
 
 	return values, unknown, nil

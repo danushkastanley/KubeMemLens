@@ -3,7 +3,6 @@ package cgroup
 import (
 	"bytes"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 
@@ -44,7 +43,7 @@ func readPressure(fsys fs.FS, name string, parse func([]byte) (model.PSIReading,
 		return model.PSIReading{State: model.IOUnavailable}
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxIOPressureBytes+1))
+	data, err := readAtMost(file, maxIOPressureBytes+1)
 	if err != nil {
 		return model.PSIReading{State: model.IOUnavailable}
 	}
