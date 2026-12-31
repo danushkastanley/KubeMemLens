@@ -2,7 +2,6 @@ package cgroup
 
 import (
 	"errors"
-	"io"
 	"io/fs"
 	"strings"
 
@@ -22,7 +21,7 @@ func readIOPressure(fsys fs.FS) model.IOPressure {
 		return model.IOPressure{State: model.IOUnavailable}
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxIOPressureBytes+1))
+	data, err := readAtMost(file, maxIOPressureBytes+1)
 	if err != nil {
 		return model.IOPressure{State: model.IOUnavailable}
 	}
