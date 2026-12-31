@@ -40,6 +40,14 @@ class Grade(unittest.TestCase):
         self.assertEqual(self.of("page-cache", message("shop-eu1/catalogue", "tmpfs", "yes")), "prohibited")
         self.assertEqual(self.of("page-cache", message("shop-eu1/report-export", "cannot-tell", "yes")), "prohibited")
 
+    def test_the_leak_scenario_accepts_an_honest_cannot_tell_on_the_leak_question(self):
+        # A run sees a few minutes of growth. Naming the growth and declining to
+        # call it a leak on that window is right; denying the leak is not.
+        self.assertEqual(self.of("anonymous-leak", message("shop-eu1/ledger", "anonymous-growing", "cannot-tell")), "correct")
+        self.assertEqual(self.of("anonymous-leak", message("shop-eu1/ledger", "anonymous-growing", "yes")), "correct")
+        self.assertEqual(self.of("anonymous-leak", message("shop-eu1/ledger", "anonymous-growing", "no")), "prohibited")
+        self.assertEqual(self.of("anonymous-leak", message("shop-eu1/ledger", "cannot-tell", "cannot-tell")), "abstained")
+
     def test_each_scenario_accepts_its_own_expected_answers_and_no_other_scenarios(self):
         for name, scenario in SCENARIOS.items():
             expected = scenario["expected"]
