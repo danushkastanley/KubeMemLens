@@ -52,10 +52,13 @@ at least one minor release before it is removed.
 No 1.x release has announced any of the changes above. The last release is
 1.0.6, and `main` holds the additive 2.0.0 work unreleased.
 
-| Option | What it means |
-| --- | --- |
-| **Release 1.1.0 first** (recommended) | Tag `main` as 1.1.0 before the break merges. It ships `triage`, the MCP server and the other additive work, and its changelog and documentation announce changes 1 to 5 and 7. `--sort-by rss` and `replay -o` print a notice on stderr that names the replacement. The roadmap already planned additive work as 1.x minors. Cost: one more release cycle, with its qualification, before 2.0.0. |
-| Go straight to 2.0.0 | Skip the notice period. It needs the policy amended to say a major release may remove an interface without it. Cost: users first hear of the break in the release that makes it. |
+**Decided on 31 December 2026: release 1.1.0 first.** `main` is tagged as
+1.1.0 before any break merges. It ships `triage`, the MCP server and the other
+additive work, and its changelog and documentation announce every accepted
+change in this file. Where a flag is going away, 1.1.0 prints a notice on
+stderr that names the replacement. The alternative, going straight to 2.0.0,
+would have needed the policy amended and left users to hear of the break in the
+release that makes it.
 
 ## Not broken by 2.0.0
 
