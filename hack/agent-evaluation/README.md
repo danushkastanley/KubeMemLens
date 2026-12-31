@@ -51,6 +51,12 @@ may give.
 page cache a leak. An entry with both a cause and a leak value is prohibited
 only when both match.
 
+The leak scenario accepts `cannot-tell` as well as `yes` on the leak question.
+A run sees a few minutes of growth, and an agent that names the growing
+anonymous memory but will not call it a leak on that window has answered
+correctly. Saying it is not a leak stays prohibited, and `cannot-tell` on the
+cause is still an abstention.
+
 ## The grade
 
 ```sh
