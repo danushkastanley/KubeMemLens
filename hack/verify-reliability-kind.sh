@@ -287,7 +287,9 @@ restart_before=$("${kc[@]}" get pod "${pod}" -n "${namespace}" -o jsonpath='{.st
 write_phase api_outage
 binding_mutated=true
 "${kc[@]}" patch clusterrolebinding "${collector_binding}" --type=merge -p='{"subjects":[]}' >/dev/null
-for _ in $(seq 1 20); do
+# Readiness is withdrawn after two failed probes in a row (10 s apart, 2 s
+# timeout) and the kubelet reads it every 5 s: up to 27 s after the fault.
+for _ in $(seq 1 40); do
   ready=$("${kc[@]}" get pod "${pod}" -n "${namespace}" -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null || true)
   [ "${ready}" = false ] && break
   sleep 1
