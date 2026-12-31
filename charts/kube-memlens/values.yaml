@@ -158,6 +158,8 @@ collector:
       memory: 192Mi
     limits:
       memory: 256Mi
+  # The collector's Go soft heap limit (GOMEMLIMIT) is set to 90% of
+  # limits.memory when that is a whole number of Mi or Gi, as for the agent.
   service:
     # Pod-local health listener. The authenticated Service does not expose it.
     port: 8080

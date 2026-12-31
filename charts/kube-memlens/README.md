@@ -197,7 +197,7 @@ Values from pre-v1 rollback charts such as `agent.ingestionMode`, `agent.collect
 | `collector.ingestion.burstPerAgent` | `2` | Per-agent ingestion burst |
 | `collector.ingestion.maxSnapshotBytes` | `8388608` | Per-node snapshot request ceiling in bytes |
 | `collector.resources.requests.memory` | `192Mi` | Local `rc-5000` p95-derived collector scheduling request |
-| `collector.resources.limits.memory` | `256Mi` | Default collector memory ceiling |
+| `collector.resources.limits.memory` | `256Mi` | Default collector memory ceiling. The collector's `GOMEMLIMIT` is set to 90% of it when it is a whole number of `Mi` or `Gi` |
 | `collector.service.extensionPort` | `443` | Authenticated Service and APIService port; targets the collector's named `extension` listener |
 | `collector.service.extensionPortName` | `https-extension` | Authenticated Service port name |
 | `extensionTLS.source` | `chart` | Who creates the serving CA, certificate and key: `chart` or `bootstrap`. See [Install methods and the serving certificate](#install-methods-and-the-serving-certificate) |

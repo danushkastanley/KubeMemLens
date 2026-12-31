@@ -152,6 +152,10 @@ spec:
           env:
             - name: GODEBUG
               value: disablethp=1
+{{- with (include "kube-memlens.collectorGoMemLimit" .) }}
+            - name: GOMEMLIMIT
+              value: {{ . | quote }}
+{{- end }}
           securityContext:
             privileged: false
             readOnlyRootFilesystem: {{ .Values.security.readOnlyRootFilesystem }}

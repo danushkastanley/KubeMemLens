@@ -78,7 +78,20 @@ the limit is absent or not a whole number of Mi or Gi. Deriving it keeps the
 two from disagreeing when an operator raises the limit.
 */}}
 {{- define "kube-memlens.agentGoMemLimit" -}}
-{{- $limit := dig "limits" "memory" "" .Values.agent.resources | toString -}}
+{{- include "kube-memlens.goMemLimit" .Values.agent.resources -}}
+{{- end -}}
+
+{{/*
+The collector's Go soft heap limit, derived the same way. Accepting a post or
+answering a read allocates several times what the collector keeps, so without
+it the runtime can let the heap pass the container limit between collections.
+*/}}
+{{- define "kube-memlens.collectorGoMemLimit" -}}
+{{- include "kube-memlens.goMemLimit" .Values.collector.resources -}}
+{{- end -}}
+
+{{- define "kube-memlens.goMemLimit" -}}
+{{- $limit := dig "limits" "memory" "" . | toString -}}
 {{- if regexMatch "^[0-9]+Mi$" $limit -}}
 {{- printf "%dMiB" (div (mul (trimSuffix "Mi" $limit | int64) 9) 10) -}}
 {{- else if regexMatch "^[0-9]+Gi$" $limit -}}
