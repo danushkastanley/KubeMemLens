@@ -110,7 +110,7 @@ These values make failure tests measurable. They are defaults, not an availabili
 | Initial Pod metadata cache sync | 15-second timeout; no snapshot publishes until the cache has synced |
 | One authenticated publish, including retries | 10-second timeout |
 | Fresh evidence window | 30-second snapshot TTL |
-| Readiness authorisation probe | Every 10 seconds, with a 2-second request timeout |
+| Readiness authorisation probe | Every 10 seconds, with a 2-second request timeout. Readiness is withdrawn after two failed probes in a row |
 | Selected Node inventory refresh | Every 15 seconds, with a 15-second whole-pagination timeout |
 | Kubelet readiness probe | Every 5 seconds; one failed cached check marks the Pod not ready |
 | Collector extension request | 10-second timeout |
@@ -134,7 +134,7 @@ The [scale qualification gate](scale-qualification.md) repeats the workload, age
 | Failure | Expected state and recovery |
 | --- | --- |
 | One agent stops | Its node becomes stale after the TTL. Other fresh nodes make the collector degraded. The state stays degraded while Kubernetes still reports that Node. A successful replacement post returns the node to fresh. |
-| Kubernetes API or delegated authorisation is unavailable | `/readyz` fails after the cached readiness probe observes the fault. `/livez` remains successful while the process can serve HTTP. Agents retry only bounded transient operations. |
+| Kubernetes API or delegated authorisation is unavailable | `/readyz` fails after the cached readiness probe observes the fault twice in a row, 10 to 22 seconds after it begins. A single failed probe does not withdraw readiness; each request is still authorised by its own review. `/livez` remains successful while the process can serve HTTP. Agents retry only bounded transient operations. |
 | Collector restarts | The old Pod becomes unready before drain. The new generation reports rebuilding, with partial history, until agents publish again. |
 | Node is replaced | The Node inventory removes the deleted Node record and marks the replacement missing until its DaemonSet agent posts. The collector returns to ready when every selected Node has fresh, complete evidence. |
 | Agent rollout is partial | Fresh and stale node records produce degraded, partial coverage. The state returns to ready only when all retained nodes are fresh and complete. |

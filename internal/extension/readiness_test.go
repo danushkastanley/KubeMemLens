@@ -80,6 +80,43 @@ func TestDelegatedSARReadinessFailsClosedAndRecovers(t *testing.T) {
 	}
 }
 
+// A single slow or failed probe used to take the aggregated API out of service
+// until the next probe, about ten seconds after the Kubernetes API recovered.
+func TestDelegatedSARReadinessToleratesOneFailedProbeAfterSuccess(t *testing.T) {
+	fail := false
+	client := fake.NewSimpleClientset()
+	client.PrependReactor("create", "subjectaccessreviews", func(clienttesting.Action) (bool, runtime.Object, error) {
+		if fail {
+			return true, nil, errors.New("transport failure")
+		}
+		return true, &authorizationv1.SubjectAccessReview{}, nil
+	})
+	probe := newDelegatedSARReadiness(client.AuthorizationV1().SubjectAccessReviews())
+	probe.probe(context.Background())
+	if err := probe.Check(nil); err != nil {
+		t.Fatalf("Check() after success = %v", err)
+	}
+
+	fail = true
+	probe.probe(context.Background())
+	if err := probe.Check(nil); err != nil {
+		t.Fatalf("Check() after one failed probe = %v, want ready", err)
+	}
+	probe.probe(context.Background())
+	if err := probe.Check(nil); !errors.Is(err, errDelegatedAuthorisationUnavailable) {
+		t.Fatalf("Check() after two failed probes in a row = %v, want unavailable", err)
+	}
+
+	// A success resets the count: the next single failure is tolerated again.
+	fail = false
+	probe.probe(context.Background())
+	fail = true
+	probe.probe(context.Background())
+	if err := probe.Check(nil); err != nil {
+		t.Fatalf("Check() after success then one failure = %v, want ready", err)
+	}
+}
+
 func TestDelegatedSARReadinessBoundsTransportWork(t *testing.T) {
 	probe := newDelegatedSARReadiness(blockingSubjectAccessReviewClient{})
 	probe.timeout = 10 * time.Millisecond
