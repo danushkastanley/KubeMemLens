@@ -17,19 +17,26 @@ import (
 const (
 	delegatedSARProbeInterval = 10 * time.Second
 	delegatedSARProbeTimeout  = 2 * time.Second
+	// One slow answer from the Kubernetes API must not take the aggregated API
+	// out of service: readiness is withdrawn after this many failed probes in a
+	// row. Each request is still authorised by its own uncached review.
+	delegatedSARFailureThreshold = 2
 )
 
 var errDelegatedAuthorisationUnavailable = errors.New("delegated authorisation connectivity is unavailable")
 
 // delegatedSARReadiness periodically checks the Kubernetes authorisation API.
 // Check only reads cached state so kubelet traffic cannot amplify SAR load.
+// It is not ready until a probe has succeeded, and stays ready through a
+// single failed probe after that.
 type delegatedSARReadiness struct {
 	client   typedauthorizationv1.SubjectAccessReviewInterface
 	interval time.Duration
 	timeout  time.Duration
 
-	mu    sync.RWMutex
-	ready bool
+	mu       sync.RWMutex
+	ready    bool
+	failures int
 }
 
 func newDelegatedSARReadiness(client typedauthorizationv1.SubjectAccessReviewInterface) *delegatedSARReadiness {
@@ -70,10 +77,17 @@ func (p *delegatedSARReadiness) probe(ctx context.Context) {
 	probeCtx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
 	result, err := p.client.Create(probeCtx, delegatedSAR(), metav1.CreateOptions{})
-	ready := err == nil && result != nil && result.Status.EvaluationError == ""
+	succeeded := err == nil && result != nil && result.Status.EvaluationError == ""
 	p.mu.Lock()
-	p.ready = ready
-	p.mu.Unlock()
+	defer p.mu.Unlock()
+	if succeeded {
+		p.ready, p.failures = true, 0
+		return
+	}
+	p.failures++
+	if p.failures >= delegatedSARFailureThreshold {
+		p.ready = false
+	}
 }
 
 func delegatedSAR() *authorizationv1.SubjectAccessReview {
