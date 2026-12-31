@@ -174,6 +174,15 @@ KubeMemLens does not send product telemetry or copy cluster data to a hosted ser
 - The release candidate may still change before stable promotion. Any replacement candidate must state incompatible changes in its release notes.
 - Kubernetes, provider and runtime evidence applies only to the recorded combination. `reviewDueAt` reports advisory freshness; passing evidence does not expire into a release failure. A change to the Kubernetes version, node image family, kernel, runtime major, cgroup mode, CNI policy behaviour, chart privileges, authentication boundary or collection path must narrow the affected claim unless maintainers explicitly approve a new opt-in qualification run.
 
+### Deprecated interfaces
+
+These still work and print a one-line warning on stderr that names the replacement. Standard output is unchanged. They are removed or change meaning in 2.0.0; the full list of 2.0.0 changes is in [breaking changes in 2.0.0](breaking-changes-2.0.md).
+
+| Deprecated | Use instead | In 2.0.0 |
+| --- | --- | --- |
+| `top --sort-by rss` | `--sort-by anon` | `rss` is rejected as an unknown sort field |
+| `replay --export-schema <n> -o <file>` (or `--output`) | `--export-file <file>` | `-o` selects an output format, as on other commands |
+
 ## Changing this contract
 
 A pull request that adds, widens or removes a support row is a release decision. It must:

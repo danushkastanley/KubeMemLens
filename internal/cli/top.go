@@ -35,6 +35,7 @@ func newTopCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
 			if err := podTopOptions.validate(); err != nil {
 				return err
 			}
+			podTopOptions.warnDeprecated(cmd.ErrOrStderr())
 			labelSelector, fieldSelector, err := parseSelectors(podTopOptions.LabelSelector, podTopOptions.FieldSelector)
 			if err != nil {
 				return err
@@ -79,6 +80,7 @@ func newTopCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
 			if err := containerTopOptions.validate(); err != nil {
 				return err
 			}
+			containerTopOptions.warnDeprecated(cmd.ErrOrStderr())
 			labelSelector, fieldSelector, err := parseSelectors(containerTopOptions.LabelSelector, containerTopOptions.FieldSelector)
 			if err != nil {
 				return err
@@ -123,6 +125,7 @@ func newTopCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
 			if err := workloadTopOptions.validate(); err != nil {
 				return err
 			}
+			workloadTopOptions.warnDeprecated(cmd.ErrOrStderr())
 			labelSelector, fieldSelector, err := parseSelectors(workloadTopOptions.LabelSelector, workloadTopOptions.FieldSelector)
 			if err != nil {
 				return err
@@ -168,6 +171,7 @@ func newTopCommand(collectorOptions collectorOptionsProvider) *cobra.Command {
 			if err := namespaceTopOptions.validate(); err != nil {
 				return err
 			}
+			namespaceTopOptions.warnDeprecated(cmd.ErrOrStderr())
 			_, fieldSelector, err := parseSelectors("", namespaceTopOptions.FieldSelector)
 			if err != nil {
 				return err
