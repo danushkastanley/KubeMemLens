@@ -72,7 +72,7 @@ func addTopFlags(cmd *cobra.Command, opts *topOptions, selectors bool) {
 		cmd.Flags().StringVarP(&opts.LabelSelector, "selector", "l", "", "Pod label selector")
 	}
 	cmd.Flags().StringVar(&opts.FieldSelector, "field-selector", "", "field selector for metadata.name, metadata.namespace, spec.nodeName, status.phase, or kind")
-	cmd.Flags().StringVar(&opts.SortBy, "sort-by", "total", "sort by total, anon, cache, shmem, kernel, residual, name, namespace, or diagnosis; rss is accepted as the older name for anon")
+	cmd.Flags().StringVar(&opts.SortBy, "sort-by", "total", "sort by total, anon, cache, shmem, kernel, residual, name, namespace, or diagnosis; rss is a deprecated name for anon, removed in 2.0.0")
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "table", "output format: table, json, yaml, or csv")
 	cmd.Flags().BoolVar(&opts.NoHeaders, "no-headers", false, "omit table or CSV headers")
 	cmd.Flags().BoolVarP(&opts.Watch, "watch", "w", false, "refresh the table until interrupted")

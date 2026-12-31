@@ -16,15 +16,22 @@ const maxIncidentBytes int64 = incident.MaxBytes
 func newReplayCommand() *cobra.Command {
 	var podRef, nodeRef string
 	var exportSchema int
-	var exportOutput string
+	var exportFile, deprecatedOutput string
 	var force bool
 	cmd := &cobra.Command{
 		Use:   "replay <incident.json>",
 		Short: "Replay a captured explanation without cluster access",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			exportOutput, deprecated, err := legacyExportFile(exportFile, deprecatedOutput)
+			if err != nil {
+				return err
+			}
+			if deprecated {
+				fmt.Fprintln(cmd.ErrOrStderr(), replayOutputDeprecation)
+			}
 			if (exportSchema != 0 && exportSchema != 1 && exportSchema != 2) || (exportSchema == 0 && (exportOutput != "" || force)) || (exportSchema != 0 && exportOutput == "") {
-				return fmt.Errorf("legacy export requires --export-schema 1 or 2 and --output")
+				return fmt.Errorf("legacy export requires --export-schema 1 or 2 and --export-file")
 			}
 			if podRef != "" && nodeRef != "" {
 				return fmt.Errorf("select either --pod or --node")
@@ -102,7 +109,8 @@ func newReplayCommand() *cobra.Command {
 	cmd.Flags().StringVar(&podRef, "pod", "", "replay one Pod as <namespace>/<name>; a redacted capture uses aliases such as namespace-1/pod-1")
 	cmd.Flags().StringVar(&nodeRef, "node", "", "replay the selected Node from a schema-4 incident")
 	cmd.Flags().IntVar(&exportSchema, "export-schema", 0, "explicitly export a volume incident as legacy schema 1 or 2, omitting volume and I/O enrichment")
-	cmd.Flags().StringVarP(&exportOutput, "output", "o", "", "legacy export file, or - for stdout")
+	cmd.Flags().StringVar(&exportFile, "export-file", "", "legacy export file, or - for stdout")
+	cmd.Flags().StringVarP(&deprecatedOutput, "output", "o", "", "deprecated name for --export-file; selects an output format from 2.0.0")
 	cmd.Flags().BoolVar(&force, "force", false, "replace an existing legacy export file")
 	return cmd
 }

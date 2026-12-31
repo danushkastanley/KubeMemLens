@@ -373,7 +373,7 @@ Capture one named Pod with fresh access checks, including on overwrite:
 ```sh
 kubectl memlens capture --volumes --pod app -n team-a --include-history -o incident.json
 kubectl memlens replay incident.json
-kubectl memlens replay incident.json --export-schema 1 -o legacy.json
+kubectl memlens replay incident.json --export-schema 1 --export-file legacy.json
 ```
 
 Schema 5 is bounded to 2 MiB, 256 containers, 64 volumes and 181 optional history
