@@ -10,7 +10,7 @@ not publish a release.
 | --- | --- |
 | Target stable version | `v1.1.0` |
 | Proposed candidate | `v1.1.0-rc.1`; exact-tag approval remains required |
-| Implementation baseline | `main` after #598: 103 pull requests merged since `v1.0.6` (#467 to #598), plus this update |
+| Implementation baseline | `main` after #601: 105 pull requests merged since `v1.0.6` (#467 to #601), plus this update |
 | Candidate source | Must be the final reviewed preparation commit merged to `main` |
 | Publication | No candidate or stable release published |
 | Rollback reference | Published `v1.0.6` |
@@ -56,7 +56,10 @@ The [changelog](../CHANGELOG.md) lists every user-visible change. In groups:
   #540, #542 to #544, #546), ADR 0038; evictions under snapshot schema 11
   (#552 to #555), ADR 0040.
 - **History across a collector restart.** Snapshot schema 10: the agent's
-  history buffer and replay (#545, #547 to #551), ADR 0039.
+  history buffer and replay (#545, #547 to #551), ADR 0039. The checks for
+  this update found that the collector had refused replayed removed records
+  carrying a CPU delta since snapshot schema 12 merged; #601 fixes that before
+  any release carried it.
 - **CPU throttling.** Snapshot schema 12 and `cpu-throttled` (#556 to #559),
   ADR 0041.
 - **Node pressure.** Snapshot schema 13, `explain node` and the `triage`
@@ -81,7 +84,8 @@ The [changelog](../CHANGELOG.md) lists every user-visible change. In groups:
   harness is a test tool and is in no release artefact.
 - **Checks.** CodeQL on every pull request (#499), verifiers that fail when
   they crash under bash 3.2 (#537), offline chart validation (#575), the
-  OOM-kill post-mortem fixture (#553) and the soak's namespace removal (#596).
+  OOM-kill post-mortem fixture (#553), the soak's namespace removal (#596) and
+  mapping counts in the Node qualification's `doctor` failure (#600).
 
 ## Compatibility and rollback
 
