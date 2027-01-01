@@ -6,6 +6,8 @@ set -Eeuo pipefail
 source hack/lib/density-telemetry.sh
 # shellcheck source=hack/lib/density-runtime.sh
 source hack/lib/density-runtime.sh
+# shellcheck source=hack/lib/density-cleanup.sh
+source hack/lib/density-cleanup.sh
 
 cli=test-cli
 kubeconfig=test-kubeconfig
@@ -239,6 +241,70 @@ workload_document=$(jq -cn '
 density_assert_startup_stable
 [ "$(jq 'length' <<<"${startup_workload_pod_uids}")" -eq 100 ] || {
   echo "startup stability check did not handle the full RC Pod document" >&2
+  exit 1
+}
+rm -rf -- "${work_dir}"
+trap - EXIT
+
+# Namespace removal: a deletion that outlasts its timeout must say so and say
+# what is left, and a namespace the soak does not own must never be deleted.
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/kube-memlens-density-test.XXXXXX")
+trap 'rm -rf -- "${work_dir}"' EXIT
+namespace=test-soak-namespace
+cleanup_timeout=7m
+namespace_owner=kube-memlens-density-soak
+delete_result=timeout
+delete_calls=0
+k() {
+  case "$1 $2" in
+    "get namespace") jq -cn --arg owner "${namespace_owner}" \
+      '{metadata:{labels:{"app.kubernetes.io/managed-by":$owner}}}' ;;
+    "delete namespace")
+      delete_calls=$((delete_calls + 1))
+      [[ " $* " == *" --timeout=7m "* ]] || { echo "deletion did not use the configured timeout" >&2; return 2; }
+      case "${delete_result}" in
+        removed) return 0 ;;
+        timeout) echo "error: timed out waiting for the condition on namespaces/${namespace}" >&2; return 1 ;;
+        *) echo "error: the server is currently unable to handle the request" >&2; return 1 ;;
+      esac ;;
+    "get pods") jq -cn '{items:[range(0;37) | {}]}' ;;
+    *) return 1 ;;
+  esac
+}
+if removal_output=$(density_remove_namespace 2>&1); then
+  echo "namespace removal hid a deletion that timed out" >&2
+  exit 1
+fi
+[[ "${removal_output}" == *"within 7m"* && "${removal_output}" == *"37 Pods remain"* ]] || {
+  echo "a timed-out namespace removal did not name its timeout and what remains: ${removal_output}" >&2
+  exit 1
+}
+delete_result=refused
+if removal_output=$(density_remove_namespace 2>&1); then
+  echo "namespace removal hid a deletion the API server refused" >&2
+  exit 1
+fi
+[[ "${removal_output}" == *"could not delete its namespace"* && "${removal_output}" != *"within 7m"* ]] || {
+  echo "a refused namespace deletion was reported as a timeout: ${removal_output}" >&2
+  exit 1
+}
+delete_result=removed
+removal_output=$(density_remove_namespace 2>&1) || {
+  echo "namespace removal failed although the namespace was removed: ${removal_output}" >&2
+  exit 1
+}
+[ -z "${removal_output}" ] || {
+  echo "a clean namespace removal printed: ${removal_output}" >&2
+  exit 1
+}
+namespace_owner=someone-else
+delete_calls=0
+density_remove_namespace 2>/dev/null && {
+  echo "namespace removal accepted a namespace it does not own" >&2
+  exit 1
+}
+[ "${delete_calls}" -eq 0 ] || {
+  echo "namespace removal deleted a namespace it does not own" >&2
   exit 1
 }
 rm -rf -- "${work_dir}"
