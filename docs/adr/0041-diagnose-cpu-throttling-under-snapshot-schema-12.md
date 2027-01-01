@@ -23,6 +23,14 @@ Three things differ from what is written below.
   containers. The agent's extra CPU time has not been measured, and neither
   has the `rc-5000` profile; both are owed before 2.0.0 is released.
 
+Measured on 1 January 2027: the `rc-5000` profile passed on `main` at `0a8b090`
+with this evidence on
+([record](../qualification-results/rc-5000-local-kind-2027-01-01.md)). Each
+agent used about 76 millicores over the steady window and the collector's
+memory p95 was 61.2% of its limit. The profile measures the agent whole, so the
+CPU time of the reads this ADR adds, apart from the rest of the scan, is still
+not known.
+
 This serves roadmap item C1 (issue 311): "slow despite low CPU usage" is as
 common a question as an OOM kill, and its evidence sits in the same cgroup the
 agent already reads. It follows
