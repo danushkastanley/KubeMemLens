@@ -28,6 +28,10 @@ type Walker struct {
 	// parse reads one container cgroup. Tests replace it to reproduce a
 	// cgroup that changes between being listed and being read.
 	parse func(name, dir string) (model.MemoryBreakdown, error)
+
+	// walk visits the directories of one subtree. Tests replace it with
+	// filepath.WalkDir, the reference it must agree with.
+	walk func(root string, visit fs.WalkDirFunc) error
 }
 
 func (w Walker) Walk() ([]Entry, error) {
@@ -54,6 +58,10 @@ func (w Walker) WalkContext(ctx context.Context) ([]Entry, error) {
 	parse := w.parse
 	if parse == nil {
 		parse = ParseDirectory
+	}
+	walk := w.walk
+	if walk == nil {
+		walk = walkDirectories
 	}
 	var entries []Entry
 	var errs []error
@@ -113,7 +121,7 @@ func (w Walker) WalkContext(ctx context.Context) ([]Entry, error) {
 		subtrees = []string{root}
 	}
 	for _, subtree := range subtrees {
-		err = filepath.WalkDir(subtree, visit)
+		err = walk(subtree, visit)
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return entries, err
 		}

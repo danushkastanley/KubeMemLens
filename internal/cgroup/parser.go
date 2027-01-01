@@ -24,6 +24,17 @@ type MemoryEvents struct {
 // ParseDirectory parses the cgroup v2 memory files in dir. The directory is
 // opened as a root, so no name it reads can resolve outside it.
 func ParseDirectory(name, dir string) (model.MemoryBreakdown, error) {
+	if direct, ok := openDirectDir(dir); ok {
+		defer direct.Close()
+		return ParseFS(name, direct)
+	}
+	return parseDirectoryRoot(name, dir)
+}
+
+// parseDirectoryRoot is ParseDirectory through os.Root alone: the path every
+// platform but Linux takes, and the reference the Linux reader is tested
+// against.
+func parseDirectoryRoot(name, dir string) (model.MemoryBreakdown, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return model.MemoryBreakdown{}, fmt.Errorf("open cgroup directory: %w", err)

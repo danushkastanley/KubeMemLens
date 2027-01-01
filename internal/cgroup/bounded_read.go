@@ -16,12 +16,7 @@ const maxCgroupFileBytes = 256 << 10
 // larger file is an error, not a truncated read: parsing a prefix would report
 // part of the evidence as the whole.
 func readBounded(fsys fs.FS, name string) ([]byte, error) {
-	file, err := fsys.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	data, err := readAtMost(file, maxCgroupFileBytes+1)
+	data, _, err := readWhole(fsys, name, maxCgroupFileBytes+1)
 	if err != nil {
 		return nil, err
 	}
@@ -29,6 +24,32 @@ func readBounded(fsys fs.FS, name string) ([]byte, error) {
 		return nil, fmt.Errorf("%s is larger than %d bytes", name, maxCgroupFileBytes)
 	}
 	return data, nil
+}
+
+// wholeFileReader is a file system that reads a small file in one step,
+// without an fs.File in between.
+type wholeFileReader interface {
+	readWhole(name string, limit int64) (data []byte, opened bool, err error)
+}
+
+// readWhole returns up to limit bytes of the file name in fsys. opened is
+// false when the file could not be opened, so a caller can tell a missing
+// file from one that failed while it was read.
+func readWhole(fsys fs.FS, name string, limit int64) (data []byte, opened bool, err error) {
+	if direct, ok := fsys.(wholeFileReader); ok {
+		return direct.readWhole(name, limit)
+	}
+	return readWholeFS(fsys, name, limit)
+}
+
+func readWholeFS(fsys fs.FS, name string, limit int64) ([]byte, bool, error) {
+	file, err := fsys.Open(name)
+	if err != nil {
+		return nil, false, err
+	}
+	defer file.Close()
+	data, err := readAtMost(file, limit)
+	return data, true, err
 }
 
 // readScratchBytes holds every interface file the agent reads in one piece;
