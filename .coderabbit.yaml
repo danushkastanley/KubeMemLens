@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# CodeRabbit gives advisory comments on pull requests. It is not a required
+# check and does not approve changes, but main requires every review thread to
+# be resolved, so an open comment holds the merge until someone resolves it.
+# The review rules are in REVIEW.md, AGENTS.md and CLAUDE.md, which CodeRabbit
+# reads by default; change them there, not here. Settings left out keep
+# CodeRabbit's defaults.
+
+language: en-GB
+tone_instructions: >-
+  Write plain, short, calm UK English. Tag each finding Important, Nit or
+  Pre-existing. Say in one sentence why it matters and which input or state
+  triggers it. No praise or filler.
+
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false
+
+  # Leave the pull request description alone: it holds the author's
+  # verification evidence. The summary goes in the walkthrough comment.
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    ignore_usernames:
+      - "dependabot[bot]"
+
+  # These push commits or open pull requests under a bot identity. AGENTS.md
+  # limits commits to the human-configured one.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+  pre_merge_checks:
+    # The default asks for 80% docstring coverage. Nothing here targets that.
+    docstrings:
+      mode: "off"
+    title:
+      mode: "off"
+    description:
+      mode: warning
+    issue_assessment:
+      mode: warning
+
+  # Each noisy comment is one more thread to resolve before a merge. CI already
+  # runs shellcheck, actionlint and Trivy at pinned versions; the rest are style
+  # rules REVIEW.md says not to report.
+  tools:
+    shellcheck:
+      enabled: false
+    actionlint:
+      enabled: false
+    trivy:
+      enabled: false
+    checkov:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    yamllint:
+      enabled: false
+    flake8:
+      enabled: false
+    pylint:
+      enabled: false
+
+chat:
+  art: false
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    # Outside docs/ this file would not apply by default, and it holds the
+    # trigger table and reliability checklist that REVIEW.md refers to.
+    filePatterns:
+      - files: docs/verification.md
+        applyTo: "**"
+
+# Verify runs are billed per run, so start them by hand.
+verify:
+  auto_verify:
+    enabled: false
+
+issue_enrichment:
+  auto_enrich:
+    enabled: false
+  planning:
+    auto_planning:
+      enabled: false
