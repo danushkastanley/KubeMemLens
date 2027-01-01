@@ -179,7 +179,7 @@ Values from pre-v1 rollback charts such as `agent.ingestionMode`, `agent.collect
 | `agent.tolerations` | empty | Operator-reviewed node-pool tolerations |
 | `agent.tokenExpirationSeconds` | `3600` | Projected Pod-bound token lifetime for the agent and the Node-context producer |
 | `agent.resources.requests.memory` | `96Mi` | Local `rc-5000` p95-derived agent scheduling request |
-| `agent.resources.limits.memory` | `128Mi` | Default per-agent memory ceiling. The agent's `GOMEMLIMIT` is set to 90% of it when it is a whole number of `Mi` or `Gi` |
+| `agent.resources.limits.memory` | `128Mi` | Default per-agent memory ceiling. The agent's `GOMEMLIMIT` is set to 65% of it when it is a whole number of `Mi` or `Gi` |
 | `agent.priorityClassName` | empty | Priority class for agent Pods. Without one the agent is an early eviction candidate under node memory pressure |
 | `agent.updateStrategy` | empty | DaemonSet update strategy. Empty keeps the Kubernetes default of one node at a time |
 | `agent.podAnnotations` | empty | Annotations for agent Pods |
@@ -197,7 +197,7 @@ Values from pre-v1 rollback charts such as `agent.ingestionMode`, `agent.collect
 | `collector.ingestion.burstPerAgent` | `2` | Per-agent ingestion burst |
 | `collector.ingestion.maxSnapshotBytes` | `8388608` | Per-node snapshot request ceiling in bytes |
 | `collector.resources.requests.memory` | `192Mi` | Local `rc-5000` p95-derived collector scheduling request |
-| `collector.resources.limits.memory` | `256Mi` | Default collector memory ceiling. The collector's `GOMEMLIMIT` is set to 90% of it when it is a whole number of `Mi` or `Gi` |
+| `collector.resources.limits.memory` | `256Mi` | Default collector memory ceiling. The collector's `GOMEMLIMIT` is set to 65% of it when it is a whole number of `Mi` or `Gi` |
 | `collector.service.extensionPort` | `443` | Authenticated Service and APIService port; targets the collector's named `extension` listener |
 | `collector.service.extensionPortName` | `https-extension` | Authenticated Service port name |
 | `extensionTLS.source` | `chart` | Who creates the serving CA, certificate and key: `chart` or `bootstrap`. See [Install methods and the serving certificate](#install-methods-and-the-serving-certificate) |

@@ -130,9 +130,18 @@ What this says:
   about 3 KiB, so a full store is about 5.8 MiB of heap.
 - Against the last `rc-5000` result (collector p95 159.7 MiB, 62.4% of the
   256 MiB limit, budget 70%, so 19.5 MiB of headroom), 5.8 MiB of live heap
-  fits. The collector sets no `GOMEMLIMIT`, so the runtime may hold up to about
-  twice that before it collects; 11.6 MiB still fits. This is arithmetic on a
-  published result and an in-process measurement, not an `rc-5000` run.
+  fits. The collector set no `GOMEMLIMIT` when this was written, so the runtime
+  could hold up to about twice that before it collected; 11.6 MiB still fits.
+  This is arithmetic on a published result and an in-process measurement, not
+  an `rc-5000` run.
+- **Amended on 1 January 2027.** The chart now gives the collector a
+  `GOMEMLIMIT` of 65% of its memory limit, 166 MiB at the default 256 MiB. The
+  allowance of twice the live heap no longer applies: the runtime collects
+  harder as the whole process nears that figure, and the store's live heap is
+  counted inside it. One `rc-5000` run on `main` at `fc75617` with that setting
+  held the collector's p95 at 63.0% of its limit against the 70% budget. That
+  run made at most 500 removed records, for the reason given under Not
+  measured below, so it does not show the store full.
 - **The count does not bound the bytes.** A record is as large as the
   container entry it copies, and labels dominate. A label-heavy workload
   already uses the `rc-5000` headroom, and the largest records the collector

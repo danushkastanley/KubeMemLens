@@ -91,9 +91,10 @@ agent:
       memory: 96Mi
     limits:
       memory: 128Mi
-  # The agent's Go soft heap limit (GOMEMLIMIT) is set to 90% of
+  # The agent's Go soft heap limit (GOMEMLIMIT) is set to 65% of
   # limits.memory when that is a whole number of Mi or Gi, so the agent
-  # collects garbage before the kernel kills it. Other forms leave it unset.
+  # collects garbage well before the kernel kills it and its working set
+  # stays near that figure. Other forms leave it unset.
   # Without a priority class the agent is an early eviction candidate under
   # the node memory pressure it exists to explain. system-node-critical is
   # usual for node agents; it needs a quota that allows it outside kube-system.
@@ -158,7 +159,7 @@ collector:
       memory: 192Mi
     limits:
       memory: 256Mi
-  # The collector's Go soft heap limit (GOMEMLIMIT) is set to 90% of
+  # The collector's Go soft heap limit (GOMEMLIMIT) is set to 65% of
   # limits.memory when that is a whole number of Mi or Gi, as for the agent.
   service:
     # Pod-local health listener. The authenticated Service does not expose it.
