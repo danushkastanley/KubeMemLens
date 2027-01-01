@@ -12,6 +12,8 @@ source hack/lib/density-summary.sh
 source hack/lib/density-runtime.sh
 # shellcheck source=hack/lib/density-sampling.sh
 source hack/lib/density-sampling.sh
+# shellcheck source=hack/lib/density-cleanup.sh
+source hack/lib/density-cleanup.sh
 
 # Create a dedicated, finite workload namespace against an explicitly selected
 # cluster. KubeMemLens must already be installed and healthy.
@@ -23,6 +25,7 @@ collector_namespace=${SOAK_COLLECTOR_NAMESPACE:-kube-memlens}
 artifact_dir=${SOAK_ARTIFACT_DIR:-}
 profile_path=${SOAK_PROFILE_PATH:-}
 timeout=${SOAK_READY_TIMEOUT:-30m}
+cleanup_timeout=${SOAK_CLEANUP_TIMEOUT:-10m}
 kubeconfig=${KUBECONFIG:-}
 work_dir=
 cli=
@@ -72,6 +75,7 @@ Required environment:
 Optional:
   SOAK_COLLECTOR_NAMESPACE     Existing KubeMemLens namespace (default kube-memlens)
   SOAK_READY_TIMEOUT           Workload readiness timeout (default 30m)
+  SOAK_CLEANUP_TIMEOUT         How long to wait for the soak namespace to go (default 10m)
   SOAK_AGENT_METRICS_LOCAL_PORT Local loopback port for one-at-a-time agent metric forwarding
 
 The script creates and removes only its labelled namespace. It does not install
@@ -197,22 +201,7 @@ cleanup() {
     status=1
   }
   if [ "${namespace_created}" = true ]; then
-    namespace_json="${work_dir}/namespace-cleanup.json"
-    namespace_error="${work_dir}/namespace-cleanup.err"
-    if ! k get namespace "${namespace}" -o json >"${namespace_json}" 2>"${namespace_error}"; then
-      if ! grep -Eqi 'not[[:space:]]+found|NotFound' "${namespace_error}"; then
-        echo "density soak could not verify its namespace before cleanup" >&2
-        status=1
-      fi
-    else
-      owner=$(jq -r '.metadata.labels["app.kubernetes.io/managed-by"] // ""' "${namespace_json}")
-      if [ "${owner}" = kube-memlens-density-soak ]; then
-        k delete namespace "${namespace}" --wait=true --timeout=2m >/dev/null 2>&1 || status=1
-      else
-        echo "density soak refused to delete a namespace with different ownership" >&2
-        status=1
-      fi
-    fi
+    density_remove_namespace || status=1
   fi
   if [ "${summary_finalised}" = false ]; then
     write_summary "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
