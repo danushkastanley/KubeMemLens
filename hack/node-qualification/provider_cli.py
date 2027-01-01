@@ -30,6 +30,15 @@ def check_label(check):
     return name + "=" + (status if status in CHECK_STATUSES else "unknown")
 
 
+def mapping_counts(doctor):
+    """Counts only, so a failure says whether containers were unmapped or none were listed at all."""
+    mapping = doctor.get("mapping")
+    values = [mapping.get(key) for key in ("containers", "mapped", "unmapped")] if isinstance(mapping, dict) else []
+    if len(values) != 3 or not all(type(value) is int and 0 <= value <= 10_000_000 for value in values):
+        return "mapping counts not reported"
+    return f"{values[0]} container cgroups, {values[1]} mapped, {values[2]} unmapped"
+
+
 def verify(execution, run=execute):
     c, binding = execution.bundle.configuration, execution.binding
     require(file_digest(c["cliBinary"], MAX_BINARY) == c["cliDigest"], "frozen CLI bytes changed")
@@ -40,7 +49,8 @@ def verify(execution, run=execute):
     doctor = doctor_report(run(command + ["doctor", "--strict", "--output", "json"], timeout=30,
                                maximum=2 * 1024 * 1024, tolerated_codes=(1,)))
     failed = [check for check in doctor["checks"] if check.get("status") != "pass"]
-    require(not failed, "production doctor reported a warning or failure: " + ", ".join(map(check_label, failed)))
+    require(not failed, "production doctor reported a warning or failure: " + ", ".join(map(check_label, failed))
+            + "; " + mapping_counts(doctor))
     expected = {node["name"] for node in binding["nodes"]}
     require({node["nodeName"] for node in doctor.get("nodes", [])} == expected
             and all(node.get("stale") is False for node in doctor["nodes"]), "production doctor Node coverage differs")
