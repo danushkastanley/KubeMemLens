@@ -73,9 +73,12 @@ imagePullSecrets:
 {{- end -}}
 
 {{/*
-The agent's Go soft heap limit: 90% of its memory limit, in MiB. Empty when
+The agent's Go soft heap limit: 65% of its memory limit, in MiB. Empty when
 the limit is absent or not a whole number of Mi or Gi. Deriving it keeps the
-two from disagreeing when an operator raises the limit.
+two from disagreeing when an operator raises the limit. The Go runtime lets
+the process grow to this figure before it collects harder, so it sets the
+working set: at 90% both components ran at about 82% of their limits in the
+5,000-container profile, over its 70% budget, and at 65% at about 62%.
 */}}
 {{- define "kube-memlens.agentGoMemLimit" -}}
 {{- include "kube-memlens.goMemLimit" .Values.agent.resources -}}
@@ -93,8 +96,8 @@ it the runtime can let the heap pass the container limit between collections.
 {{- define "kube-memlens.goMemLimit" -}}
 {{- $limit := dig "limits" "memory" "" . | toString -}}
 {{- if regexMatch "^[0-9]+Mi$" $limit -}}
-{{- printf "%dMiB" (div (mul (trimSuffix "Mi" $limit | int64) 9) 10) -}}
+{{- printf "%dMiB" (div (mul (trimSuffix "Mi" $limit | int64) 65) 100) -}}
 {{- else if regexMatch "^[0-9]+Gi$" $limit -}}
-{{- printf "%dMiB" (div (mul (trimSuffix "Gi" $limit | int64) 9216) 10) -}}
+{{- printf "%dMiB" (div (mul (trimSuffix "Gi" $limit | int64) 1024 65) 100) -}}
 {{- end -}}
 {{- end -}}
