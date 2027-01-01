@@ -13,15 +13,10 @@ const maxIOPressureBytes = 4096
 // I/O enrichment failure must not discard an otherwise valid memory sample.
 // Missing files do not establish whether PSI is disabled or unsupported.
 func readIOPressure(fsys fs.FS) model.IOPressure {
-	file, err := fsys.Open("io.pressure")
-	if errors.Is(err, fs.ErrNotExist) {
+	data, opened, err := readWhole(fsys, "io.pressure", maxIOPressureBytes+1)
+	if !opened && errors.Is(err, fs.ErrNotExist) {
 		return model.IOPressure{State: model.IOUnreported}
 	}
-	if err != nil {
-		return model.IOPressure{State: model.IOUnavailable}
-	}
-	defer file.Close()
-	data, err := readAtMost(file, maxIOPressureBytes+1)
 	if err != nil {
 		return model.IOPressure{State: model.IOUnavailable}
 	}

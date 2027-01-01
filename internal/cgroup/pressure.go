@@ -35,15 +35,10 @@ func ParseCPUPressure(data []byte) (model.PSIReading, error) {
 // the sample it belongs to: a missing file is unreported, an unreadable one
 // unavailable, and one that does not parse invalid.
 func readPressure(fsys fs.FS, name string, parse func([]byte) (model.PSIReading, error)) model.PSIReading {
-	file, err := fsys.Open(name)
-	if errors.Is(err, fs.ErrNotExist) {
+	data, opened, err := readWhole(fsys, name, maxIOPressureBytes+1)
+	if !opened && errors.Is(err, fs.ErrNotExist) {
 		return model.PSIReading{State: model.IOUnreported}
 	}
-	if err != nil {
-		return model.PSIReading{State: model.IOUnavailable}
-	}
-	defer file.Close()
-	data, err := readAtMost(file, maxIOPressureBytes+1)
 	if err != nil {
 		return model.PSIReading{State: model.IOUnavailable}
 	}
