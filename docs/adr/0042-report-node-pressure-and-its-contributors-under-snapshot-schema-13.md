@@ -8,8 +8,15 @@ snapshot schema 13 (the agent's reads, the collector's validation, deltas and
 stored Node pressure, the projections for older schemas), node analysis from
 the agent's reading, `explain node` and the dashboard's Node view, the CPU
 fixture on kind, the `nodePressure` section of `triage` and of the MCP triage
-tool, and `explain node --rank cpu|io`. All of this ADR is built; the cost
-measurements it asks for before 2.0.0 are still owed.
+tool, and `explain node --rank cpu|io`. All of this ADR is built.
+
+Measured on 1 January 2027: the `rc-5000` profile passed on `main` at `0a8b090`
+with this evidence on
+([record](../qualification-results/rc-5000-local-kind-2027-01-01.md)); the agent is
+measured whole there, so the cost of these reads alone is not known. The sizes
+under Cost were low: `unsafe.Sizeof` gives 104 bytes for a `cpuPressure`
+reading, not 64, and 312 bytes for `nodePressure`, not 200 (darwin/arm64,
+Go 1.27.5, before strings).
 
 The `triage` section reads one Node list and at most ten analyses. For that,
 a Node's status now names each resource under pressure, with no numbers.
