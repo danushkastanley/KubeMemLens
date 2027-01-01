@@ -6,7 +6,7 @@ and interpreting raw counters. It speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) on standard input
 and output.
 
-It was added after `v1.0.6`, so that release does not have it. It has the six
+It was added in `v1.1.0`; `v1.0.6` and earlier do not have it. It has the six
 tools of [ADR 0036](adr/0036-serve-read-only-tools-to-agents-over-local-mcp.md):
 `memlens_triage`, `memlens_explain`, `memlens_history`, `memlens_recommend`,
 `memlens_compare` and `memlens_status`.

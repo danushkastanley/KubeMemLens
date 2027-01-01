@@ -1,0 +1,195 @@
+# v1.1.0 release preparation
+
+Prepared: 1 January 2027. Signed manifests and workflow results become the
+artefact authority once a candidate tag freezes the source; this record does
+not publish a release.
+
+## Identity and scope
+
+| Item | Status |
+| --- | --- |
+| Target stable version | `v1.1.0` |
+| Proposed candidate | `v1.1.0-rc.1`; exact-tag approval remains required |
+| Implementation baseline | `main` after #598: 103 pull requests merged since `v1.0.6` (#467 to #598), plus this update |
+| Candidate source | Must be the final reviewed preparation commit merged to `main` |
+| Publication | No candidate or stable release published |
+| Rollback reference | Published `v1.0.6` |
+| Support | Existing standard EKS managed Linux scope; no new provider, runtime or terminal qualification. The local `rc-5000` scale profile was measured again |
+
+## Why this is a minor release
+
+The release adds commands, an MCP server, five snapshot schemas and three
+diagnoses, and removes nothing. Every command, flag, document and chart value
+of `v1.0.6` still works, and a `v1.0.6` agent, collector or CLI keeps working
+beside a `v1.1.0` one.
+
+The maintainer decided on 31 December 2026 to release `main` as `v1.1.0` before
+any breaking change merges. The [list of breaking changes for 2.0.0](breaking-changes-2.0.md)
+records that decision: the compatibility policy requires a deprecation notice
+one minor release before a removal, and no 1.x release had announced one.
+`v1.1.0` carries the two notices.
+
+The [roadmap](roadmap.md) had planned this work as `v1.1.0` to `v1.5.0`. It is
+one release because it was built and verified on `main` as one programme. One
+part of the roadmap's `v1.1.0` line is not in it: the versioned envelope for
+every existing command. That is the breaking change, and it stays in 2.0.0. The
+roadmap is corrected in this update.
+
+## Included changes
+
+The [changelog](../CHANGELOG.md) lists every user-visible change. In groups:
+
+- **Triage.** `kubectl memlens triage` (#471, #473, #477, #485, #487, #518,
+  #519), designed in ADR 0035, with the output contract of ADR 0034 (#468): one
+  envelope, an `Error` document and exit statuses. Idle Pods are no longer
+  called `slab-heavy` (#476).
+- **MCP server.** `kubectl memlens mcp` with six tools, output schemas,
+  resources and two prompts (#489, #492, #494, #495, #509, #510, #511), designed
+  in ADR 0036.
+- **Published schemas.** JSON Schemas, the `schema` command and the schemas in
+  each release archive (#506, #517).
+- **Agent output safety.** Tenant-chosen text kept out of sentences and emptied
+  from typed fields when it fails its shape (#488, #491).
+- **Containers that are not running.** Snapshot schema 9 and the `not-running`
+  diagnosis (#496, #497, #498, #502, #505), ADR 0037.
+- **Post-mortems.** Bounded evidence for removed containers (#534, #538 to
+  #540, #542 to #544, #546), ADR 0038; evictions under snapshot schema 11
+  (#552 to #555), ADR 0040.
+- **History across a collector restart.** Snapshot schema 10: the agent's
+  history buffer and replay (#545, #547 to #551), ADR 0039.
+- **CPU throttling.** Snapshot schema 12 and `cpu-throttled` (#556 to #559),
+  ADR 0041.
+- **Node pressure.** Snapshot schema 13, `explain node` and the `triage`
+  section (#560 to #565, #570), ADR 0042.
+- **Cost estimates.** `--prices` on `recommend` and `mcp` (#566, #569, #574,
+  #576, #577), ADR 0043.
+- **Deprecation notices.** `top --sort-by rss` and `replay -o` (#589, #590),
+  after the 2.0.0 plan and the decision to release 1.x first (#467, #472).
+- **Reliability and cost at scale.** The collector's readiness tolerance
+  (#591), the Go memory limit at 65% for both components (#592, #595), cheaper
+  cgroup parsing, walking and reading in the agent (#593, #594), and the
+  1 January `rc-5000` record (#597).
+- **Security updates.** Go 1.27.5 and `golang.org/x/net` (#503), the volume
+  read refusal (#504), and the OpenTelemetry exporters at 1.48.0 (#598), which
+  closes the eight Dependabot alerts open on 1 January 2027.
+- **Dependencies.** Kubernetes modules 0.37.4 (#508), the terminal and MCP
+  modules (#533, #541), trace module updates (#532, #573), OpenTelemetry 1.48.0
+  (#598), pinned GitHub Actions (#481, #483), and builder and fixture digests
+  (#522, #524 to #531, #535).
+- **Agent guidance and evaluation.** The agent skill (#520) and the agent
+  evaluation harness with its scenarios (#521, #536, #578 to #583, #588). The
+  harness is a test tool and is in no release artefact.
+- **Checks.** CodeQL on every pull request (#499), verifiers that fail when
+  they crash under bash 3.2 (#537), offline chart validation (#575), the
+  OOM-kill post-mortem fixture (#553) and the soak's namespace removal (#596).
+
+## Compatibility and rollback
+
+There is no stored data to migrate.
+
+The chart changes:
+
+- The default render is 34 resources, up from 33. The addition is the
+  `kube-memlens-node-context-viewer` ClusterRole, bound to nobody, which used to
+  be installed only with the optional node context component. The agent and the
+  collector gain no permission.
+- New optional values `agent.historyReplay.enabled` (`true`) and
+  `agent.historyReplay.maxPods` (`256`). `helm upgrade --reuse-values` from
+  `v1.0.6` keeps working.
+- `GOMEMLIMIT` is 65% of the container memory limit for the agent and the
+  collector. The agent's was 90% and the collector had none.
+- The collector serves the Node record, list and analysis routes on every
+  install.
+
+The release machinery changes: each of the six archives carries a `schemas/`
+directory (`.goreleaser.yml`), and the candidate and release workflows check
+it. Asset names and counts do not change. `deploy/krew/memlens.yaml.tmpl` and
+the promotion workflows are unchanged since `v1.0.6`. The runtime Dockerfile
+changes only its Go builder image.
+
+Behaviour that scripts and people can depend on does change. The changelog's
+"Changed" section is the full list; the main points:
+
+- Pods whose containers are not running are listed, with no byte fields in
+  `top -o json`.
+- `not-running`, `cpu-throttled` and `evicted` are new diagnosis names.
+- Explanation sentences carry no tenant-chosen names.
+- `explain -o json` can write explanation schema 7.
+- Two CLI forms print a deprecation warning on stderr.
+
+Mixed versions during an upgrade or rollback, from ADRs 0037 and 0039 to 0042:
+
+- A `v1.1.0` agent posts at the schema a `v1.0.6` collector offers.
+- A `v1.1.0` collector accepts schema 8 from a `v1.0.6` agent; those Nodes
+  report no not-running containers, CPU evidence, pressure or replay.
+- A `v1.0.6` CLI gets responses projected to its own schema.
+- After a collector rollback, a post at a newer schema is refused once and the
+  agent renegotiates.
+
+Helm upgrade and rollback restart the collector. With `v1.1.0` agents and a
+`v1.1.0` collector, agents replay their buffered history and removed-container
+records to the new collector; `status` reports what was replayed. A rollback to
+`v1.0.6` resets history as before. Follow the recorded Helm revision and
+fresh-data checks in the [reliability runbook](runbooks/reliability.md#roll-back).
+
+## Kubernetes versions
+
+The [upstream page](https://kubernetes.io/releases/) on 1 January 2027 lists
+release branches for 1.36, 1.37 and 1.38, and patches for 1.35 until
+28 February 2027. Kubernetes 1.38.0 was released on 16 December 2026.
+
+The CI kind matrix covers 1.35.5, 1.36.1 and 1.37.0. It does not cover 1.38:
+kind's newest release, `v0.33.0` of 26 August 2026, ships node images up to
+`v1.37.0`, and the `kindest/node` repository has no 1.38 tag. Step 7 of the
+[pre-release gate](release-process.md#pre-release-gate) asks for the matrix to
+move to the three supported minors, and that step is **not met** for 1.38.
+
+This update therefore states the claim as tested: `v1.1.0` covers 1.35, 1.36
+and 1.37, and the [support contract](compatibility.md) says that 1.38 is not
+yet in it. The contract already holds that a new minor enters only after its
+kind lane passes. A support-contract change is a release decision, so the
+maintainer confirms or rejects this wording before the candidate tag.
+
+## Verification
+
+Recorded in a later commit of this update, once the checks have run on its
+first commit.
+
+## Remaining release gates
+
+1. The maintainer's decision on the Kubernetes 1.38 wording above.
+2. Review and merge this preparation update through the normal protected PR
+   path. Complete required CI on the exact final `main` commit; that commit is
+   the candidate source.
+3. Confirm the changelog date. The heading says 2027-01-01 and the candidate
+   freezes it; change it in a reviewed update if the candidate is tagged on a
+   later day.
+4. Record the v1.1.0 adopter decision on
+   [release evidence issue #50](https://github.com/danushkastanley/KubeMemLens/issues/50).
+   The v1.0.6 decision does not carry over automatically.
+5. With the maintainer's approval naming the exact tag, create the annotated
+   `v1.1.0-rc.1` tag on the merged commit and dispatch the candidate workflow
+   from it. The stable tag must not exist yet.
+6. Check the generated candidate prerelease notes. Obtain independent
+   protected-environment approvals and verify the candidate archives, image,
+   chart, reproducibility, signatures, SBOMs, provenance, clean-consumer
+   lifecycle and full draft inventory before publication. Confirm each archive
+   carries its `schemas/` directory and that the shipped README files name no
+   candidate.
+7. Decide how long the candidate is left published before promotion. This
+   release is much larger than any 1.0.x patch, and a period of use on the
+   candidate is the only check that real clusters can add.
+8. Obtain exact stable-tag and publication approval and promote the same
+   candidate bytes through the existing workflow. Verify the stable draft and
+   immutable publication before describing v1.1.0 as released.
+9. After publication, confirm each channel:
+   - the [Krew index update](release-process.md#krew-index-update) workflow
+     succeeded and its pull request appeared on krew-index;
+   - the [Homebrew tap](release-process.md#homebrew-tap) and the
+     [Scoop bucket](release-process.md#scoop-bucket) committed the new
+     version within a few hours, each after verifying the release;
+   - [Artifact Hub](release-process.md#artifact-hub) lists chart `1.1.0`.
+
+The [release process](release-process.md) remains authoritative. Append
+post-freeze evidence and decisions to release evidence issue #50 without
+rewriting historical records.

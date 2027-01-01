@@ -1,9 +1,9 @@
 # Installation, Upgrade, and Uninstall
 
-Install KubeMemLens `v1.0.6` and use the terminal dashboard to inspect workload
+Install KubeMemLens `v1.1.0` and use the terminal dashboard to inspect workload
 memory. The essential EKS evidence
 recorded for v1.0.0 covers the core inspection and incident paths, access
-isolation, recovery and cleanup. v1.0.6 does not add a provider claim.
+isolation, recovery and cleanup. v1.1.0 does not add a provider claim.
 [Send feedback through a GitHub issue](https://github.com/danushkastanley/KubeMemLens/issues/new/choose).
 
 Use the [support and compatibility contract](compatibility.md) for environment
@@ -92,12 +92,12 @@ by default. Follow the [Node-context enablement guide](node-context.md#enablemen
 for CA, audience, network ranges, explicit collector sizing and the separate
 Node-only viewer role. Managed-provider support remains unqualified.
 
-## Install v1.0.6
+## Install v1.1.0
 
 ```sh
 helm upgrade --install kube-memlens \
   oci://ghcr.io/danushkastanley/charts/kube-memlens \
-  --version 1.0.6 \
+  --version 1.1.0 \
   --namespace kube-memlens \
   --create-namespace
 ```
@@ -116,7 +116,7 @@ instead. See the
 
 The chart selects the version-matched standard image. To pin its immutable
 digest, set `image.digest` to the complete `sha256:` value from the signed
-`promotion-subjects.txt` in the [release assets](https://github.com/danushkastanley/KubeMemLens/releases/tag/v1.0.6).
+`promotion-subjects.txt` in the [release assets](https://github.com/danushkastanley/KubeMemLens/releases/tag/v1.1.0).
 
 ## Verify an install
 
@@ -176,7 +176,7 @@ The collector is single-replica and in-memory. Its Deployment uses `Recreate`, s
 
 Current state defaults to at most 5,000 node records and 100,000 container snapshots, with an 8 MiB per-node snapshot request ceiling, 500 items per keyset page, a 16 MiB encoded JSON response ceiling and four admitted authenticated reads. The collector requests 192 MiB of memory and has a 256 MiB limit. Pod and workload pages build only selected identities and reserve half of the response ceiling for nested container evidence; aggregate construction is serialised. History defaults to 15 minutes, at most 181 points per Pod instance, 1,000 series in total and 20 returned instances for one Pod lookup. Tune `collector.ingestion.maxSnapshotBytes`, `collector.store`, `collector.read`, `collector.maxResponseBytes` and `collector.history` only from measured cluster density and within the collector Pod's memory limit. Capacity breaches fail explicitly; they do not silently evict current nodes or truncate API results. When a page does not fit within the response ceiling, the CLI reads it again at half the size, down to 25 items, before it gives up.
 
-The [local 5,000-container, 30-minute kind profile](qualification-results/rc-5000-local-kind-2026-08-26.md) measured agent and collector p95 memory above the former scheduling requests while remaining below their limits. The resulting recommendation raises requests to 96 MiB per agent and 192 MiB for the collector, retaining the measured 128 MiB and 256 MiB limits. The 16 GiB Docker allocation in the result is a local harness requirement, not a production-node recommendation. Store ceilings remain rejection bounds rather than live sizing claims. Re-run the [scale qualification gate](scale-qualification.md) when the agent interval, limits, live density, cluster shape or provider changes.
+The [local 5,000-container, 30-minute kind profile](qualification-results/rc-5000-local-kind-2027-01-01.md) measured agent p95 memory at 62% of its 128 MiB limit and collector p95 memory at 61% of its 256 MiB limit, with the chart's Go soft memory limit at 65% of each. Requests stay at 96 MiB per agent and 192 MiB for the collector, above both measured figures, and the limits stay at 128 MiB and 256 MiB. The [26 August 2026 run](qualification-results/rc-5000-local-kind-2026-08-26.md) set those requests. The 24 GiB Docker allocation in the result is a local harness requirement, not a production-node recommendation. Store ceilings remain rejection bounds rather than live sizing claims. Re-run the [scale qualification gate](scale-qualification.md) when the agent interval, limits, live density, cluster shape or provider changes.
 
 Rollback uses the normal Helm revision path:
 

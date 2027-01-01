@@ -1,8 +1,8 @@
 # Roadmap
 
-KubeMemLens explains Pod memory problems from kernel cgroup v2 evidence. The
-current release is `v1.0.6`. This page lists what is planned next and why; later
-releases extend the same evidence model to CPU throttling and node pressure.
+KubeMemLens explains Pod memory problems from kernel cgroup v2 evidence, and
+since `v1.1.0` CPU throttling and Node pressure from the same agent. The
+current release is `v1.1.0`. This page lists what is planned next and why.
 
 Plans can change with feedback. Order matters more than dates, and a version
 only ships when its evidence and release gates pass. To suggest a change, open a
@@ -25,14 +25,22 @@ only ships when its evidence and release gates pass. To suggest a change, open a
 
 | Version | Focus | Why it matters |
 | --- | --- | --- |
-| `v1.1.0` | Stable versioned JSON for every user-facing command, published JSON Schemas, and a local MCP server (`kubectl memlens mcp`) that uses your own kubeconfig and RBAC | Scripts and AI agents can diagnose Pod memory with a few well-defined calls instead of many raw `kubectl` commands |
-| `v1.2.0` | OOMKill and eviction post-mortems that keep bounded evidence after the Pod is gone | Most cgroup evidence disappears with the container unless someone captures it first |
-| `v1.3.0` | CPU throttling diagnosis from cgroup `cpu.stat` and `cpu.max` | "Slow despite low CPU usage" is as common as an OOMKill and uses the same agent |
-| `v1.4.0` | Node pressure from PSI, ranking the Pods that contribute most | Answers "which Pods are hurting this node?" without claiming more than the evidence shows |
-| `v1.5.0` | Right-sizing estimates with cost, using prices you supply | Adds a budget reason alongside the incident reason; prices are never fetched |
+| `v2.0.0` | One versioned JSON envelope, typed error codes and documented exit statuses for every user-facing command, with a JSON Schema for each document | A script or an AI agent reads every command the same way. It is a breaking change for scripts that read today's JSON; the [list of changes](breaking-changes-2.0.md) says who is affected and what to do |
 
-A [2.0.0 plan](roadmap-2.0.md) proposes delivering these as one major release
-with an agent-facing workstream; it is not yet accepted.
+`v1.1.0` delivered what this page had planned as `v1.1.0` to `v1.5.0`, in one
+release:
+
+| Planned as | Delivered in `v1.1.0` |
+| --- | --- |
+| `v1.1.0` | `triage`, a local MCP server (`kubectl memlens mcp`) and published JSON Schemas for their documents. The envelope for every other command moves to `v2.0.0` |
+| `v1.2.0` | OOMKill and eviction post-mortems from bounded evidence kept after the Pod is gone |
+| `v1.3.0` | CPU throttling diagnosis from cgroup `cpu.stat` and `cpu.max` |
+| `v1.4.0` | Node pressure from PSI, with the Pods that contribute most |
+| `v1.5.0` | Cost estimates from prices you supply; prices are never fetched. No size is suggested |
+
+The [2.0.0 plan](roadmap-2.0.md) records how that work was ordered. `v1.1.0`
+is released before any breaking change merges, so that 2.0.0's removals are
+announced one minor release ahead.
 
 Each planned release starts with a public design document and stays read-only.
 Patch releases between them carry fixes, dependency updates and smaller
@@ -40,11 +48,14 @@ additions that leave existing commands, schemas and chart values working.
 
 ## Already available
 
-Some requests are already covered by `v1.0.6`:
+Some requests are already covered by `v1.1.0`:
 
 - Machine-readable `explain`, `recommend`, `top`, `node`, `volumes` and
   `history trends` output; see the [explanation schema](explanation-schema.md).
-  `history pod` prints text only until `v1.1.0`.
+  `history pod` prints text only; the MCP history tool returns the same points
+  as a `PodMemoryHistory` document.
+- One ranked list of findings with `triage`, and the same evidence for AI
+  agents through the [MCP server](mcp.md).
 - A Prometheus/OpenMetrics resource with cardinality guardrails; see
   [metrics](metrics.md).
 - Read-only `recommend pod|workload` with composition-aware findings.

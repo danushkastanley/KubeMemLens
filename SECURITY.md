@@ -18,14 +18,15 @@ Do not include real cluster credentials, tokens, Pod data, logs containing ident
 
 ## Supported versions
 
-Published standard `1.0.x` releases receive security fixes. Historical prereleases receive fixes on a best-effort basis. The separately packaged eBPF development extension retains its own support status.
+Published standard `1.x` releases receive security fixes in the newest release; upgrade to it to receive them. Historical prereleases receive fixes on a best-effort basis. The separately packaged eBPF development extension retains its own support status.
 
 The [support and compatibility contract](docs/compatibility.md) is the canonical source for environment, tenant, availability and data-exposure claims. The candidate's shared-cluster claim remains limited to its recorded security and provider evidence.
 
 | Version | Supported |
 |---|---|
-| Published stable `1.0.x` | Security fixes |
-| `1.0.x-rc.N` | Best effort, pre-release |
+| Newest published stable `1.x` | Security fixes |
+| Earlier published stable `1.x` | Fixed by upgrading to the newest `1.x` |
+| `1.x.y-rc.N` | Best effort, pre-release |
 | `0.0.1-alpha.x` | Best effort, pre-release |
 | Unreleased `main` | Best effort |
 
@@ -74,7 +75,7 @@ vulnerability reporting is not a private support channel.
 
 ## Security update history
 
-### Unreleased
+### v1.1.0
 
 The source uses Go 1.27.5 across all three modules and pinned builders, and
 `golang.org/x/net` 0.64.0, to address six advisories that govulncheck reports
@@ -88,8 +89,34 @@ or CPU use in `encoding/json`, `mime/multipart`, `net/http` and IDNA
 processing, and an HTTP/2 connection pooling fault behind an HTTPS proxy. No
 exploit has been reproduced in KubeMemLens. Trace bundle validation requires
 the same compiler version. This change does not replace published binaries or
-previously signed engine bundles; deployment requires a separately verified
+previously signed engine bundles; deployment requires the separately verified v1.1.0
 release.
+
+The OpenTelemetry trace exporters, indirect dependencies of the collector
+through `k8s.io/apiserver`, are updated to 1.48.0 in the standard and trace
+modules for [GHSA-49pp-h3pg-v763](https://github.com/advisories/GHSA-49pp-h3pg-v763),
+[GHSA-fjhj-hvgg-j937](https://github.com/advisories/GHSA-fjhj-hvgg-j937) and
+[GHSA-g3pw-h497-xqr9](https://github.com/advisories/GHSA-g3pw-h497-xqr9).
+govulncheck reports none of them as reachable.
+
+Explanations no longer carry tenant-chosen text in sentences. Container names,
+owner references, runtime classes and termination reasons are chosen by whoever
+deploys a workload, and six sentences of a Pod explanation repeated them, so an
+AI agent could read such text as KubeMemLens speaking. The sentences use fixed
+wording, and a name, kind or reason that is not a plain Kubernetes name is
+written as the empty string with a caveat. The
+[agent output threat model](docs/security/agent-output-threat-model.md) records
+the rules.
+
+A caller with no right to read a Pod's or workload's volumes is refused with
+`403` before the collector takes its single volume read slot. Such a caller was
+sometimes answered `429`, which hid the refusal and told them that another
+caller was reading.
+
+Installed v1.0.6 binaries and its immutable artefacts are unchanged. The
+[changelog](CHANGELOG.md) lists each change, and the
+[v1.1.0 preparation record](docs/release-preparation-1.1.0.md) tracks the fresh
+scans and remaining publication gates.
 
 ### v1.0.6
 

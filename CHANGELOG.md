@@ -2,6 +2,91 @@
 
 All notable changes are documented here. KubeMemLens follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 - 2027-01-01
+
+Minor release. Candidate and publication gates are recorded in the
+[release preparation record](docs/release-preparation-1.1.0.md). It adds
+`triage`, a local MCP server for AI agents, post-mortems for Pods that are
+gone, CPU throttling and Node pressure diagnosis, and cost estimates from
+prices you supply. Nothing is removed and no existing command changes its
+document shape. Read "Changed" before upgrading: some output that scripts may
+read is different, and the default install gains one ClusterRole.
+
+### Security
+
+- Keep tenant-chosen text out of what an AI agent reads as KubeMemLens speaking. Names, owner references, runtime classes and termination reasons are chosen by whoever deploys a workload, and six sentences of a Pod explanation carried them. Those sentences now use fixed wording, and a name, kind or reason that is not a plain Kubernetes name is written as the empty string with a caveat. See the [agent output threat model](docs/security/agent-output-threat-model.md).
+- Update Go to 1.27.5 across all three modules and pinned builders, and `golang.org/x/net` to 0.64.0, for six advisories that govulncheck reports as reachable: GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. No exploit has been reproduced in KubeMemLens.
+- Update the OpenTelemetry trace exporters, indirect dependencies of the collector through `k8s.io/apiserver`, to 1.48.0 for GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937 and GHSA-g3pw-h497-xqr9. govulncheck reports none of them as reachable.
+- Refuse a volume read before taking the volume read slot. A caller with no right to read a Pod's or workload's volumes was sometimes answered `429`, "a volume read is already in progress", which hid the refusal and told them that someone else was reading. They now get `403`.
+
+### Changed
+
+- A Pod whose containers are not running, such as one in `CrashLoopBackOff` or just `OOMKilled`, is now listed. `top`, `explain`, `recommend`, the dashboard and `history pod` show it as "not running", never as zero bytes. In `top -o json` and `-o yaml` such a row leaves out the byte fields and carries `notRunning`; CSV leaves the byte cells empty; byte sorts put it last. A script that assumes every row has byte fields needs to allow for their absence.
+- `explain -o json` writes explanation schema 7, with no `memory` object, for a Pod with nothing measured.
+- Three diagnoses are new, and each can replace one a Pod had before: `not-running` replaces an info-level diagnosis, `cpu-throttled` replaces a composition diagnosis or `normal`, and `evicted` names a Pod the kubelet evicted. `oom-risk`, `memory-pressure` and `limit-risk` keep precedence. A script that matches diagnosis names needs to accept the new ones.
+- An idle Pod is no longer diagnosed `slab-heavy`. The diagnosis now also needs slab, socket memory and page tables to reach 4 MiB together.
+- Explanation sentences no longer contain container, owner or runtime class names or free-form reasons; the names stay in typed fields. See "Security".
+- The dashboard's Pod risk order compares severity first and then score, as `triage` does. A high-severity Pod could sort above a critical one before.
+- The default install serves the Node record, list and analysis routes and installs the `kube-memlens-node-context-viewer` ClusterRole, bound to nobody. The default render is 34 resources, up from 33. The agent gains no permission. `explain node` now answers without the optional node context component; Node history still needs it.
+- The agent reads `cpu.max`, `cpu.stat` and `cpu.pressure` beside the memory files, and the Node's memory, CPU and I/O pressure from the root cgroup it already mounts. No RBAC rule or host mount changes.
+- The agent keeps a bounded copy of its Node's recent Pod history and of removed-container records in memory, on by default (`agent.historyReplay.enabled`), so that a restarted collector can be given them back. The history buffer is bounded by the collector's history window, 256 Pods and 16 MiB of estimated size.
+- The chart sets `GOMEMLIMIT` to 65% of the container memory limit for the agent and for the collector: 83 MiB and 166 MiB at the default limits. The agent's was 90% and the collector had none. With a custom limit the value follows it.
+- The collector keeps up to 2,000 removed-container records, 8 MiB by estimate, for one hour after removal. `status` reports them.
+- The collector stays ready through one failed check of the Kubernetes authorisation API and withdraws readiness after two in a row, 10 to 22 seconds after a fault begins. One slow answer used to take the KubeMemLens API out of service for several seconds. Every request is still authorised by its own review.
+- A list read that the collector cannot fit in one response is read again at half the page size, down to 25 items, before it fails. This applies to Pods, Pod summaries, containers, workloads and Nodes.
+- `top --sort-by rss` and `replay -o` (or `--output`) still work and now print a deprecation warning on stderr. Use `--sort-by anon` and `replay --export-file`. Both old forms are removed in 2.0.0; see [deprecated interfaces](docs/compatibility.md#deprecated-interfaces).
+- The `investigate-oom-evidence` check of `recommend` keeps its ID and names only evidence the Pod has: for a container that is not running, the termination reason, exit code, logs and configured limit.
+- Agents, collectors and CLIs negotiate the snapshot schema, now up to 13, so a 1.0.6 component keeps working beside a 1.1.0 one and reads what it read before.
+
+### Added
+
+- `kubectl memlens triage`: one ranked list of memory findings for a namespace, Node, workload, label selector or every namespace you can read, with the evidence and the next command for each. It reads restricted evidence where deep evidence is not authorised and incident captures with `--from`. Structured output uses the [output contract](docs/adr/0034-one-output-contract-for-machine-readable-output.md): one envelope, an `Error` document for failures and documented exit statuses, printed by `triage --help`. `--detail full` adds each finding's explanation and a glossary of what each number means. See the [triage guide](docs/triage.md).
+- `kubectl memlens mcp`: a local, read-only MCP server on stdio for AI agents, using your own kubeconfig and RBAC. It has six tools (`memlens_triage`, `memlens_explain`, `memlens_recommend`, `memlens_history`, `memlens_compare` and `memlens_status`), each with an output schema, and serves the glossary, the JSON Schemas and the runbooks as resources, with two prompts. It opens no listener and sends nothing outside the cluster connection. See the [MCP guide](docs/mcp.md).
+- JSON Schemas for the documents of `triage`, the MCP tools and their errors, in `schemas/`, in each release archive and printed by the new `kubectl memlens schema` command. See [output schemas](docs/output-schemas.md). The other commands keep their 1.x documents until 2.0.0.
+- Snapshot schema 9: the agent reports containers that Kubernetes places on its Node and that are waiting or terminated with a non-zero exit code. A `not-running` diagnosis, a "Not running" table in `explain`, and an `investigate-container-restarts` check in `recommend`.
+- Post-mortems for Pods that are gone. `explain pod` and `recommend pod`, and the MCP tools, answer from the last recorded state of a removed Pod for an hour after it went, headed "Removed Pod: no node reports this Pod any more." It works through the aggregated API, a direct collector address and the service proxy. `triage --since <duration>` lists Pods removed in that time whose last state was an OOM kill or an eviction, and `history pod` says when a Pod was removed.
+- Snapshot schema 10: after a collector restart, agents give it back their buffered Pod history and removed-container records. `status` reports what was replayed and refused, `history pod` marks replayed points with `*`, and the MCP history tool marks them `replayed`.
+- Snapshot schema 11: an evicted Pod is named as `evicted`, with the resource and cause classified from the kubelet's message, while Kubernetes lists it and after it is deleted. The message itself is not kept.
+- Snapshot schema 12 and the `cpu-throttled` diagnosis: a Pod is throttled when a container, or its Pod cgroup, was stopped at its CPU quota in at least 25% of at least 20 periods between the last two scans. The share since the cgroup was created is shown and never decides.
+- Snapshot schema 13: CPU pressure for each container and Pod cgroup, and the Node's memory, CPU and I/O pressure. `explain node` prints a line for each resource under pressure with the Pods that used or stalled most, `explain node --rank cpu` and `--rank io` order contributors by CPU time and by I/O stall, and `triage --node` and `triage --all-namespaces` list Nodes under pressure apart from the findings. A contributor list is a correlation and says so.
+- Cost estimates from prices you supply: `recommend pod|workload --prices <file>` adds the monthly cost of the memory request, of the observed peak and of the request above that peak, with the time the peak covers. `mcp --prices <file>` adds the same section to `memlens_recommend`. Prices are never fetched and no size is suggested. See [cost estimates](docs/cost-estimates.md).
+- `status`: a "Removed containers" section and a `history replayed by agents` line. In JSON they are `store.removed` and `store.reliability.history.replay`, optional additions to `CollectorStatus` version 1.
+- `replay --export-file`, the name that stays for the legacy export.
+- Agent metrics `kubememlens_agent_history_buffer`, `kubememlens_agent_history_buffer_losses_total`, `kubememlens_agent_history_replay_series_total` and `kubememlens_agent_history_replay_removed_total`, absent when the buffer is off.
+- Chart values `agent.historyReplay.enabled` (`true`) and `agent.historyReplay.maxPods` (`256`). Both are optional, so `helm upgrade --reuse-values` keeps working.
+- An [agent skill and an AGENTS.md snippet](docs/agent-skill.md) that tell a coding agent when and how to call KubeMemLens.
+
+### Fixed
+
+- Stop a single slow answer from the Kubernetes authorisation API taking the KubeMemLens API out of service. It showed as `deep evidence is unavailable: request-failed` a few seconds after the API server had recovered.
+- Cut the agent's scan cost on dense Nodes. The agent walked every file of every cgroup directory and registered each small file with the Go network poller. It now walks directories only and reads the files it needs with plain system calls.
+- Order the dashboard's Pods by risk the way `triage` ranks them.
+- Stop calling idle Pods `slab-heavy`.
+
+### Scale
+
+- The local 5,000-container, 30-minute `rc-5000` profile passed on `main` on 1 January 2027: agent memory p95 62.0% and collector memory p95 61.2% of their limits, agent scan p99 719 ms, no restarts, OOM kills or API errors. See the [result record](docs/qualification-results/rc-5000-local-kind-2027-01-01.md). It supports that local profile only.
+
+### Trace extension
+
+The trace extension is built and installed separately and is in no release artefact.
+
+- Update Go to 1.27.5, the Kubernetes modules to 0.37.4, `golang.org/x/sys` to 0.51.0, `golang.org/x/net` to 0.64.0 and the OpenTelemetry trace exporters to 1.48.0 in the trace modules.
+
+### Dependencies
+
+- Build the released binaries and image with Go 1.27.5.
+- Add `github.com/modelcontextprotocol/go-sdk` 1.9.1 and `github.com/google/jsonschema-go` 0.4.4 for the MCP server.
+- Update the Kubernetes modules to 0.37.4, `charm.land/bubbletea/v2` to 2.4.1, `github.com/charmbracelet/x/ansi` to 0.12.2, `github.com/charmbracelet/lipgloss` to 1.1.1, `golang.org/x/sys` to 0.51.0 and `golang.org/x/net` to 0.64.0.
+- Update the OpenTelemetry trace exporters to 1.48.0, which brings OpenTelemetry 1.48.0 and gRPC 1.85.0 as indirect dependencies.
+- Update the pinned GitHub Actions of the CodeQL group and `anchore/sbom-action/download-syft` to 0.24.4, and the `golang` and `busybox` digests in the builders and test fixtures.
+
+### Documentation
+
+- ADRs [0034](docs/adr/0034-one-output-contract-for-machine-readable-output.md) to [0043](docs/adr/0043-price-requested-and-used-memory-from-an-operator-price-file.md): the output contract, triage, the MCP server, containers that are not running, removed-container evidence, history replay, evictions, CPU throttling, Node pressure and cost estimates.
+- New guides for [triage](docs/triage.md), the [MCP server](docs/mcp.md), [output schemas](docs/output-schemas.md), [cost estimates](docs/cost-estimates.md) and the [agent skill](docs/agent-skill.md), and the [agent output threat model](docs/security/agent-output-threat-model.md).
+- The [breaking changes planned for 2.0.0](docs/breaking-changes-2.0.md) and the [2.0.0 plan](docs/roadmap-2.0.md).
+
 ## 1.0.6 - 2026-11-28
 
 Patch release. Candidate and publication gates are recorded in the

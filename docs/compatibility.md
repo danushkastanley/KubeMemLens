@@ -2,10 +2,11 @@
 
 This is the canonical support contract for KubeMemLens. Other documents link here instead of defining their own provider, runtime, availability or retention promises.
 
-The standard `v1.0.6` release provides read-only memory inspection with authenticated
+The standard `v1.1.0` release provides read-only memory inspection with authenticated
 agent writes and tenant-scoped reads. The essential AWS EKS evidence recorded
 for v1.0.0 covers inspection, capture/replay, access isolation, recovery and
-cleanup. v1.0.6 adds no provider, runtime, terminal or scale claim.
+cleanup. v1.1.0 adds no provider, runtime or terminal claim. Its scale claim is
+the local `rc-5000` profile measured again on 1 January 2027.
 [Send feedback through a GitHub issue](https://github.com/danushkastanley/KubeMemLens/issues/new/choose).
 
 Historical provider, scale and terminal evidence remains bound to its recorded
@@ -38,7 +39,7 @@ environment; they are not a current support claim, and their status says
 
 | Profile | v1 contract | Current evidence | Status |
 | --- | --- | --- | --- |
-| Kubernetes API | The three most recent upstream-maintained minor releases on the release decision date. The 28 November 2026 preparation readback confirms 1.35, 1.36 and 1.37. | Required kind lifecycle CI covers all three current minors. Provider evidence records, but does not extend, the exact Kubernetes versions it exercised. | Locally verified |
+| Kubernetes API | Upstream-maintained minor releases whose kind lifecycle lane passes. For v1.1.0 these are 1.35, 1.36 and 1.37. The 1 January 2027 preparation readback shows upstream release branches for 1.36, 1.37 and 1.38, with 1.35 patched until 28 February 2027. Kubernetes 1.38, released on 16 December 2026, is not yet in this contract: no kind node image exists for it, so no lane has run. | Required kind lifecycle CI covers all three current minors. Provider evidence records, but does not extend, the exact Kubernetes versions it exercised. | Locally verified |
 | Deep-mode node base | Linux, cgroup v2, a readable `/sys/fs/cgroup`, DaemonSet scheduling and an enforcing NetworkPolicy-capable CNI. | Parser, walker and chart tests plus the [reviewed provider/runtime matrix](qualification-results/provider-runtime-0.0.1-alpha.3-b878c14/README.md). | Qualified |
 | GKE Standard | COS with containerd and Ubuntu with containerd on amd64 Linux nodes. Support is limited to the exact recorded GKE, image, kernel, runtime and CNI versions. | Reviewed [COS](qualification-results/provider-runtime-0.0.1-alpha.3-b878c14/gke-cos-containerd-amd64/provider-qualification.json) and [Ubuntu](qualification-results/provider-runtime-0.0.1-alpha.3-b878c14/gke-ubuntu-containerd-amd64/provider-qualification.json) lifecycle bundles. | Historical (outside current support scope) |
 | EKS managed nodes | AL2023 with containerd on amd64 managed-node-group Linux nodes. Bottlerocket is not claimed. | Reviewed [AL2023 lifecycle bundle](qualification-results/provider-runtime-0.0.1-alpha.3-b878c14/eks-al2023-containerd-amd64/provider-qualification.json). | Qualified |
@@ -47,7 +48,7 @@ environment; they are not a current support claim, and their status says
 | Self-managed CRI-O | One real amd64 Linux cgroup v2 CRI-O distribution. Recognising a CRI-O cgroup path in a fixture is not qualification. | Reviewed [CRI-O lifecycle bundle](qualification-results/provider-runtime-0.0.1-alpha.3-b878c14/self-managed-crio-amd64/provider-qualification.json). | Historical (outside current support scope) |
 | Shared multi-tenant clusters | Supported only when authenticated agent writes, tenant-scoped reads and adversarial isolation tests pass. | The candidate contains the authenticated boundary, and the adversarial tenant-isolation suite passed on local kind `v1.35.5`, including NetworkPolicy removal. The legacy `v0.0.1-alpha.3` release does not have this boundary. | Locally verified |
 | Collector availability | One best-effort, single-replica, in-memory collector with visible restart, partial, stale and history-loss states. | Automated state, retry, readiness and shutdown tests plus the local kind `v1.35.5` failure harness: API recovery 9s, stale transition 29s, agent recovery 7s, partial-rollout detection 4s, removed-Node recovery 15s and graceful shutdown 5s. Provider timing remains unqualified. | Locally verified |
-| Live scale | Only the live container, node and refresh profile measured and published for the release candidate. Configured store ceilings are rejection bounds, not scale claims. | The [local `rc-5000` record](qualification-results/rc-5000-local-kind-2026-08-26.md) passed with 5,000 containers for 30 minutes on four-Node kind `v1.35.5`. Provider qualification does not turn this local density into a managed-provider scale claim. See the [scale gate](scale-qualification.md). | Locally verified |
+| Live scale | Only the live container, node and refresh profile measured and published for the release candidate. Configured store ceilings are rejection bounds, not scale claims. | The [local `rc-5000` record](qualification-results/rc-5000-local-kind-2027-01-01.md) passed with 5,000 containers for 30 minutes on four-Node kind `v1.37.0`, on the commit before this release's preparation. The [26 August 2026 record](qualification-results/rc-5000-local-kind-2026-08-26.md) on `v1.35.5` remains as history. Provider qualification does not turn this local density into a managed-provider scale claim. See the [scale gate](scale-qualification.md). | Locally verified |
 | Linux terminal UI | xterm 390, Kitty 0.32.2 and Alacritty 0.13.2 on Ubuntu 24.04 arm64 at 80x24, 120x30 and 180x50; tmux 3.4 and OpenSSH 9.6p1 at 120x30. | The reviewed [terminal runtime matrix](qualification-results/terminal-runtime-e631f20/README.md), including 30-minute PTY and Kitty runs. | Qualified |
 | macOS terminal UI | Apple Terminal, Ghostty, iTerm2 and Warp on supported Darwin CLI builds. | The Darwin arm64 PTY lifecycle passed, but no named macOS emulator completed the required real-emulator run. | Qualification required |
 | Release artefacts | Signed CLI archives, a non-root multi-architecture Linux image and an OCI Helm chart, all tied to one immutable release identity. | The immutable [`v1.0.0-rc.1` release](https://github.com/danushkastanley/KubeMemLens/releases/tag/v1.0.0-rc.1) contains six checked archives, per-platform SBOMs, signed checksums, image/chart provenance and the signed candidate manifest. The clean consumer verified the exact image and chart digests through install, test, upgrade, rollback and uninstall. | Qualified |
@@ -58,7 +59,7 @@ KubeMemLens builds with Go 1.27. Darwin archives therefore require macOS 13 or l
 
 [Kubernetes upstream maintains the latest three minor release branches](https://kubernetes.io/releases/). A new minor enters the general KubeMemLens API contract only after the automated kind matrix passes. Provider claims remain limited to their recorded Kubernetes versions unless a separate, explicitly approved requalification widens them. The oldest minor leaves at the next KubeMemLens release after upstream stops maintaining it. Historical provider evidence never extends an upstream end-of-life date.
 
-Kubernetes 1.37 reached GA on 26 August 2026 and is part of the current upstream-maintained window. The 1.35, 1.36 and 1.37 lifecycle lanes must remain green on the frozen candidate commit. This general API window does not widen any version-bound provider claim.
+Kubernetes 1.37 reached GA on 26 August 2026 and is part of the current upstream-maintained window. Kubernetes 1.38 reached GA on 16 December 2026 and enters this contract when a kind lane for it passes; 1.35 leaves at the first KubeMemLens release after 28 February 2027. The 1.35, 1.36 and 1.37 lifecycle lanes must remain green on the frozen candidate commit. This general API window does not widen any version-bound provider claim.
 
 The [Kubernetes 1.37 release audit](kubernetes-1.37-audit.md) records final feature
 defaults and the distinction between runtime compatibility and optional API
