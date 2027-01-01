@@ -71,7 +71,7 @@ read is different, and the default install gains one ClusterRole.
 
 The trace extension is built and installed separately and is in no release artefact.
 
-- Update Go to 1.27.5, the Kubernetes modules to 0.37.4, `golang.org/x/sys` to 0.51.0, `golang.org/x/net` to 0.64.0 and the OpenTelemetry trace exporters to 1.48.0 in the trace modules.
+- Update Go to 1.27.5, the Kubernetes modules to 0.37.4, `golang.org/x/sys` to 0.51.0, `golang.org/x/net` to 0.65.0 and the OpenTelemetry trace exporters to 1.48.0 in the trace modules.
 
 ### Dependencies
 
