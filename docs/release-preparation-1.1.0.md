@@ -20,8 +20,8 @@ not publish a release.
 
 The release adds commands, an MCP server, five snapshot schemas and three
 diagnoses, and removes nothing. Every command, flag and chart value of
-`v1.0.6` still works, no command changes its document for a Pod it could
-already read, and a `v1.0.6` agent, collector or CLI keeps working
+`v1.0.6` still works, no command drops a field from the document of a Pod it
+could already read, and a `v1.0.6` agent, collector or CLI keeps working
 beside a `v1.1.0` one.
 
 The maintainer decided on 31 December 2026 to release `main` as `v1.1.0` before
@@ -175,11 +175,13 @@ clean checkout whose tree (`e089e8d`) is this branch as it stood before this
 section was written, merged with `main` after #603 and with the OpenTelemetry
 update (#598). Three things have changed since: this section; #599, which
 adds the review bot's configuration (`.coderabbit.yaml`) and one line of
-`CLAUDE.md`; and wording corrected after review in the changelog, the support
-contract, `SUPPORT.md`, the security model, the candidate evidence page and
-this record. None of these files is compiled, packaged in a release archive,
-copied into the runtime image or rendered by the chart, so the checks were not
-repeated for them; the link check and the release, support, community, scale,
+`CLAUDE.md`; and wording corrected after review in the changelog, the README,
+`SECURITY.md`, `SUPPORT.md`, the support contract, the security model, the
+roadmap and this record. None of these files is compiled, copied into the
+runtime image or rendered by the chart. `README.md` is copied into each
+release archive as text, and one sentence of it changed; no other of these
+files is packaged. The checks were therefore not repeated for them; the link
+check and the release, support, community, scale,
 terminal and provider contract checks were run again on the final text. The
 machine was kept awake and did not sleep during the run; an earlier run that
 it slept through is discarded.

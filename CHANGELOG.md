@@ -8,17 +8,19 @@ Minor release. Candidate and publication gates are recorded in the
 [release preparation record](docs/release-preparation-1.1.0.md). It adds
 `triage`, a local MCP server for AI agents, post-mortems for Pods that are
 gone, CPU throttling and Node pressure diagnosis, and cost estimates from
-prices you supply. Nothing is removed, and no existing command changes its
-document for a Pod it could already read. Read "Changed" before upgrading:
+prices you supply. Nothing is removed, and no command drops a field from the
+document of a Pod it could already read; that document can gain optional
+fields, such as `cpuThrottling`, and a different diagnosis. Read "Changed"
+before upgrading:
 some output that scripts may read is different, and the default install gains
 one ClusterRole. Read "Deprecated" for what 2.0.0 will change.
 
 ### Security
 
-- Keep tenant-chosen text out of what an AI agent reads as KubeMemLens speaking. Names, owner references, runtime classes and termination reasons are chosen by whoever deploys a workload, and six sentences of a Pod explanation carried them. Those sentences now use fixed wording, and a name, kind or reason that is not a plain Kubernetes name is written as the empty string with a caveat. See the [agent output threat model](docs/security/agent-output-threat-model.md).
+- Keep tenant-chosen text out of what an AI agent reads as KubeMemLens speaking. Names, owner references, runtime classes and termination reasons are chosen by whoever deploys a workload, and six sentences of a Pod explanation carried them. Those sentences now use fixed wording. In JSON and YAML documents and in MCP results, a name, kind or reason that is not a plain Kubernetes name is written as the empty string with a caveat; text output for people still shows the value, with terminal control characters replaced. See the [agent output threat model](docs/security/agent-output-threat-model.md).
 - Update Go to 1.27.5 across all three modules and pinned builders, and `golang.org/x/net` to 0.64.0, for six advisories that govulncheck reports as reachable: GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. No exploit has been reproduced in KubeMemLens.
 - Update the OpenTelemetry trace exporters, indirect dependencies of the collector through `k8s.io/apiserver`, to 1.48.0 for GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937 and GHSA-g3pw-h497-xqr9. govulncheck reports none of them as reachable.
-- Refuse a volume read before taking the volume read slot. A caller with no right to read a Pod's or workload's volumes was sometimes answered `429`, "a volume read is already in progress", which hid the refusal and told them that someone else was reading. They now get `403`.
+- Refuse a volume read before taking the volume read slot. A caller with no right to read the Pod or the workload itself was sometimes answered `429`, "a volume read is already in progress", which hid the refusal and told them that someone else was reading. They now get `403`. The checks on what is read after that, such as listing a workload's Pods or reading a claim, still run once the slot is held, so a caller who fails only one of those can still be answered `429` while another read is in progress.
 
 ### Changed
 
@@ -32,7 +34,7 @@ one ClusterRole. Read "Deprecated" for what 2.0.0 will change.
 - The agent reads `cpu.max`, `cpu.stat` and `cpu.pressure` beside the memory files, and the Node's memory, CPU and I/O pressure from the root cgroup it already mounts. No RBAC rule or host mount changes.
 - The agent keeps a bounded copy of its Node's recent Pod history and of removed-container records in memory, on by default (`agent.historyReplay.enabled`), so that a restarted collector can be given them back. The history buffer is bounded by the collector's history window, 256 Pods and 16 MiB of estimated size.
 - The chart sets `GOMEMLIMIT` to 65% of the container memory limit for the agent and for the collector: 83 MiB and 166 MiB at the default limits. The agent's was 90% and the collector had none. With a custom limit the value follows it.
-- The collector keeps up to 2,000 removed-container records, 8 MiB by estimate, for one hour after removal. `status` reports them.
+- The collector keeps up to 2,000 removed-container records, 8 MiB by estimate. Reads stop returning a record one hour after its removal, and the collector deletes it from memory at the next agent post after that. `status` reports them.
 - The collector stays ready through one failed check of the Kubernetes authorisation API and withdraws readiness after two in a row, 10 to 22 seconds after a fault begins. One slow answer used to take the KubeMemLens API out of service for several seconds. Every request is still authorised by its own review.
 - A list read that the collector cannot fit in one response is read again at half the page size, down to 25 items, before it fails. This applies to Pods, Pod summaries, containers, workloads and Nodes.
 - `top --sort-by rss` and `replay -o` (or `--output`) still work and now print a deprecation warning on stderr. Use `--sort-by anon` and `replay --export-file`. See "Deprecated".
@@ -47,8 +49,8 @@ Everything here still works in 1.1.0 and changes in 2.0.0. The [list of breaking
 - `top --sort-by rss`: use `--sort-by anon`. 2.0.0 rejects `rss` as an unknown sort field.
 - `replay -o <file>` (or `--output`) for the legacy export: use `--export-file <file>`. In 2.0.0 `-o` selects an output format, as on other commands. See [deprecated interfaces](docs/compatibility.md#deprecated-interfaces).
 - The `-o json` and `-o yaml` documents of `top`, `explain`, `recommend`, `volumes`, `status`, `doctor`, `version`, `history node`, `history trends`, `replicas` and `session`: in 2.0.0 each moves inside one envelope, with today's document unchanged under `data`. `triage`, `schema` and the MCP tools already use the envelope.
-- Failures with `-o json` or `-o yaml`: in 2.0.0 a failed command prints an `Error` document with a `code` on stdout, where 1.x prints text on stderr only. Check the exit status before reading stdout.
-- Exit status 1 for every failure: in 2.0.0 failures exit 2 (usage), 3 (access), 4 (not found), 5 (evidence unavailable) or 6 (`doctor` checks failed), and 1 remains for internal failures. A script that tests zero against non-zero does not change.
+- Failures with `-o json` or `-o yaml`: in 2.0.0 a failed command prints an `Error` document with a `code` on stdout. In 1.x most commands print text on stderr only; a failed `status -o json` prints its report with an `error` field, and `triage`, `schema` and the MCP tools already print the `Error` document. Check the exit status before reading stdout.
+- Exit status 1 for every failure: in 2.0.0 failures exit 2 (usage), 3 (access), 4 (not found), 5 (evidence unavailable) or 6 (`doctor` checks failed), and 1 remains for internal failures. `triage` and `schema` already use these statuses. A script that tests zero against non-zero does not change.
 - Exit status 130 on SIGTERM: in 2.0.0 SIGTERM exits 143, and 130 remains for SIGINT.
 
 ### Added

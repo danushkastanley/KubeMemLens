@@ -52,8 +52,9 @@ Some requests are already covered by `v1.1.0`:
 
 - Machine-readable `explain`, `recommend`, `top`, `node`, `volumes` and
   `history trends` output; see the [explanation schema](explanation-schema.md).
-  `history pod` prints text only; the MCP history tool returns the same points
-  as a `PodMemoryHistory` document.
+  `history pod` prints text only. The MCP history tool returns a
+  `PodMemoryHistory` document with at most 30 points for each of the three
+  most recent instances, so it can show less than `history pod` prints.
 - One ranked list of findings with `triage`, and the same evidence for AI
   agents through the [MCP server](mcp.md).
 - A Prometheus/OpenMetrics resource with cardinality guardrails; see

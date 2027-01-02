@@ -158,8 +158,10 @@ overlapping kernel and writeback detail, is in
 Measured results:
 
 - **5,000 containers on four-node kind for 30 minutes:** agent p95 about
-  79 MiB, collector p95 about 157 MiB, 0% CPU throttling, CLI p95 832 ms. See
-  the [recorded result](docs/qualification-results/rc-5000-local-kind-2027-01-01.md).
+  79 MiB, collector p95 about 157 MiB, 0% CPU throttling, CLI p95 832 ms.
+  Measured on commit `0a8b090`, before three later changes to the collector in
+  `v1.1.0` that were not run at this scale. See the
+  [recorded result](docs/qualification-results/rc-5000-local-kind-2027-01-01.md).
 - **Idle single-node kind with v1.0.2:** about 12 MiB for the agent and 16 MiB
   for the collector, as charged by their own cgroups.
 

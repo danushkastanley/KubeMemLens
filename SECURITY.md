@@ -103,15 +103,21 @@ Explanations no longer carry tenant-chosen text in sentences. Container names,
 owner references, runtime classes and termination reasons are chosen by whoever
 deploys a workload, and six sentences of a Pod explanation repeated them, so an
 AI agent could read such text as KubeMemLens speaking. The sentences use fixed
-wording, and a name, kind or reason that is not a plain Kubernetes name is
-written as the empty string with a caveat. The
+wording. In JSON and YAML documents and in MCP results, a name, kind or reason
+that is not a plain Kubernetes name is written as the empty string with a
+caveat. Text output for people still shows the value, with terminal control
+characters replaced, so this does not protect an agent that reads text output.
+The
 [agent output threat model](docs/security/agent-output-threat-model.md) records
 the rules.
 
-A caller with no right to read a Pod's or workload's volumes is refused with
+A caller with no right to read the Pod or the workload itself is refused with
 `403` before the collector takes its single volume read slot. Such a caller was
 sometimes answered `429`, which hid the refusal and told them that another
-caller was reading.
+caller was reading. The checks on what is read after that, such as listing a
+workload's Pods or reading a claim, still run once the slot is held: a caller
+who fails only one of those gets `403` when the slot is free and can still get
+`429` while another read is in progress.
 
 Installed v1.0.6 binaries and its immutable artefacts are unchanged. The
 [changelog](CHANGELOG.md) lists each change, and the

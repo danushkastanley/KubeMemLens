@@ -6,7 +6,8 @@ The standard `v1.1.0` release provides read-only memory inspection with authenti
 agent writes and tenant-scoped reads. The essential AWS EKS evidence recorded
 for v1.0.0 covers inspection, capture/replay, access isolation, recovery and
 cleanup. v1.1.0 adds no provider, runtime or terminal claim. Its scale claim is
-the local `rc-5000` profile measured again on 1 January 2027.
+the local `rc-5000` profile measured again on 1 January 2027, on commit
+`0a8b090`; the live scale row below says what that run does not cover.
 [Send feedback through a GitHub issue](https://github.com/danushkastanley/KubeMemLens/issues/new/choose).
 
 Historical provider, scale and terminal evidence remains bound to its recorded
