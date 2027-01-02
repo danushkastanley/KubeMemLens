@@ -146,3 +146,36 @@ func TestNoReadGivesAV106ReaderAFieldItDoesNotKnow(t *testing.T) {
 		t.Errorf("%d fields added since v1.0.6 are shown by no route at the current schema, so this test does not cover them: %s", len(uncovered), strings.Join(readerfields.Sorted(uncovered), ", "))
 	}
 }
+
+// TestTheOtherReadsHaveGainedNoFieldSinceV106 covers the documents the test
+// above does not read: trends, trend context, replica baselines, topology,
+// Node context history, metrics and Pod volumes. None is given a schema view,
+// which is sound only while its types have every field they had at v1.0.6 and
+// no more. A field added to one of them fails here, and needs a view before an
+// older CLI can read the document again.
+func TestTheOtherReadsHaveGainedNoFieldSinceV106(t *testing.T) {
+	known := readerfields.V106()
+	for name, document := range map[string]any{
+		"workload trends":        memoryHistoryResource{},
+		"workload trend context": memoryHistoryContextResource{},
+		"replica baseline":       replicaResource{},
+		"Node topology":          api.NodeMemoryTopology{},
+		"Node context history":   api.NodeContextHistory{},
+		"metrics":                api.Metrics{},
+		"Pod volumes":            api.PodVolumeContext{},
+	} {
+		if added := readerfields.Added(known, document); len(added) > 0 {
+			t.Errorf("%s has fields a v1.0.6 reader refuses and no schema view: %s", name, strings.Join(readerfields.Sorted(added), ", "))
+		}
+	}
+	// Workload volumes carry the workload's snapshot, which api.SnapshotView
+	// projects as it does for the workload list read above. Anything added
+	// outside that snapshot has no view.
+	outside := readerfields.Added(known, api.WorkloadVolumeContext{})
+	for field := range readerfields.Added(known, api.WorkloadSnapshot{}) {
+		delete(outside, field)
+	}
+	if len(outside) > 0 {
+		t.Errorf("workload volumes have fields outside the workload snapshot that a v1.0.6 reader refuses: %s", strings.Join(readerfields.Sorted(outside), ", "))
+	}
+}

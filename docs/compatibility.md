@@ -296,6 +296,13 @@ contributor. The `v1.0.6` CLI asks for schema 8: its `doctor`, `status`,
 `top`, `explain pod`, `recommend pod` and `history pod` read a `v1.1.0`
 collector as they read a `v1.0.6` one.
 
+A request with no `X-KubeMemLens-Snapshot-Schema` header is served as a schema
+1 reader, on every read of both APIs. `kubectl get --raw` sends no header, so
+it shows none of the fields above and no `store.nodeContext`; use
+`kubectl memlens status -o json`, or send the header, to see them. Before
+`v1.1.0` the collector's own `/api/v1/nodes` and `/api/v1/debug/store` ignored
+the header and always gave the newest document.
+
 ### Listing removed Pods
 
 A list of Pods with `removed=true` returns the removed Pods of the scope whose

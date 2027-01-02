@@ -409,6 +409,123 @@
   "source",
   "windowNanoseconds"
  ],
+ "changemarkers.Context": [
+  "changes",
+  "history",
+  "schemaVersion"
+ ],
+ "changemarkers.Marker": [
+  "at",
+  "clock",
+  "container",
+  "count",
+  "kind",
+  "owners",
+  "previousUID",
+  "resizeState",
+  "revision",
+  "sourceUID",
+  "subject",
+  "uncertain",
+  "until"
+ ],
+ "changemarkers.Object": [
+  "apiVersion",
+  "kind",
+  "name",
+  "namespace",
+  "uid"
+ ],
+ "changemarkers.Report": [
+  "end",
+  "events",
+  "markers",
+  "observedAt",
+  "request",
+  "schemaVersion",
+  "start",
+  "truncated",
+  "uid"
+ ],
+ "extension.memoryHistoryContextResource": [
+  "apiVersion",
+  "context",
+  "kind",
+  "metadata"
+ ],
+ "extension.memoryHistoryResource": [
+  "apiVersion",
+  "history",
+  "kind",
+  "metadata"
+ ],
+ "extension.replicaResource": [
+  "apiVersion",
+  "baseline",
+  "kind",
+  "metadata",
+  "requested"
+ ],
+ "memoryhistory.Point": [
+  "at",
+  "bytes",
+  "sampledAt",
+  "state"
+ ],
+ "memoryhistory.Query": [
+  "end",
+  "metric",
+  "source",
+  "start",
+  "stepNanos"
+ ],
+ "memoryhistory.Report": [
+  "completeness",
+  "query",
+  "reason",
+  "receivedAt",
+  "schemaVersion",
+  "selection",
+  "series",
+  "state"
+ ],
+ "memoryhistory.Request": [
+  "container",
+  "name",
+  "namespace",
+  "scope",
+  "workloadKind"
+ ],
+ "memoryhistory.Selection": [
+  "request",
+  "resolvedAt",
+  "revision",
+  "targets",
+  "uid"
+ ],
+ "memoryhistory.Series": [
+  "completeness",
+  "freshForNanos",
+  "freshness",
+  "metric",
+  "origin",
+  "points",
+  "resolutionNanos",
+  "sampleClock",
+  "source",
+  "target"
+ ],
+ "memoryhistory.Target": [
+  "container",
+  "containerID",
+  "namespace",
+  "node",
+  "nodeUID",
+  "pod",
+  "podCreatedAt",
+  "podUID",
+  "startedAt"
+ ],
  "memorytopology.Distribution": [
   "estimatedExcessBytes",
   "fractionSpread",
@@ -825,6 +942,59 @@
   "memory",
   "startedAt",
   "swap"
+ ],
+ "replicabaseline.Comparison": [
+  "candidate",
+  "confidence",
+  "difference",
+  "distribution",
+  "method",
+  "metric",
+  "modifiedScore",
+  "omittedReferences",
+  "outlier",
+  "referenceUIDs",
+  "state",
+  "unit"
+ ],
+ "replicabaseline.Distribution": [
+  "mad",
+  "maximum",
+  "median",
+  "minimum"
+ ],
+ "replicabaseline.Exclusion": [
+  "peer",
+  "reason"
+ ],
+ "replicabaseline.HistoryWindow": [
+  "endedAt",
+  "samples",
+  "startedAt"
+ ],
+ "replicabaseline.MetricOmission": [
+  "peerUID",
+  "reason"
+ ],
+ "replicabaseline.PeerReport": [
+  "capturedAt",
+  "comparisons",
+  "deltaStartedAt",
+  "excludedReferences",
+  "exclusion",
+  "history",
+  "peer",
+  "revision",
+  "shape",
+  "stableSince"
+ ],
+ "replicabaseline.Report": [
+  "caveats",
+  "observedAt",
+  "peers",
+  "policyVersion",
+  "schemaVersion",
+  "workload"
  ],
  "volumecontext.Condition": [
   "accessMode",
