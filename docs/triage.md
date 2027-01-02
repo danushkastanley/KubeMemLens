@@ -6,7 +6,7 @@ read of the scope, diagnoses every Pod the way [`explain pod`](explanation-schem
 does, and lists the Pods that need attention, worst first. Healthy Pods are
 counted, not listed.
 
-`triage` was added after `v1.0.6`, so that release does not have it. The design
+`triage` was added in `v1.1.0`; `v1.0.6` and earlier do not have it. The design
 is [ADR 0035](adr/0035-rank-memory-findings-across-a-scope-with-triage.md).
 
 ```sh

@@ -50,10 +50,10 @@ cache, tmpfs/shared memory and other, so you can tell a real leak from cache.
    ```
 
    Or install a release archive on macOS or Linux (Windows archives are on the
-   [release page](https://github.com/danushkastanley/KubeMemLens/releases/tag/v1.0.6)):
+   [release page](https://github.com/danushkastanley/KubeMemLens/releases/tag/v1.1.0)):
 
    ```sh
-   VERSION=1.0.6
+   VERSION=1.1.0
    OS=$(uname -s | tr '[:upper:]' '[:lower:]')
    ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
    curl -fsSLO "https://github.com/danushkastanley/KubeMemLens/releases/download/v${VERSION}/kube-memlens_${VERSION}_${OS}_${ARCH}.tar.gz"
@@ -75,7 +75,7 @@ cache, tmpfs/shared memory and other, so you can tell a real leak from cache.
    ```sh
    helm upgrade --install kube-memlens \
      oci://ghcr.io/danushkastanley/charts/kube-memlens \
-     --version 1.0.6 \
+     --version 1.1.0 \
      --namespace kube-memlens \
      --create-namespace
    ```
@@ -158,8 +158,10 @@ overlapping kernel and writeback detail, is in
 Measured results:
 
 - **5,000 containers on four-node kind for 30 minutes:** agent p95 about
-  63 MiB, collector p95 about 160 MiB, 0% CPU throttling, CLI p95 464 ms. See
-  the [recorded result](docs/qualification-results/rc-5000-local-kind-2026-08-26.md).
+  79 MiB, collector p95 about 157 MiB, 0% CPU throttling, CLI p95 832 ms.
+  Measured on commit `0a8b090`, before three later changes to the collector in
+  `v1.1.0` that were not run at this scale. See the
+  [recorded result](docs/qualification-results/rc-5000-local-kind-2027-01-01.md).
 - **Idle single-node kind with v1.0.2:** about 12 MiB for the agent and 16 MiB
   for the collector, as charged by their own cgroups.
 
@@ -197,6 +199,7 @@ cluster-wide grants, revocation and verification.
 ## Supported environments
 
 - **Kubernetes:** 1.35, 1.36 and 1.37, covered by kind lifecycle tests in CI.
+  1.38 is not yet covered; see the [support contract](docs/compatibility.md).
 - **Provider support:** AWS EKS managed Linux nodes with AL2023, containerd and
   amd64. Other providers and self-managed clusters may work but are outside the
   current support scope.
@@ -631,15 +634,15 @@ See the [tenant-scoped read runbook](docs/runbooks/tenant-scoped-reads.md) for e
 
 ## Roadmap
 
-Planned next, in order. Each release reuses the same agent and permissions and
-stays read-only. See the [roadmap](docs/roadmap.md) for details.
+`v1.1.0` delivers what was planned for `v1.1.0` to `v1.5.0`: `triage`, a local
+MCP server, post-mortems, CPU throttling, Node pressure and cost estimates.
+Planned next, reusing the same agent and permissions and staying read-only:
 
-- `v1.1.0`: versioned JSON for every command and a local MCP server for AI
-  agents and scripts.
-- `v1.2.0`: OOMKill and eviction post-mortems.
-- `v1.3.0`: CPU throttling diagnosis.
-- `v1.4.0`: node pressure from PSI.
-- `v1.5.0`: right-sizing with cost estimates.
+- `v2.0.0`: one versioned JSON envelope, typed errors and exit statuses for
+  every command. It is a breaking change for scripts; see the
+  [list of changes](docs/breaking-changes-2.0.md).
+
+See the [roadmap](docs/roadmap.md) for details.
 
 ## Non-Goals
 
