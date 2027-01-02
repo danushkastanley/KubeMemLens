@@ -74,6 +74,32 @@ class ProductionCLITest(unittest.TestCase):
         doctor_call=next(args for args in self.calls if 'doctor' in args)
         self.assertEqual(self.tolerated[tuple(doctor_call)],(1,))
 
+    def test_failed_doctor_reports_mapping_counts_and_nothing_else_from_the_report(self):
+        self.doctor['checks']=[{'name':'mapping coverage','status':'warn','message':'mapped 30 of 32 in private-namespace'}]
+        self.doctor['mapping']={'containers':32,'mapped':30,'unmapped':2,'note':'private-note'}
+        with self.assertRaises(ContractError) as raised:verify(self.execution,self.read)
+        message=str(raised.exception)
+        self.assertIn('mapping coverage=warn',message)
+        self.assertIn('32 container cgroups, 30 mapped, 2 unmapped',message)
+        self.assertNotIn('private',message)
+
+    def test_failed_doctor_with_no_containers_says_so(self):
+        self.doctor['checks']=[{'name':'mapping coverage','status':'warn','message':'x'}]
+        self.doctor['mapping']={'containers':0,'mapped':0,'unmapped':0}
+        with self.assertRaises(ContractError) as raised:verify(self.execution,self.read)
+        self.assertIn('0 container cgroups, 0 mapped, 0 unmapped',str(raised.exception))
+
+    def test_failed_doctor_with_malformed_mapping_keeps_the_check_names(self):
+        for mapping in (None,'private',{'containers':'private','mapped':1,'unmapped':0},{'containers':True,'mapped':1,'unmapped':0},{'containers':-1,'mapped':1,'unmapped':0}):
+            self.setUp()
+            self.doctor['checks']=[{'name':'mapping coverage','status':'warn','message':'x'}]
+            self.doctor['mapping']=mapping
+            with self.subTest(mapping=mapping),self.assertRaises(ContractError) as raised:verify(self.execution,self.read)
+            message=str(raised.exception)
+            self.assertIn('mapping coverage=warn',message)
+            self.assertIn('mapping counts not reported',message)
+            self.assertNotIn('private',message)
+
     def test_doctor_without_a_report_fails_as_a_contract_error(self):
         self.doctor_text='connection refused'
         with self.assertRaises(ContractError) as raised:verify(self.execution,self.read)
