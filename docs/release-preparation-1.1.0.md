@@ -10,7 +10,7 @@ not publish a release.
 | --- | --- |
 | Target stable version | `v1.1.0` |
 | Proposed candidate | `v1.1.0-rc.1`; exact-tag approval remains required |
-| Implementation baseline | `main` after #601: 105 pull requests merged since `v1.0.6` (#467 to #601), plus this update |
+| Implementation baseline | `main` after #603: 109 pull requests merged since `v1.0.6` (#467 to #603), plus this update |
 | Candidate source | Must be the final reviewed preparation commit merged to `main` |
 | Publication | No candidate or stable release published |
 | Rollback reference | Published `v1.0.6` |
@@ -60,6 +60,12 @@ The [changelog](../CHANGELOG.md) lists every user-visible change. In groups:
   this update found that the collector had refused replayed removed records
   carrying a CPU delta since snapshot schema 12 merged; #601 fixes that before
   any release carried it.
+- **Older CLIs.** The upgrade check for this update found that the published
+  `v1.0.6` CLI could not read a `v1.1.0` collector: its `doctor` refused the
+  removed-record block in the cluster status, and the Node list, Pod history
+  and Node analysis carried other fields it does not know. #603 leaves them
+  out for a reader below the schema that introduced them, on both read APIs,
+  before any release carried the fault.
 - **CPU throttling.** Snapshot schema 12 and `cpu-throttled` (#556 to #559),
   ADR 0041.
 - **Node pressure.** Snapshot schema 13, `explain node` and the `triage`
@@ -84,8 +90,9 @@ The [changelog](../CHANGELOG.md) lists every user-visible change. In groups:
   harness is a test tool and is in no release artefact.
 - **Checks.** CodeQL on every pull request (#499), verifiers that fail when
   they crash under bash 3.2 (#537), offline chart validation (#575), the
-  OOM-kill post-mortem fixture (#553), the soak's namespace removal (#596) and
-  mapping counts in the Node qualification's `doctor` failure (#600).
+  OOM-kill post-mortem fixture (#553), the soak's namespace removal (#596),
+  mapping counts in the Node qualification's `doctor` failure (#600) and the
+  reason in its terminal capture failure (#602).
 
 ## Compatibility and rollback
 
@@ -126,7 +133,11 @@ Mixed versions during an upgrade or rollback, from ADRs 0037 and 0039 to 0042:
 - A `v1.1.0` agent posts at the schema a `v1.0.6` collector offers.
 - A `v1.1.0` collector accepts schema 8 from a `v1.0.6` agent; those Nodes
   report no not-running containers, CPU evidence, pressure or replay.
-- A `v1.0.6` CLI gets responses projected to its own schema.
+- A `v1.0.6` CLI gets responses projected to its own schema (#603): its
+  `doctor`, `status`, `top`, `explain`, `recommend pod` and `history pod` read
+  a `v1.1.0` collector as they read a `v1.0.6` one.
+- A request with no schema header, such as `kubectl get --raw`, is served as
+  a schema 1 reader on every read.
 - After a collector rollback, a post at a newer schema is refused once and the
   agent renegotiates.
 
