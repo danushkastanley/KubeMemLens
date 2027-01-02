@@ -1,0 +1,4546 @@
+{
+  "schemaVersion": 1,
+  "orchestrationOutcome": "completed",
+  "completedAt": "2027-01-01T15:34:02Z",
+  "samplingFailureProbe": "none",
+  "disruptionOperational": {
+    "unexplainedRestarts": 0,
+    "oomKills": 0
+  },
+  "workloadReplacement": {
+    "expectedPods": 10,
+    "observedPods": 10,
+    "residentContainersBefore": 5000,
+    "residentContainersAfter": 5000
+  },
+  "profile": {
+    "id": "rc-5000",
+    "digest": "sha256:37fe361b28f93095e96ed2990d6ff7de0c53a1149d8b2593bb6b56b8c19a0d62"
+  },
+  "workload": {
+    "containers": 5000,
+    "containersPerPod": 50,
+    "creationBatchPods": 10,
+    "steadyStateSeconds": 1800,
+    "sampleIntervalSeconds": 30,
+    "agentInterval": "5s",
+    "image": "public.ecr.aws/docker/library/busybox@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028",
+    "canaryMiB": 256
+  },
+  "samples": [
+    {
+      "phase": "steady",
+      "elapsedSeconds": 0,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 524,
+      "tuiLatencyMilliseconds": 612,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 239.619,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 3928659,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.60571289,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236920832
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 11515611,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.46891785,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 125874176
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 113
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 30,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 705,
+      "tuiLatencyMilliseconds": 613,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 239.478,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 10301819,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61950684,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 239443968
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 14676221,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.62608337,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 168062976
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 112
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 60,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 634,
+      "tuiLatencyMilliseconds": 615,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 283.666,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 18056851,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61160278,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 239271936
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 18350666,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.39550781,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 106168320
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 133
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 90,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 584,
+      "tuiLatencyMilliseconds": 617,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 254.129,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 23089535,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.57266235,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 227307520
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 21133306,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.37512207,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 100696064
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 111
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 120,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 596,
+      "tuiLatencyMilliseconds": 611,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 249.699,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 29099913,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58889771,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235618304
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 24401894,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.5221405,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 140161024
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 131
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 150,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 850,
+      "tuiLatencyMilliseconds": 621,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 256.25,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 35203847,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58963013,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236003328
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 27614199,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.62132263,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 166785024
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 118
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 180,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 691,
+      "tuiLatencyMilliseconds": 682,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 440.687,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 41424805,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58554077,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 234991616
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 30920169,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.52738953,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 141570048
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 113
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 210,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 728,
+      "tuiLatencyMilliseconds": 615,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 287.327,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 47195428,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58145142,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 232636416
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 34160872,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.43959045,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 118001664
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 132
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 240,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 641,
+      "tuiLatencyMilliseconds": 607,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 308.476,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 55544501,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58914185,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 234307584
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 38262187,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.4513092,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 121147392
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 152
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 270,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 832,
+      "tuiLatencyMilliseconds": 643,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 490.007,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 62922480,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61282349,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 239894528
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 41960130,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.29972839,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 80457728
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 118
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 300,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 545,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 230.803,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 68419326,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58041382,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 232587264
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 45111549,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.37181091,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 99807232
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 117
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 330,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 778,
+      "tuiLatencyMilliseconds": 620,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 289.372,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 74583598,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.62030029,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 239910912
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 48320004,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.54478455,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 146239488
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 187
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 360,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 655,
+      "tuiLatencyMilliseconds": 615,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 317.597,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 82658159,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.60250854,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 237408256
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 52307479,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.50311279,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 135053312
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 144
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 390,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 601,
+      "tuiLatencyMilliseconds": 607,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 245.688,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 89524072,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59619141,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236589056
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 55856684,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59225464,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 158982144
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 144
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 420,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 634,
+      "tuiLatencyMilliseconds": 612,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 265.718,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 96056364,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59735107,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236838912
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 59100645,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.48982239,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 131485696
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 120
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 450,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 593,
+      "tuiLatencyMilliseconds": 664,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 282.531,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 102186838,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58938599,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235470848
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 62399112,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.39154053,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 105103360
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 113
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 480,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 677,
+      "tuiLatencyMilliseconds": 609,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 236.079,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 108262936,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61746216,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 239689728
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 65517983,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.39820862,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 106893312
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 110
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 510,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 655,
+      "tuiLatencyMilliseconds": 605,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 237.413,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 114142820,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.5864563,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 217473024
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 68638168,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.49420166,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 132661248
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 109
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 540,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 562,
+      "tuiLatencyMilliseconds": 606,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 242.756,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 120484543,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58773804,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 233062400
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 71761998,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.4841156,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 129953792
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 118
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 570,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 744,
+      "tuiLatencyMilliseconds": 790,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 491.346,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 127169662,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58761597,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235384832
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 75263723,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.5247345,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 140857344
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 155
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 600,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 701,
+      "tuiLatencyMilliseconds": 662,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 382.746,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 134364438,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61740112,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 239439872
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 79021535,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.31118774,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 83533824
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 117
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 630,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 649,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 307.241,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 141323790,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58828735,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 234848256
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 82547951,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.49668884,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 133328896
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 113
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 660,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 555,
+      "tuiLatencyMilliseconds": 605,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 252.971,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 147553767,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58734131,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235585536
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 85840988,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.51210022,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 137465856
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 109
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 690,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 635,
+      "tuiLatencyMilliseconds": 616,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 246.122,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 153150815,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58651733,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235270144
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 88808581,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.52755737,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 141615104
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 111
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 720,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 658,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 271.072,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 159758149,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59030151,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235954176
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 92239322,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.50352478,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 135163904
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 110
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 750,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 725,
+      "tuiLatencyMilliseconds": 625,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 397.145,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 166116516,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58779907,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235634688
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 95689232,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59713745,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 160292864
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 131
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 780,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 915,
+      "tuiLatencyMilliseconds": 647,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 715.625,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 180286659,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.60665894,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 238981120
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 100847565,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.52648926,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 141328384
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 125
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 810,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 862,
+      "tuiLatencyMilliseconds": 618,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 423.333,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 186541350,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58734131,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236195840
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 103938255,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.50469971,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 135479296
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 120
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 840,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 607,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 294.661,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 193438679,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59033203,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235958272
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 107372335,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.44825745,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 120328192
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 116
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 870,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 589,
+      "tuiLatencyMilliseconds": 607,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 443.332,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 200274793,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61779785,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 238452736
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 110777979,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.48083496,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 129073152
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 106
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 900,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 681,
+      "tuiLatencyMilliseconds": 607,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 252.227,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 205935832,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.62075806,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 240402432
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 113887365,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.54785156,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 147062784
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 106
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 930,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 565,
+      "tuiLatencyMilliseconds": 605,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 264.267,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 211626166,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59545898,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235864064
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 116807582,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.41220093,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 110649344
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 135
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 960,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 741,
+      "tuiLatencyMilliseconds": 628,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 409.959,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 219153636,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59515381,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236486656
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 120732404,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.30169678,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 80986112
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 133
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 990,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 567,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 284.155,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 224808916,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.57858276,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 227721216
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 123866515,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61155701,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 164163584
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 110
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1020,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 612,
+      "tuiLatencyMilliseconds": 611,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 285.353,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 231102562,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58789062,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 233590784
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 127174175,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.51683044,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 138735616
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 118
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1050,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 586,
+      "tuiLatencyMilliseconds": 611,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 272.726,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 236951062,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.5869751,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235565056
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 130261845,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.55284119,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 148402176
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 114
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1080,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 581,
+      "tuiLatencyMilliseconds": 609,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 260.615,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 243170009,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58789062,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 233713664
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 133413464,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.64263916,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 172507136
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 111
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1110,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 599,
+      "tuiLatencyMilliseconds": 618,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 289.088,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 248789209,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59451294,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236195840
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 136466452,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.53401184,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 143347712
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 116
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1140,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 584,
+      "tuiLatencyMilliseconds": 606,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 260.338,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 254413777,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58843994,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 233398272
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 139466314,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.53965759,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 144863232
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 117
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1170,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 627,
+      "tuiLatencyMilliseconds": 784,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 719.423,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 262749503,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61444092,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 240607232
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 143696354,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.5259552,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 141185024
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 134
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1200,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 641,
+      "tuiLatencyMilliseconds": 605,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 255.431,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 270055578,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61340332,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 240070656
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 147293308,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.49946594,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 134074368
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 122
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1230,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 655,
+      "tuiLatencyMilliseconds": 648,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 475.694,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 279155658,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58639526,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235319296
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 152603221,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59182739,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 158867456
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 115
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1260,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 628,
+      "tuiLatencyMilliseconds": 609,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 320,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 286114378,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61178589,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 237273088
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 156108383,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.41027832,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 110133248
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 111
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1290,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 624,
+      "tuiLatencyMilliseconds": 617,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 381.053,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 293693373,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.5871582,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 230744064
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 160434144,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.48384094,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 129880064
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 119
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1320,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 578,
+      "tuiLatencyMilliseconds": 607,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 329.473,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 300355821,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59069824,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236130304
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 163834589,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.56665039,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 152109056
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 157
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1350,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 610,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 275.395,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 308245519,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58782959,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 227565568
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 167590730,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.45237732,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 121434112
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 156
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1380,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 656,
+      "tuiLatencyMilliseconds": 619,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 327.563,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 315536110,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61447144,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 238182400
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 170771481,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.41992188,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 112721920
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 118
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1410,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 642,
+      "tuiLatencyMilliseconds": 616,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 425.286,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 325605219,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59848022,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 237207552
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 175328458,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.50984192,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 136859648
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 151
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1440,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 574,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 271.323,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 330557947,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59542847,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 236228608
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 178120879,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.42930603,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 115240960
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 127
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1470,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 547,
+      "tuiLatencyMilliseconds": 612,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 278.825,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 337339276,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58709717,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235696128
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 181476451,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.60450745,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 162271232
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 128
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1500,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 589,
+      "tuiLatencyMilliseconds": 609,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 285.465,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 344079369,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59899902,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 237420544
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 184866224,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.50177002,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 134692864
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 114
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1530,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 622,
+      "tuiLatencyMilliseconds": 610,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 353.583,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 350138117,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61810303,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 244871168
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 188085734,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.49909973,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 133976064
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 115
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1560,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 658,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 406.511,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 357131268,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.6206665,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 240095232
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 191322197,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.54089355,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 145195008
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 118
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1590,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 581,
+      "tuiLatencyMilliseconds": 747,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 233.455,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 362861901,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.62002563,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 240943104
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 194526917,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.50706482,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 136114176
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 105
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1620,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 566,
+      "tuiLatencyMilliseconds": 605,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 333.007,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 369268093,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59872437,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 237318144
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 197744194,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.39137268,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 105058304
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 113
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1650,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 617,
+      "tuiLatencyMilliseconds": 608,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 359.582,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 379543379,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.58633423,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 235368448
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 201225711,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.4972229,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 133472256
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 126
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1680,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 790,
+      "tuiLatencyMilliseconds": 624,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 346.761,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 386677318,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.60440063,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 238764032
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 204731904,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.55609131,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 149274624
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 111
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1710,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 597,
+      "tuiLatencyMilliseconds": 609,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 312.687,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 393648700,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61630249,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 238149632
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 208068132,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.52545166,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 141049856
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 112
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1740,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 565,
+      "tuiLatencyMilliseconds": 604,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 259.774,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 399745009,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61849976,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 244027392
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 211187050,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.53036499,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 142368768
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 108
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1770,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 584,
+      "tuiLatencyMilliseconds": 610,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 312.806,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 409673800,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.61965942,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 244879360
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 214783390,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.47688293,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 128012288
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 122
+    },
+    {
+      "phase": "steady",
+      "elapsedSeconds": 1800,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 587,
+      "tuiLatencyMilliseconds": 609,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 256.687,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 416461300,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.62139893,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 240205824
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 218301863,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.6053009,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 162484224
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": 160
+    },
+    {
+      "phase": "post-churn",
+      "elapsedSeconds": 1837,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 629,
+      "tuiLatencyMilliseconds": 656,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5132,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 314.318,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 425305074,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.59460449,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 237666304
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 222941644,
+            "maximumCPUThrottlingRatio": 0.0,
+            "maximumMemoryLimitRatio": 0.33016968,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 88629248
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": null
+    },
+    {
+      "phase": "post-recovery",
+      "elapsedSeconds": 2050,
+      "workloadContainers": 5000,
+      "mapping": {
+        "expected": 5000,
+        "mapped": 5000,
+        "unmapped": 0
+      },
+      "reliability": {
+        "state": "ready",
+        "expectedNodes": 3,
+        "freshNodes": 3,
+        "staleNodes": 0,
+        "missingNodes": 0
+      },
+      "operational": {
+        "unexplainedRestarts": 0,
+        "oomKills": 0
+      },
+      "cliLatencyMilliseconds": 547,
+      "tuiLatencyMilliseconds": 613,
+      "agents": {
+        "available": true,
+        "podCount": 3,
+        "found": 5122,
+        "mapped": 5011,
+        "unmapped": 0,
+        "scanMilliseconds": 294.216,
+        "postFailures": 0,
+        "scanFailures": 0
+      },
+      "componentTelemetry": {
+        "components": {
+          "agent": {
+            "containerCount": 3,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 17586541,
+            "maximumCPUThrottlingRatio": null,
+            "maximumMemoryLimitRatio": 0.60623169,
+            "memoryLimitBytes": 402653184,
+            "workingSetBytes": 238641152
+          },
+          "collector": {
+            "containerCount": 1,
+            "cpuQuotaConfigured": false,
+            "cpuThrottledUsec": 0,
+            "cpuUsageUsec": 3183900,
+            "maximumCPUThrottlingRatio": null,
+            "maximumMemoryLimitRatio": 0.49433899,
+            "memoryLimitBytes": 268435456,
+            "workingSetBytes": 132698112
+          }
+        },
+        "schemaVersion": 1
+      },
+      "nodeMemoryPressureNodes": 0,
+      "canaryLatencyMilliseconds": null
+    }
+  ],
+  "measurements": {
+    "agentScanMilliseconds": [
+      239.619,
+      239.478,
+      283.666,
+      254.129,
+      249.699,
+      256.25,
+      440.687,
+      287.327,
+      308.476,
+      490.007,
+      230.803,
+      289.372,
+      317.597,
+      245.688,
+      265.718,
+      282.531,
+      236.079,
+      237.413,
+      242.756,
+      491.346,
+      382.746,
+      307.241,
+      252.971,
+      246.122,
+      271.072,
+      397.145,
+      715.625,
+      423.333,
+      294.661,
+      443.332,
+      252.227,
+      264.267,
+      409.959,
+      284.155,
+      285.353,
+      272.726,
+      260.615,
+      289.088,
+      260.338,
+      719.423,
+      255.431,
+      475.694,
+      320,
+      381.053,
+      329.473,
+      275.395,
+      327.563,
+      425.286,
+      271.323,
+      278.825,
+      285.465,
+      353.583,
+      406.511,
+      233.455,
+      333.007,
+      359.582,
+      346.761,
+      312.687,
+      259.774,
+      312.806,
+      256.687
+    ],
+    "cliLatencyMilliseconds": [
+      524,
+      705,
+      634,
+      584,
+      596,
+      850,
+      691,
+      728,
+      641,
+      832,
+      545,
+      778,
+      655,
+      601,
+      634,
+      593,
+      677,
+      655,
+      562,
+      744,
+      701,
+      649,
+      555,
+      635,
+      658,
+      725,
+      915,
+      862,
+      607,
+      589,
+      681,
+      565,
+      741,
+      567,
+      612,
+      586,
+      581,
+      599,
+      584,
+      627,
+      641,
+      655,
+      628,
+      624,
+      578,
+      610,
+      656,
+      642,
+      574,
+      547,
+      589,
+      622,
+      658,
+      581,
+      566,
+      617,
+      790,
+      597,
+      565,
+      584,
+      587
+    ],
+    "tuiLatencyMilliseconds": [
+      612,
+      613,
+      615,
+      617,
+      611,
+      621,
+      682,
+      615,
+      607,
+      643,
+      608,
+      620,
+      615,
+      607,
+      612,
+      664,
+      609,
+      605,
+      606,
+      790,
+      662,
+      608,
+      605,
+      616,
+      608,
+      625,
+      647,
+      618,
+      608,
+      607,
+      607,
+      605,
+      628,
+      608,
+      611,
+      611,
+      609,
+      618,
+      606,
+      784,
+      605,
+      648,
+      609,
+      617,
+      607,
+      608,
+      619,
+      616,
+      608,
+      612,
+      609,
+      610,
+      608,
+      747,
+      605,
+      608,
+      624,
+      609,
+      604,
+      610,
+      609
+    ],
+    "recoverySeconds": {
+      "workload": 24,
+      "agent": 13,
+      "collector": 7,
+      "node": 24,
+      "api": 8,
+      "partialRollout": 12
+    },
+    "components": {
+      "agent": {
+        "memoryLimitRatios": [
+          0.60571289,
+          0.61950684,
+          0.61160278,
+          0.57266235,
+          0.58889771,
+          0.58963013,
+          0.58554077,
+          0.58145142,
+          0.58914185,
+          0.61282349,
+          0.58041382,
+          0.62030029,
+          0.60250854,
+          0.59619141,
+          0.59735107,
+          0.58938599,
+          0.61746216,
+          0.5864563,
+          0.58773804,
+          0.58761597,
+          0.61740112,
+          0.58828735,
+          0.58734131,
+          0.58651733,
+          0.59030151,
+          0.58779907,
+          0.60665894,
+          0.58734131,
+          0.59033203,
+          0.61779785,
+          0.62075806,
+          0.59545898,
+          0.59515381,
+          0.57858276,
+          0.58789062,
+          0.5869751,
+          0.58789062,
+          0.59451294,
+          0.58843994,
+          0.61444092,
+          0.61340332,
+          0.58639526,
+          0.61178589,
+          0.5871582,
+          0.59069824,
+          0.58782959,
+          0.61447144,
+          0.59848022,
+          0.59542847,
+          0.58709717,
+          0.59899902,
+          0.61810303,
+          0.6206665,
+          0.62002563,
+          0.59872437,
+          0.58633423,
+          0.60440063,
+          0.61630249,
+          0.61849976,
+          0.61965942,
+          0.62139893
+        ],
+        "cpuThrottlingRatios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collector": {
+        "memoryLimitRatios": [
+          0.46891785,
+          0.62608337,
+          0.39550781,
+          0.37512207,
+          0.5221405,
+          0.62132263,
+          0.52738953,
+          0.43959045,
+          0.4513092,
+          0.29972839,
+          0.37181091,
+          0.54478455,
+          0.50311279,
+          0.59225464,
+          0.48982239,
+          0.39154053,
+          0.39820862,
+          0.49420166,
+          0.4841156,
+          0.5247345,
+          0.31118774,
+          0.49668884,
+          0.51210022,
+          0.52755737,
+          0.50352478,
+          0.59713745,
+          0.52648926,
+          0.50469971,
+          0.44825745,
+          0.48083496,
+          0.54785156,
+          0.41220093,
+          0.30169678,
+          0.61155701,
+          0.51683044,
+          0.55284119,
+          0.64263916,
+          0.53401184,
+          0.53965759,
+          0.5259552,
+          0.49946594,
+          0.59182739,
+          0.41027832,
+          0.48384094,
+          0.56665039,
+          0.45237732,
+          0.41992188,
+          0.50984192,
+          0.42930603,
+          0.60450745,
+          0.50177002,
+          0.49909973,
+          0.54089355,
+          0.50706482,
+          0.39137268,
+          0.4972229,
+          0.55609131,
+          0.52545166,
+          0.53036499,
+          0.47688293,
+          0.6053009
+        ],
+        "cpuThrottlingRatios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "agentPostFailures": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "agentScanFailures": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "apiServer": {
+      "errorDelta": 0,
+      "rateLimitedDelta": 0
+    },
+    "nodeMemoryPressureNodes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "canary": {
+      "higherIsBetter": false,
+      "control": [
+        159,
+        139,
+        146,
+        160,
+        165,
+        154,
+        131
+      ],
+      "observed": [
+        113,
+        112,
+        133,
+        111,
+        131,
+        118,
+        113,
+        132,
+        152,
+        118,
+        117,
+        187,
+        144,
+        144,
+        120,
+        113,
+        110,
+        109,
+        118,
+        155,
+        117,
+        113,
+        109,
+        111,
+        110,
+        131,
+        125,
+        120,
+        116,
+        106,
+        106,
+        135,
+        133,
+        110,
+        118,
+        114,
+        111,
+        116,
+        117,
+        134,
+        122,
+        115,
+        111,
+        119,
+        157,
+        156,
+        118,
+        151,
+        127,
+        128,
+        114,
+        115,
+        118,
+        105,
+        113,
+        126,
+        111,
+        112,
+        108,
+        122,
+        160
+      ]
+    }
+  },
+  "privacy": {
+    "clusterIdentifiersIncluded": false,
+    "workloadIdentifiersIncluded": false,
+    "rawMetricsIncluded": false,
+    "rawLogsIncluded": false
+  },
+  "caveats": [
+    "This result supports only the selected profile and is not managed-provider evidence."
+  ]
+}

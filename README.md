@@ -391,6 +391,10 @@ kubectl get --raw /apis/memory.kubememlens.io/v1alpha1/namespaces/<namespace>/po
 kubectl get --raw /apis/memory.kubememlens.io/v1alpha1/clusterstatus/current
 ```
 
+`kubectl get --raw` sends no schema header, so these show the oldest form of
+each document. The CLI's `-o json` output shows every field; see
+[what an older reader is given](docs/compatibility.md#what-an-older-cli-is-given).
+
 Use the CLI against collector snapshots without a manual port-forward:
 
 ```sh

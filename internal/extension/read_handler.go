@@ -98,7 +98,7 @@ func (h *ReadHandler) serveResource(w http.ResponseWriter, r *http.Request, info
 	case "nodecontexts":
 		h.serveNodeContexts(w, r, info, schema)
 	case "nodes":
-		h.serveNodes(w, r, info)
+		h.serveNodes(w, r, info, schema)
 	case "clusterstatus":
 		h.serveClusterStatus(w, info, schema)
 	case "metrics":
@@ -124,7 +124,7 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 			writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 			return
 		}
-		writeBoundedReadJSON(w, api.PodMemoryHistory{
+		writeSnapshotReadJSON(w, schema, api.PodMemoryHistory{
 			TypeMeta:    metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "PodMemoryHistory"},
 			ObjectMeta:  metav1.ObjectMeta{Name: info.Name, Namespace: info.Namespace},
 			Series:      series,
@@ -245,7 +245,7 @@ func (h *ReadHandler) serveWorkloads(w http.ResponseWriter, r *http.Request, inf
 	}, h.opts.MaxResponseBytes)
 }
 
-func (h *ReadHandler) serveNodes(w http.ResponseWriter, r *http.Request, info *apirequest.RequestInfo) {
+func (h *ReadHandler) serveNodes(w http.ResponseWriter, r *http.Request, info *apirequest.RequestInfo, schema int) {
 	if info.Namespace != "" || info.Subresource != "" {
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
@@ -265,7 +265,7 @@ func (h *ReadHandler) serveNodes(w http.ResponseWriter, r *http.Request, info *a
 		for offset, index := range page.Indexes {
 			items[offset] = nodeMemory(nodes[index])
 		}
-		writeBoundedReadJSON(w, api.NodeMemoryList{
+		writeSnapshotReadJSON(w, schema, api.NodeMemoryList{
 			TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemoryList"},
 			ListMeta: metav1.ListMeta{Continue: page.Continue}, Items: items,
 		}, h.opts.MaxResponseBytes)
@@ -280,7 +280,7 @@ func (h *ReadHandler) serveNodes(w http.ResponseWriter, r *http.Request, info *a
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
-	writeBoundedReadJSON(w, nodeMemory(node), h.opts.MaxResponseBytes)
+	writeSnapshotReadJSON(w, schema, nodeMemory(node), h.opts.MaxResponseBytes)
 }
 
 func (h *ReadHandler) serveClusterStatus(w http.ResponseWriter, info *apirequest.RequestInfo, schema int) {
@@ -290,10 +290,7 @@ func (h *ReadHandler) serveClusterStatus(w http.ResponseWriter, info *apirequest
 	}
 	store := h.store.Debug(h.now(), h.opts.SnapshotTTL)
 	store.MaxResponseBytes = h.opts.MaxResponseBytes
-	if schema < 3 {
-		store.NodeContext = nil
-	}
-	writeBoundedReadJSON(w, api.ClusterStatus{
+	writeSnapshotReadJSON(w, schema, api.ClusterStatus{
 		TypeMeta:   metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "ClusterStatus"},
 		ObjectMeta: metav1.ObjectMeta{Name: "current"}, Store: store,
 	}, h.opts.MaxResponseBytes)

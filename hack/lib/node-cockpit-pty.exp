@@ -59,7 +59,9 @@ proc require_node_capture {capture} {
         exit 1
       }
       -re {access is forbidden|API is unavailable|unexpected response} {
-        puts stderr "Node PTY capture failed its authorised API read"
+        # Which of the three it was separates an authorisation failure from
+        # an API that is not being served. The match is fixed client text.
+        puts stderr "Node PTY capture failed its authorised API read: $expect_out(0,string)"
         exit 1
       }
       timeout {}

@@ -10,7 +10,10 @@ page under snapshot schema 10, the collector's acceptance rules, and what the
 operator sees: the `replay` block in history reliability, shown by `status`,
 and replayed points marked by `history pod` and the MCP Pod history tool; and
 the replay of removed-container records, up to 20 a page in a `removed` field
-of the same page. Not yet built: the measurement at scale-qualification size.
+of the same page. Measured on 1 January 2027: the agent's memory at the
+`rc-5000` profile with the buffer on, under
+[Measured: the `rc-5000` profile](#measured-the-rc-5000-profile). Not measured:
+the bytes sent during a replay.
 
 A replayed removed record keeps the removal time the agent recorded, which is
 the capture time of its first snapshot without the container; the collector's
@@ -197,6 +200,25 @@ allocator rounds each 181-point series up to whole pages, and the buffer keeps
 the last snapshot. The 16 MiB ceiling still holds at 256 Pods. The estimate the
 ceiling is enforced on is within 2.1% of the measured heap, and the measurement
 fails if it leaves 90% to 120%.
+
+### Measured: the `rc-5000` profile
+
+On 1 January 2027 the `rc-5000` profile passed on `main` at `0a8b090`, with the
+buffer on as the chart ships it
+([record](../qualification-results/rc-5000-local-kind-2027-01-01.md)). The steady window
+is 30 minutes, twice the buffer's 15-minute window. Each agent's working set
+was 75 MiB at the median and 80 MiB at most, and the p95 across agents was
+62.0% of the 128 MiB limit against a budget of 70%.
+
+What that run does not show:
+
+- The buffer's own share. The agent was measured whole, with the Go memory
+  limit at 65% of its container limit, which sets how much garbage the runtime
+  keeps.
+- A node at the buffer's ceiling. Each worker held about 33 Pods of 50
+  containers, far below the 110 and 256 Pods measured in process above.
+- The bytes sent during a replay. The harness does not record them, so that
+  part of the cost is still owed.
 
 ## Migration and rollback
 
