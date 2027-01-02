@@ -2,7 +2,7 @@
 
 All notable changes are documented here. KubeMemLens follows [Semantic Versioning](https://semver.org/).
 
-## 1.1.0 - 2027-01-01
+## 1.1.0 - 2027-01-02
 
 Minor release. Candidate and publication gates are recorded in the
 [release preparation record](docs/release-preparation-1.1.0.md). It adds
