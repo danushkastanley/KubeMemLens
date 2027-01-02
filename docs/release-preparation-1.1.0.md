@@ -162,17 +162,74 @@ move to the three supported minors, and that step is **not met** for 1.38.
 This update therefore states the claim as tested: `v1.1.0` covers 1.35, 1.36
 and 1.37, and the [support contract](compatibility.md) says that 1.38 is not
 yet in it. The contract already holds that a new minor enters only after its
-kind lane passes. A support-contract change is a release decision, so the
-maintainer confirms or rejects this wording before the candidate tag.
+kind lane passes. A support-contract change is a release decision: the
+maintainer confirmed this wording on 2 January 2027, and confirmed on the same
+day that only the newest published stable `1.x` receives security fixes.
 
 ## Verification
 
-Recorded in a later commit of this update, once the checks have run on its
-first commit.
+The following preparation checks completed on 2 January 2027. They ran on a
+clean checkout whose tree (`e089e8d`) is this branch merged with `main` after
+#603 and with the OpenTelemetry update (#598), and on no other tree. The
+machine was kept awake and did not sleep during the run; an earlier run that
+it slept through is discarded.
+
+- `make -k check` ran every target. All passed except `check-trace-worker`,
+  described below. Total statement coverage was 76.8%, against 76.0% for
+  v1.0.6.
+- `check-trace-worker` did not pass locally: the optional worker's SDK imports
+  Linux-only packages, so its race tests cannot build on macOS, as for v1.0.2
+  to v1.0.6. The Linux `Trace worker checks` workflow passed on `12c7fa6`,
+  the head of #598 after `main` was merged into it.
+- `govulncheck` v1.7.0 scans of the standard, trace and Linux/amd64 worker
+  modules reported no vulnerabilities. Eight Dependabot alerts were open on
+  the repository, all for the OpenTelemetry exporters below 1.48.0; #598
+  closes them. Secret scanning and code scanning had no open alerts.
+- All 16 steps of the CI `Helm checks` job passed when run locally from the
+  workflow file. The default render uses the `1.1.0` image, and the pinned
+  kubeconform validator accepted all 34 rendered resources offline with no
+  errors or skips.
+- The pinned Trivy 0.72.0 configuration and secret scans of the tracked files,
+  and the high and critical vulnerability scan of a freshly built runtime
+  image, each exited 0. The image runs as UID/GID 65532 with the expected
+  source, licence and revision labels.
+- `hack/e2e-kind.sh` passed on a disposable kind cluster with every opt-in
+  check: restricted CLI and terminal, agentless, authenticated ingestion,
+  reliability, tenant-scoped reads and isolation, resource metrics, MemoryQoS,
+  Pod resources, evidence discovery, triage, history replay, removed records
+  and Node pressure. CI runs the last five only when a change matches their
+  trigger rows. Mapping was 11 of 11 containers.
+- Upgrade from the published `v1.0.6` chart and CLI archive, checked against
+  the published checksums, on a disposable kind cluster: install 1.0.6,
+  upgrade to this build, restart the collector once so that it holds a
+  removed record and replayed history, then roll back to 1.0.6. Helm tests and
+  `doctor --strict` from both CLIs passed at each stage. Against the new
+  collector the published `v1.0.6` CLI ran `doctor --strict`, `status`,
+  `top pods`, `top nodes`, `top namespaces`, `top workloads`, `explain pod`,
+  `recommend pod`, `history pod` and `explain node`, and all ten passed. The
+  first run of this check is what found the faults fixed by #601 and #603.
+- Live release-environment, tag-ruleset and immutability checks
+  (`hack/release/check_repository_settings.sh`) passed. No `v1.1.0` tag or
+  release exists.
+- Open Dependabot pull requests: #584 to #587 are replaced by #598; #482,
+  #523, #571 and #572 are not part of this release.
+
+Not covered by these checks:
+
+- The Node qualification lanes run only in CI. Their network-policy lane
+  failed twice on #598 before `main` was merged into it, with `doctor`
+  reporting a mapping coverage warning, and passed once afterwards. The cause
+  of the two failures is not known. #600 makes a later failure report the
+  mapping counts.
+- The 5,000-container scale profile was last run on `0a8b090`
+  ([record](qualification-results/rc-5000-local-kind-2027-01-01.md)), before
+  #598 and #600 to #603. It was not repeated on this tree.
+- Kubernetes 1.38, as stated above.
 
 ## Remaining release gates
 
-1. The maintainer's decision on the Kubernetes 1.38 wording above.
+1. Merge #598. Its approval predates the merge of `main` into it, so it needs
+   approving again.
 2. Review and merge this preparation update through the normal protected PR
    path. Complete required CI on the exact final `main` commit; that commit is
    the candidate source.
