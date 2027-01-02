@@ -21,8 +21,13 @@ expect eof
 PRODUCER = r"""
 import os,pathlib,sys,tempfile
 target=pathlib.Path(sys.argv[1]);scenario=sys.argv[2]
+API_ERRORS={'forbidden':'Error: KubeMemLens access is forbidden for the requested scope',
+ 'unavailable':'Error: the KubeMemLens aggregated API is unavailable',
+ 'unexpected':'Error: the KubeMemLens aggregated API returned an unexpected response'}
 if scenario=='changed-source':
     print('Error: Node evidence changed during the read; refresh and try again',flush=True)
+elif scenario in API_ERRORS:
+    print(API_ERRORS[scenario],flush=True)
 else:
     if scenario!='no-file':
         fd,name=tempfile.mkstemp(dir=target.parent)
@@ -60,6 +65,15 @@ class NodeCapturePTYTest(unittest.TestCase):
         result = self.run_probe("changed-source")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("rejected a changing source sample", result.stderr)
+
+    def test_a_failed_api_read_names_which_of_the_three_errors_it_was(self):
+        # The three have different causes: authorisation, the aggregated API
+        # not being served, and a response the client could not read.
+        for scenario, seen in (("forbidden", "access is forbidden"), ("unavailable", "API is unavailable"), ("unexpected", "unexpected response")):
+            with self.subTest(scenario=scenario):
+                result = self.run_probe(scenario)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Node PTY capture failed its authorised API read: " + seen + "\n", result.stderr)
 
 
 SELECTION_RUNNER = r"""

@@ -436,3 +436,26 @@ func TestRankingsByCPUTimeAndIOStall(t *testing.T) {
 		t.Fatal("an unknown rank was accepted")
 	}
 }
+
+// An analysis is built once and may be written for readers at several
+// schemas, so the older view must not take the columns from the newer one.
+func TestTheOlderViewOfAnAnalysisLeavesTheAnalysisAsItWas(t *testing.T) {
+	use, stall := uint64(5_000), 12.5
+	analysis := Analysis{
+		Pressure: []ResourcePressure{{Resource: CPUResource}},
+		Rankings: &Rankings{
+			Pods:      []Contributor{{Name: "api", CPUUsageMicros: &use, CPUSomeAvg10: &stall, IOSomeAvg10: &stall, IOFullAvg10: &stall}},
+			Workloads: []Contributor{{Name: "api", CPUUsageMicros: &use}},
+		},
+	}
+	older := analysis.WithoutResourcePressure()
+	if older.Pressure != nil || older.Rankings.Pods[0].CPUUsageMicros != nil || older.Rankings.Pods[0].IOFullAvg10 != nil || older.Rankings.Workloads[0].CPUUsageMicros != nil {
+		t.Fatalf("the older view keeps pressure evidence: %+v", older.Rankings.Pods[0])
+	}
+	if len(analysis.Pressure) != 1 || analysis.Rankings.Pods[0].CPUUsageMicros != &use || analysis.Rankings.Pods[0].IOFullAvg10 != &stall || analysis.Rankings.Workloads[0].CPUUsageMicros != &use {
+		t.Fatal("taking the older view changed the analysis itself")
+	}
+	if older.Rankings.Pods[0].Name != "api" || (Analysis{}).WithoutResourcePressure().Rankings != nil {
+		t.Fatal("the older view lost a contributor, or invented rankings for an analysis that has none")
+	}
+}

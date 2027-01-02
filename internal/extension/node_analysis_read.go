@@ -11,7 +11,7 @@ import (
 	apirequest "k8s.io/apiserver/pkg/endpoints/request"
 )
 
-func (h *ReadHandler) serveNodeAnalysis(w http.ResponseWriter, r *http.Request, info *apirequest.RequestInfo) {
+func (h *ReadHandler) serveNodeAnalysis(w http.ResponseWriter, r *http.Request, info *apirequest.RequestInfo, schema int) {
 	if info.Name == "" || info.Verb != "get" || len(info.Parts) != 3 {
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
@@ -58,6 +58,6 @@ func (h *ReadHandler) serveNodeAnalysis(w http.ResponseWriter, r *http.Request, 
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
-	writeBoundedReadJSON(w, api.NodeMemoryAnalysis{TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemoryAnalysis"},
+	writeSnapshotReadJSON(w, schema, api.NodeMemoryAnalysis{TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemoryAnalysis"},
 		ObjectMeta: metav1.ObjectMeta{Name: info.Name}, Analysis: result}, h.opts.MaxResponseBytes)
 }

@@ -120,6 +120,9 @@ func SnapshotView(value any, version int) any {
 	if version >= PressureSnapshotSchemaVersion {
 		return value
 	}
+	if view, ok := statusView(value, version); ok {
+		return view
+	}
 	switch data := value.(type) {
 	case ContainerPage:
 		data.Items = containersForSchema(data.Items, version)

@@ -195,3 +195,121 @@ func checkRemovedReplay(t testing.TB, seed uint64) {
 		}
 	}
 }
+
+// storedCPU and storedPressure are readings as a holder stores them: with the
+// deltas it took from the reading before.
+func storedCPU() model.CPU {
+	return model.CPU{
+		Known: true, QuotaMicros: 10_000, PeriodMicros: 100_000, UsageKnown: true, UsageMicros: 2_000,
+		ThrottlingKnown: true, Periods: 100, ThrottledPeriods: 40, ThrottledMicros: 800,
+		DeltaKnown: true, UsageMicrosDelta: 1_000, PeriodsDelta: 50, ThrottledPeriodsDelta: 20, ThrottledMicrosDelta: 400,
+	}
+}
+
+func storedPressure() model.PSIReading {
+	return model.PSIReading{
+		State: model.IOAvailable, Some: model.PSIWindow{Avg10: 12.5, TotalMicros: 600}, Full: model.PSIWindow{Avg10: 2.5, TotalMicros: 200},
+		DeltaKnown: true, SomeDeltaMicros: 300, FullDeltaMicros: 100,
+	}
+}
+
+func TestAReplayedRemovalKeepsTheDeltasAHolderSet(t *testing.T) {
+	first := time.Unix(1_800_000_000, 0).UTC()
+	now := first.Add(10 * time.Second)
+	store := restartedWithLive(t, first, &now)
+	removedAt := first.Add(-time.Minute)
+	opts := DefaultHandlerOptions(time.Minute)
+
+	gone := goneContainer("gone", removedAt)
+	gone.Container.Memory.CPU, gone.Container.PodCgroup.CPU = storedCPU(), storedCPU()
+	gone.Container.Memory.CPUPressure, gone.Container.PodCgroup.CPUPressure = storedPressure(), storedPressure()
+	crashed := goneNotRunning("crashed", removedAt)
+	crashed.NotRunning.PodCgroup.CPU, crashed.NotRunning.PodCgroup.CPUPressure = storedCPU(), storedPressure()
+
+	if result := store.AcceptRemovedReplay("node-a", []api.ReplayedRemoval{gone, crashed}, now, opts); result != (RemovedReplayResult{Accepted: 2}) {
+		t.Fatalf("result %+v, want both taken: %v / %v", result,
+			ValidateReplayedRemoval(gone, "node-a", now, opts), ValidateReplayedRemoval(crashed, "node-a", now, opts))
+	}
+	pod, found := store.RemovedPod("team-a", "gone", now)
+	if !found {
+		t.Fatal("the replayed record is not held")
+	}
+	held := pod.Pod.Containers[0]
+	if held.Memory.CPU != storedCPU() || held.PodCgroup.CPU != storedCPU() || held.Memory.CPUPressure != storedPressure() || held.PodCgroup.CPUPressure != storedPressure() {
+		t.Fatalf("the held record lost or changed its deltas: cpu %+v pressure %+v", held.Memory.CPU, held.Memory.CPUPressure)
+	}
+	if share, known := held.Memory.CPU.ThrottledShare(); !known || share != 0.4 {
+		t.Fatalf("throttled share of the held record is %v known=%t, want 0.4", share, known)
+	}
+	// The caller's record is not changed by the check.
+	if gone.Container.Memory.CPU != storedCPU() || crashed.NotRunning.PodCgroup.CPU != storedCPU() {
+		t.Fatal("validating a replayed record changed the caller's copy")
+	}
+}
+
+func TestAReplayedRemovalIsRefusedWithDeltasNoHolderCouldHaveSet(t *testing.T) {
+	first := time.Unix(1_800_000_000, 0).UTC()
+	now := first.Add(10 * time.Second)
+	removedAt := first.Add(-time.Minute)
+	opts := DefaultHandlerOptions(time.Minute)
+	cpu := func(change func(*model.CPU)) api.ReplayedRemoval {
+		removal := goneContainer("gone", removedAt)
+		value := storedCPU()
+		change(&value)
+		removal.Container.Memory.CPU = value
+		return removal
+	}
+	podCPU := func(change func(*model.CPU)) api.ReplayedRemoval {
+		removal := goneNotRunning("gone", removedAt)
+		value := storedCPU()
+		change(&value)
+		removal.NotRunning.PodCgroup.CPU = value
+		return removal
+	}
+	pressure := func(change func(*model.PSIReading)) api.ReplayedRemoval {
+		removal := goneContainer("gone", removedAt)
+		value := storedPressure()
+		change(&value)
+		removal.Container.PodCgroup.CPUPressure = value
+		return removal
+	}
+	cases := map[string]api.ReplayedRemoval{
+		"more periods in the delta than elapsed":     cpu(func(c *model.CPU) { c.PeriodsDelta = c.Periods + 1 }),
+		"more throttled periods than ever throttled": cpu(func(c *model.CPU) { c.ThrottledPeriodsDelta = c.ThrottledPeriods + 1 }),
+		"more throttled time than ever throttled":    cpu(func(c *model.CPU) { c.ThrottledMicrosDelta = c.ThrottledMicros + 1 }),
+		"more CPU time in the delta than ever used":  cpu(func(c *model.CPU) { c.UsageMicrosDelta = c.UsageMicros + 1 }),
+		"a delta that is not known":                  cpu(func(c *model.CPU) { c.DeltaKnown = false }),
+		"a known delta without throttling counters": cpu(func(c *model.CPU) {
+			c.ThrottlingKnown, c.Periods, c.ThrottledPeriods, c.ThrottledMicros = false, 0, 0, 0
+		}),
+		"a known delta without usage":                cpu(func(c *model.CPU) { c.UsageKnown, c.UsageMicros, c.UsageMicrosDelta = false, 0, 0 }),
+		"a Pod cgroup delta larger than its counter": podCPU(func(c *model.CPU) { c.PeriodsDelta = c.Periods + 1 }),
+		"a CPU reading no cgroup reports":            cpu(func(c *model.CPU) { c.ThrottledPeriods = c.Periods + 1 }),
+		"a pressure delta larger than its total":     pressure(func(p *model.PSIReading) { p.SomeDeltaMicros = p.Some.TotalMicros + 1 }),
+		"a pressure delta that is not known":         pressure(func(p *model.PSIReading) { p.DeltaKnown = false }),
+		"a pressure counter reset beside a delta":    pressure(func(p *model.PSIReading) { p.CounterReset = true }),
+		"a pressure average no cgroup reports":       pressure(func(p *model.PSIReading) { p.Some.Avg10 = 101 }),
+	}
+	for name, removal := range cases {
+		store := restartedWithLive(t, first, &now)
+		if result := store.AcceptRemovedReplay("node-a", []api.ReplayedRemoval{removal}, now, opts); result.Accepted != 0 || result.Rejected != 1 {
+			t.Errorf("%s: %+v, want it refused", name, result)
+		}
+	}
+}
+
+func TestALiveSnapshotStillCarriesNoDelta(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0).UTC()
+	opts := DefaultHandlerOptions(time.Minute)
+	for name, change := range map[string]func(*api.ContainerSnapshot){
+		"a CPU delta":      func(c *api.ContainerSnapshot) { c.Memory.CPU = storedCPU() },
+		"a pressure delta": func(c *api.ContainerSnapshot) { c.Memory.CPUPressure = storedPressure() },
+	} {
+		snapshot := liveSnapshot("node-a", now, "api")
+		snapshot.SchemaVersion = api.CurrentSnapshotSchemaVersion
+		change(&snapshot.Containers[0])
+		if err := ValidateSnapshot(snapshot, now, opts); err == nil || !strings.Contains(err.Error(), "set by the collector") {
+			t.Errorf("a live snapshot with %s: %v, want it refused as the collector's to set", name, err)
+		}
+	}
+}
