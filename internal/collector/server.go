@@ -170,8 +170,8 @@ func registerReads(mux *http.ServeMux, store *Store, opts HandlerOptions) {
 	mux.HandleFunc("/api/v1/namespaces", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		writeSnapshotJSON(w, r, store.ListNamespaces(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
 	}))
-	mux.HandleFunc("/api/v1/nodes", method(http.MethodGet, func(w http.ResponseWriter, _ *http.Request) {
-		writeBoundedJSON(w, store.ListNodes(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
+	mux.HandleFunc("/api/v1/nodes", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		writeSnapshotJSON(w, r, store.ListNodes(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
 	}))
 	mux.HandleFunc("/api/v1/workloads", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		writeSnapshotJSON(w, r, store.ListWorkloads(time.Now().UTC(), opts.SnapshotTTL), opts.MaxResponseBytes)
@@ -187,10 +187,10 @@ func registerReads(mux *http.ServeMux, store *Store, opts HandlerOptions) {
 	mux.HandleFunc(removedPodsPath, method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		writeRemovedPod(w, r, store, opts)
 	}))
-	mux.HandleFunc("/api/v1/debug/store", method(http.MethodGet, func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/api/v1/debug/store", method(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		debug := store.Debug(time.Now().UTC(), opts.SnapshotTTL)
 		debug.MaxResponseBytes = opts.MaxResponseBytes
-		writeBoundedJSON(w, debug, opts.MaxResponseBytes)
+		writeSnapshotJSON(w, r, debug, opts.MaxResponseBytes)
 	}))
 	mux.HandleFunc("/metrics", metricsHandler(store, opts))
 }

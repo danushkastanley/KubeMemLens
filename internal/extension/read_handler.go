@@ -124,7 +124,7 @@ func (h *ReadHandler) servePods(w http.ResponseWriter, r *http.Request, info *ap
 			writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 			return
 		}
-		writeBoundedReadJSON(w, api.PodMemoryHistory{
+		writeSnapshotReadJSON(w, schema, api.PodMemoryHistory{
 			TypeMeta:    metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "PodMemoryHistory"},
 			ObjectMeta:  metav1.ObjectMeta{Name: info.Name, Namespace: info.Namespace},
 			Series:      series,
@@ -263,9 +263,9 @@ func (h *ReadHandler) serveNodes(w http.ResponseWriter, r *http.Request, info *a
 		}
 		items := make([]api.NodeMemory, len(page.Indexes))
 		for offset, index := range page.Indexes {
-			items[offset] = nodeMemory(nodes[index], schema)
+			items[offset] = nodeMemory(nodes[index])
 		}
-		writeBoundedReadJSON(w, api.NodeMemoryList{
+		writeSnapshotReadJSON(w, schema, api.NodeMemoryList{
 			TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemoryList"},
 			ListMeta: metav1.ListMeta{Continue: page.Continue}, Items: items,
 		}, h.opts.MaxResponseBytes)
@@ -280,7 +280,7 @@ func (h *ReadHandler) serveNodes(w http.ResponseWriter, r *http.Request, info *a
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
-	writeBoundedReadJSON(w, nodeMemory(node, schema), h.opts.MaxResponseBytes)
+	writeSnapshotReadJSON(w, schema, nodeMemory(node), h.opts.MaxResponseBytes)
 }
 
 func (h *ReadHandler) serveClusterStatus(w http.ResponseWriter, info *apirequest.RequestInfo, schema int) {
@@ -290,15 +290,7 @@ func (h *ReadHandler) serveClusterStatus(w http.ResponseWriter, info *apirequest
 	}
 	store := h.store.Debug(h.now(), h.opts.SnapshotTTL)
 	store.MaxResponseBytes = h.opts.MaxResponseBytes
-	if schema < 3 {
-		store.NodeContext = nil
-	}
-	if schema < api.HistoryReplaySnapshotSchemaVersion {
-		// A reader from before removed records and history replay knows
-		// neither block, and refuses a document that carries one.
-		store.Removed, store.Reliability.History.Replay = nil, nil
-	}
-	writeBoundedReadJSON(w, api.ClusterStatus{
+	writeSnapshotReadJSON(w, schema, api.ClusterStatus{
 		TypeMeta:   metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "ClusterStatus"},
 		ObjectMeta: metav1.ObjectMeta{Name: "current"}, Store: store,
 	}, h.opts.MaxResponseBytes)
@@ -367,12 +359,7 @@ func workloadMemory(snapshot api.WorkloadSnapshot) api.WorkloadMemory {
 	}
 }
 
-// nodeMemory is a Node's status as a schema represents it: below schema 13 it
-// has no pressure summary (ADR 0042).
-func nodeMemory(snapshot api.NodeSnapshotStatus, schema int) api.NodeMemory {
-	if schema < api.PressureSnapshotSchemaVersion {
-		snapshot.Pressure = nil
-	}
+func nodeMemory(snapshot api.NodeSnapshotStatus) api.NodeMemory {
 	return api.NodeMemory{
 		TypeMeta:   metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemory"},
 		ObjectMeta: metav1.ObjectMeta{Name: snapshot.NodeName}, Snapshot: snapshot,

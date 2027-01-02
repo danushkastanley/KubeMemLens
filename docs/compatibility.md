@@ -286,14 +286,15 @@ changes. See
 ### What an older CLI is given
 
 A CLI refuses a field it does not know, so the collector leaves out of each
-read what the reader's snapshot schema cannot represent. Below schema 10 the
+read what the reader's snapshot schema cannot represent, through the
+Kubernetes API and through its own API (`--collector-url`). Below schema 10 the
 cluster status has no `store.removed` and no
 `store.reliability.history.replay`, and a Pod's history has no
 `reliability.replay`. Below schema 13 a Node's status has no `pressure`, and a
 Node analysis has no `pressure` section and no CPU or I/O column on a
 contributor. The `v1.0.6` CLI asks for schema 8: its `doctor`, `status`,
-`top`, `explain pod` and `history pod` read a `v1.1.0` collector as they read a
-`v1.0.6` one.
+`top`, `explain pod`, `recommend pod` and `history pod` read a `v1.1.0`
+collector as they read a `v1.0.6` one.
 
 ### Listing removed Pods
 

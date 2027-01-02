@@ -221,15 +221,8 @@ func (s *Store) ListPodHistory(namespace, podName, nodeName string, now time.Tim
 func (s *Store) ListPodHistoryWithReliability(namespace, podName, nodeName string, now time.Time, schema int) ([]api.PodHistory, api.HistoryReliability) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	replayed := schema >= api.HistoryReplaySnapshotSchemaVersion
-	series := s.history.list(namespace, podName, nodeName, now, replayed)
-	reliability := s.history.scopedReliability(namespace, podName, nodeName, now)
-	if !replayed {
-		// The reader is given no replayed point, and does not know the block
-		// that counts them.
-		reliability.Replay = nil
-	}
-	return series, reliability
+	series := s.history.list(namespace, podName, nodeName, now, schema >= api.HistoryReplaySnapshotSchemaVersion)
+	return series, s.history.scopedReliability(namespace, podName, nodeName, now)
 }
 
 func (s *Store) ListContainers(now time.Time, ttl time.Duration) []api.ContainerSnapshot {

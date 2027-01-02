@@ -71,6 +71,10 @@
   "kind",
   "metadata"
  ],
+ "api.ContainerPage": [
+  "continue",
+  "items"
+ ],
  "api.ContainerSnapshot": [
   "capturedAt",
   "cgroupPath",
@@ -155,6 +159,14 @@
   "contentType",
   "kind",
   "metadata"
+ ],
+ "api.NamespaceSnapshot": [
+  "capturedAt",
+  "completeness",
+  "freshness",
+  "memory",
+  "namespace",
+  "podCount"
  ],
  "api.NodeContextDebug": [
   "coverageLost",

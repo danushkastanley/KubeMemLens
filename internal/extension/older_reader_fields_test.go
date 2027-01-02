@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"reflect"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -15,118 +12,9 @@ import (
 	"github.com/danushkastanley/kube-memlens/internal/api"
 	"github.com/danushkastanley/kube-memlens/internal/collector"
 	"github.com/danushkastanley/kube-memlens/internal/model"
+	"github.com/danushkastanley/kube-memlens/internal/readerfields"
 	"k8s.io/apiserver/pkg/authorization/authorizer"
 )
-
-// The v1.0.6 CLI asks for snapshot schema 8 and decodes every answer with
-// unknown fields refused, so one field it does not know turns a read into
-// "the KubeMemLens aggregated API returned an unexpected response".
-//
-// testdata/reader-fields-v1.0.6.json lists, for each type that release could
-// be served, the JSON fields the type had at the v1.0.6 tag. It was written by
-// walking the served document types of internal/api in a checkout of that tag
-// with readerFields below, and is not edited by hand.
-const olderReaderSchema = "8"
-
-// readerTypeName is the key of a type in the field list.
-func readerTypeName(t reflect.Type) string {
-	parts := strings.Split(t.PkgPath(), "/")
-	return parts[len(parts)-1] + "." + t.Name()
-}
-
-// readerFields returns a struct's JSON fields and their types, with the
-// fields of an embedded struct that has no name of its own folded in.
-func readerFields(t reflect.Type, fields map[string]reflect.Type) {
-	for index := 0; index < t.NumField(); index++ {
-		field := t.Field(index)
-		name := strings.Split(field.Tag.Get("json"), ",")[0]
-		if name == "-" || !field.IsExported() {
-			continue
-		}
-		if name == "" && field.Anonymous {
-			inner := field.Type
-			for inner.Kind() == reflect.Pointer {
-				inner = inner.Elem()
-			}
-			readerFields(inner, fields)
-			continue
-		}
-		if name == "" {
-			name = field.Name
-		}
-		fields[name] = field.Type
-	}
-}
-
-// unknownToReader walks a decoded JSON value beside the Go type it was
-// written from and returns the path of every field the older release's type
-// did not have.
-func unknownToReader(value any, t reflect.Type, path string, known map[string][]string, found map[string]struct{}) {
-	for t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	switch t.Kind() {
-	case reflect.Slice, reflect.Array:
-		items, _ := value.([]any)
-		for _, item := range items {
-			unknownToReader(item, t.Elem(), path, known, found)
-		}
-	case reflect.Map:
-		entries, _ := value.(map[string]any)
-		for _, entry := range entries {
-			unknownToReader(entry, t.Elem(), path, known, found)
-		}
-	case reflect.Struct:
-		if t.PkgPath() == "time" || strings.Contains(t.PkgPath(), "k8s.io") {
-			return
-		}
-		object, ok := value.(map[string]any)
-		if !ok {
-			return
-		}
-		fields := map[string]reflect.Type{}
-		readerFields(t, fields)
-		had := map[string]struct{}{}
-		for _, name := range known[readerTypeName(t)] {
-			had[name] = struct{}{}
-		}
-		for name, inner := range object {
-			fieldType, current := fields[name]
-			if _, older := had[name]; !older || !current {
-				found[path+"."+name] = struct{}{}
-				found["type:"+readerTypeName(t)+"."+name] = struct{}{}
-				continue
-			}
-			unknownToReader(inner, fieldType, path+"."+name, known, found)
-		}
-	}
-}
-
-// addedSince lists, as type.field, every JSON field reachable from a served
-// document that the older release's type did not have.
-func addedSince(t reflect.Type, known map[string][]string, seen map[reflect.Type]struct{}, added map[string]struct{}) {
-	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map {
-		t = t.Elem()
-	}
-	if _, done := seen[t]; done || t.Kind() != reflect.Struct || t.PkgPath() == "time" || strings.Contains(t.PkgPath(), "k8s.io") {
-		return
-	}
-	seen[t] = struct{}{}
-	fields := map[string]reflect.Type{}
-	readerFields(t, fields)
-	had := map[string]struct{}{}
-	for _, name := range known[readerTypeName(t)] {
-		had[name] = struct{}{}
-	}
-	for name, fieldType := range fields {
-		if _, older := had[name]; !older {
-			// What is under a field the reader does not know is not reached.
-			added[readerTypeName(t)+"."+name] = struct{}{}
-			continue
-		}
-		addedSince(fieldType, known, seen, added)
-	}
-}
 
 // everyEvidenceHandler serves a collector that holds each kind of evidence
 // added since v1.0.6: a not-running container, an eviction, CPU quota and
@@ -195,19 +83,12 @@ func everyEvidenceHandler(t *testing.T) *ReadHandler {
 }
 
 // TestNoReadGivesAV106ReaderAFieldItDoesNotKnow reads every route a v1.0.6
-// CLI reads, asking for its schema, from a collector that holds every kind of
-// evidence added since. Found by the 1.1.0 upgrade check: `doctor` from the
-// published v1.0.6 archive failed against the new collector on
-// store.removed in the cluster status.
+// CLI reads through the aggregated API, asking for its schema, from a
+// collector that holds every kind of evidence added since. Found by the 1.1.0
+// upgrade check: `doctor` from the published v1.0.6 archive failed against the
+// new collector on store.removed in the cluster status.
 func TestNoReadGivesAV106ReaderAFieldItDoesNotKnow(t *testing.T) {
-	body, err := os.ReadFile("testdata/reader-fields-v1.0.6.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	known := map[string][]string{}
-	if err := json.Unmarshal(body, &known); err != nil {
-		t.Fatal(err)
-	}
+	known := readerfields.V106()
 	handler := everyEvidenceHandler(t)
 	routes := []struct {
 		path     string
@@ -231,8 +112,10 @@ func TestNoReadGivesAV106ReaderAFieldItDoesNotKnow(t *testing.T) {
 	// The same routes at the current schema must show the new evidence, or
 	// the collector above holds nothing for the older read to leave out.
 	shown := map[string]struct{}{}
+	var documents []any
 	for _, route := range routes {
-		for _, schema := range []string{olderReaderSchema, fmt.Sprint(api.ReaderSnapshotSchemaVersion)} {
+		documents = append(documents, route.document)
+		for _, schema := range []string{readerfields.V106Schema, fmt.Sprint(api.ReaderSnapshotSchemaVersion)} {
 			response := serveNodeRead(t, handler, route.path, schema)
 			if response.Code != http.StatusOK {
 				t.Errorf("%s at schema %s: status %d: %s", route.path, schema, response.Code, response.Body.String())
@@ -242,43 +125,24 @@ func TestNoReadGivesAV106ReaderAFieldItDoesNotKnow(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &decoded); err != nil {
 				t.Fatalf("%s at schema %s: %v", route.path, schema, err)
 			}
-			found := map[string]struct{}{}
-			unknownToReader(decoded, reflect.TypeOf(route.document), reflect.TypeOf(route.document).Name(), known, found)
-			if schema != olderReaderSchema {
-				for path := range found {
-					if field, isType := strings.CutPrefix(path, "type:"); isType {
-						shown[field] = struct{}{}
-					}
-				}
+			if schema != readerfields.V106Schema {
+				readerfields.Unknown(decoded, route.document, known, map[string]struct{}{}, shown)
 				continue
 			}
-			paths := make([]string, 0, len(found))
-			for path := range found {
-				if !strings.HasPrefix(path, "type:") {
-					paths = append(paths, path)
-				}
-			}
-			sort.Strings(paths)
-			if len(paths) > 0 {
-				t.Errorf("%s gives a v1.0.6 reader %d fields it refuses: %s", route.path, len(paths), strings.Join(paths, ", "))
+			refused := map[string]struct{}{}
+			readerfields.Unknown(decoded, route.document, known, refused, map[string]struct{}{})
+			if len(refused) > 0 {
+				t.Errorf("%s gives a v1.0.6 reader %d fields it refuses: %s", route.path, len(refused), strings.Join(readerfields.Sorted(refused), ", "))
 			}
 		}
 	}
 	// Every field added since must be shown above at the current schema, so
 	// that the older read is known to leave it out and not merely to lack it.
-	added := map[string]struct{}{}
-	seen := map[reflect.Type]struct{}{}
-	for _, route := range routes {
-		addedSince(reflect.TypeOf(route.document), known, seen, added)
+	uncovered := readerfields.Added(known, documents...)
+	for field := range shown {
+		delete(uncovered, field)
 	}
-	var uncovered []string
-	for field := range added {
-		if _, ok := shown[field]; !ok {
-			uncovered = append(uncovered, field)
-		}
-	}
-	sort.Strings(uncovered)
 	if len(uncovered) > 0 {
-		t.Errorf("%d fields added since v1.0.6 are shown by no route at the current schema, so this test does not cover them: %s", len(uncovered), strings.Join(uncovered, ", "))
+		t.Errorf("%d fields added since v1.0.6 are shown by no route at the current schema, so this test does not cover them: %s", len(uncovered), strings.Join(readerfields.Sorted(uncovered), ", "))
 	}
 }

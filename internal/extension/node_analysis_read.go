@@ -58,9 +58,6 @@ func (h *ReadHandler) serveNodeAnalysis(w http.ResponseWriter, r *http.Request, 
 		writeReadError(w, http.StatusNotFound, metav1.StatusReasonNotFound, "requested resource was not found")
 		return
 	}
-	if schema < api.PressureSnapshotSchemaVersion {
-		result = result.WithoutResourcePressure()
-	}
-	writeBoundedReadJSON(w, api.NodeMemoryAnalysis{TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemoryAnalysis"},
+	writeSnapshotReadJSON(w, schema, api.NodeMemoryAnalysis{TypeMeta: metav1.TypeMeta{APIVersion: readAPIVersion, Kind: "NodeMemoryAnalysis"},
 		ObjectMeta: metav1.ObjectMeta{Name: info.Name}, Analysis: result}, h.opts.MaxResponseBytes)
 }
