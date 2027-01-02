@@ -1,8 +1,9 @@
 # Support
 
 KubeMemLens is a community-maintained project. Prereleases and unreleased code
-receive best-effort support. Published stable `1.0.x` releases
-receive security fixes, but support remains best effort. There is no paid support, guaranteed response time, service-level
+receive best-effort support. The newest published stable `1.x` release
+receives security fixes, as the [security policy](SECURITY.md#supported-versions)
+sets out, but support remains best effort. There is no paid support, guaranteed response time, service-level
 agreement, or production stability guarantee.
 
 Before opening a request, check the [installation guide](docs/installation.md),

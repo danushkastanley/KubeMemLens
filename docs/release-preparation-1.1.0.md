@@ -10,7 +10,7 @@ not publish a release.
 | --- | --- |
 | Target stable version | `v1.1.0` |
 | Proposed candidate | `v1.1.0-rc.1`; exact-tag approval remains required |
-| Implementation baseline | `main` at `7be0459`: 110 pull requests merged since `v1.0.6` (#467 to #603), plus this update |
+| Implementation baseline | `main` at `7be0459`: 116 pull requests merged since `v1.0.6` (#467 to #603), 108 into `main` and eight into another pull request's branch, plus this update |
 | Candidate source | Must be the final reviewed preparation commit merged to `main` |
 | Publication | No candidate or stable release published |
 | Rollback reference | Published `v1.0.6` |
@@ -19,15 +19,17 @@ not publish a release.
 ## Why this is a minor release
 
 The release adds commands, an MCP server, five snapshot schemas and three
-diagnoses, and removes nothing. Every command, flag, document and chart value
-of `v1.0.6` still works, and a `v1.0.6` agent, collector or CLI keeps working
+diagnoses, and removes nothing. Every command, flag and chart value of
+`v1.0.6` still works, no command changes its document for a Pod it could
+already read, and a `v1.0.6` agent, collector or CLI keeps working
 beside a `v1.1.0` one.
 
 The maintainer decided on 31 December 2026 to release `main` as `v1.1.0` before
 any breaking change merges. The [list of breaking changes for 2.0.0](breaking-changes-2.0.md)
 records that decision: the compatibility policy requires a deprecation notice
 one minor release before a removal, and no 1.x release had announced one.
-`v1.1.0` carries the two notices.
+`v1.1.0` prints the two notices, and its changelog lists all six accepted
+changes under "Deprecated".
 
 The [roadmap](roadmap.md) had planned this work as `v1.1.0` to `v1.5.0`. It is
 one release because it was built and verified on `main` as one programme. One

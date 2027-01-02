@@ -8,9 +8,10 @@ Minor release. Candidate and publication gates are recorded in the
 [release preparation record](docs/release-preparation-1.1.0.md). It adds
 `triage`, a local MCP server for AI agents, post-mortems for Pods that are
 gone, CPU throttling and Node pressure diagnosis, and cost estimates from
-prices you supply. Nothing is removed and no existing command changes its
-document shape. Read "Changed" before upgrading: some output that scripts may
-read is different, and the default install gains one ClusterRole.
+prices you supply. Nothing is removed, and no existing command changes its
+document for a Pod it could already read. Read "Changed" before upgrading:
+some output that scripts may read is different, and the default install gains
+one ClusterRole. Read "Deprecated" for what 2.0.0 will change.
 
 ### Security
 
@@ -34,10 +35,21 @@ read is different, and the default install gains one ClusterRole.
 - The collector keeps up to 2,000 removed-container records, 8 MiB by estimate, for one hour after removal. `status` reports them.
 - The collector stays ready through one failed check of the Kubernetes authorisation API and withdraws readiness after two in a row, 10 to 22 seconds after a fault begins. One slow answer used to take the KubeMemLens API out of service for several seconds. Every request is still authorised by its own review.
 - A list read that the collector cannot fit in one response is read again at half the page size, down to 25 items, before it fails. This applies to Pods, Pod summaries, containers, workloads and Nodes.
-- `top --sort-by rss` and `replay -o` (or `--output`) still work and now print a deprecation warning on stderr. Use `--sort-by anon` and `replay --export-file`. Both old forms are removed in 2.0.0; see [deprecated interfaces](docs/compatibility.md#deprecated-interfaces).
+- `top --sort-by rss` and `replay -o` (or `--output`) still work and now print a deprecation warning on stderr. Use `--sort-by anon` and `replay --export-file`. See "Deprecated".
 - The `investigate-oom-evidence` check of `recommend` keeps its ID and names only evidence the Pod has: for a container that is not running, the termination reason, exit code, logs and configured limit.
 - Agents, collectors and CLIs negotiate the snapshot schema, now up to 13, so a 1.0.6 component keeps working beside a 1.1.0 one and reads what it read before.
 - The collector's own `/api/v1/nodes` and `/api/v1/debug/store` now honour the `X-KubeMemLens-Snapshot-Schema` header as its other reads do. A request without the header is given the schema 1 document, which has no `nodeContext`; the CLI always sends it. See [what an older CLI is given](docs/compatibility.md#what-an-older-cli-is-given).
+
+### Deprecated
+
+Everything here still works in 1.1.0 and changes in 2.0.0. The [list of breaking changes](docs/breaking-changes-2.0.md) says who is affected and what to do. Only the first two print a warning.
+
+- `top --sort-by rss`: use `--sort-by anon`. 2.0.0 rejects `rss` as an unknown sort field.
+- `replay -o <file>` (or `--output`) for the legacy export: use `--export-file <file>`. In 2.0.0 `-o` selects an output format, as on other commands. See [deprecated interfaces](docs/compatibility.md#deprecated-interfaces).
+- The `-o json` and `-o yaml` documents of `top`, `explain`, `recommend`, `volumes`, `status`, `doctor`, `version`, `history node`, `history trends`, `replicas` and `session`: in 2.0.0 each moves inside one envelope, with today's document unchanged under `data`. `triage`, `schema` and the MCP tools already use the envelope.
+- Failures with `-o json` or `-o yaml`: in 2.0.0 a failed command prints an `Error` document with a `code` on stdout, where 1.x prints text on stderr only. Check the exit status before reading stdout.
+- Exit status 1 for every failure: in 2.0.0 failures exit 2 (usage), 3 (access), 4 (not found), 5 (evidence unavailable) or 6 (`doctor` checks failed), and 1 remains for internal failures. A script that tests zero against non-zero does not change.
+- Exit status 130 on SIGTERM: in 2.0.0 SIGTERM exits 143, and 130 remains for SIGINT.
 
 ### Added
 
@@ -66,7 +78,7 @@ read is different, and the default install gains one ClusterRole.
 
 ### Scale
 
-- The local 5,000-container, 30-minute `rc-5000` profile passed on `main` on 1 January 2027: agent memory p95 62.0% and collector memory p95 61.2% of their limits, agent scan p99 719 ms, no restarts, OOM kills or API errors. See the [result record](docs/qualification-results/rc-5000-local-kind-2027-01-01.md). It supports that local profile only.
+- The local 5,000-container, 30-minute `rc-5000` profile passed on `main` on 1 January 2027: agent memory p95 62.0% and collector memory p95 61.2% of their limits, agent scan p99 719 ms, no restarts, OOM kills or API errors. See the [result record](docs/qualification-results/rc-5000-local-kind-2027-01-01.md). It supports that local profile only. The run was on `0a8b090`; the OpenTelemetry update and two later collector fixes, for replayed removed records and for older readers, were not run at this scale.
 
 ### Trace extension
 
