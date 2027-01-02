@@ -10,7 +10,7 @@ not publish a release.
 | --- | --- |
 | Target stable version | `v1.1.0` |
 | Proposed candidate | `v1.1.0-rc.1`; exact-tag approval remains required |
-| Implementation baseline | `main` after #603: 109 pull requests merged since `v1.0.6` (#467 to #603), plus this update |
+| Implementation baseline | `main` at `7be0459`: 110 pull requests merged since `v1.0.6` (#467 to #603), plus this update |
 | Candidate source | Must be the final reviewed preparation commit merged to `main` |
 | Publication | No candidate or stable release published |
 | Rollback reference | Published `v1.0.6` |
@@ -171,9 +171,12 @@ day that only the newest published stable `1.x` receives security fixes.
 The following preparation checks completed on 2 January 2027. They ran on a
 clean checkout whose tree (`e089e8d`) is this branch as it stood before this
 section was written, merged with `main` after #603 and with the OpenTelemetry
-update (#598). This section is the only change since. The
-machine was kept awake and did not sleep during the run; an earlier run that
-it slept through is discarded.
+update (#598). Two things have changed since: this section, and #599, which
+adds the review bot's configuration (`.coderabbit.yaml`) and one line of
+`CLAUDE.md`. Neither file is compiled, packaged in a release archive, copied
+into the runtime image or rendered by the chart, so the checks were not
+repeated for them. The machine was kept awake and did not sleep during the
+run; an earlier run that it slept through is discarded.
 
 - `make -k check` ran every target. All passed except `check-trace-worker`,
   described below. Total statement coverage was 76.8%, against 76.0% for
@@ -184,8 +187,9 @@ it slept through is discarded.
   the head of #598 after `main` was merged into it.
 - `govulncheck` v1.7.0 scans of the standard, trace and Linux/amd64 worker
   modules reported no vulnerabilities. Eight Dependabot alerts were open on
-  the repository, all for the OpenTelemetry exporters below 1.48.0; #598
-  closes them. Secret scanning and code scanning had no open alerts.
+  the repository, all for the OpenTelemetry exporters below 1.48.0. GitHub
+  marked all eight fixed when #598 merged, and none is open now. Secret
+  scanning and code scanning had no open alerts.
 - All 16 steps of the CI `Helm checks` job passed when run locally from the
   workflow file. The default render uses the `1.1.0` image, and the pinned
   kubeconform validator accepted all 34 rendered resources offline with no
@@ -212,8 +216,8 @@ it slept through is discarded.
 - Live release-environment, tag-ruleset and immutability checks
   (`hack/release/check_repository_settings.sh`) passed. No `v1.1.0` tag or
   release exists.
-- Open Dependabot pull requests: #584 to #587 are replaced by #598; #482,
-  #523, #571 and #572 are not part of this release.
+- Dependabot pull requests: #584 to #587 are replaced by #598; #482, #523,
+  #571 and #572 stay open and are not part of this release.
 
 Not covered by these checks:
 
@@ -229,33 +233,31 @@ Not covered by these checks:
 
 ## Remaining release gates
 
-1. Merge #598. Its approval predates the merge of `main` into it, so it needs
-   approving again.
-2. Review and merge this preparation update through the normal protected PR
+1. Review and merge this preparation update through the normal protected PR
    path. Complete required CI on the exact final `main` commit; that commit is
    the candidate source.
-3. Confirm the changelog date. The heading says 2027-01-01 and the candidate
+2. Confirm the changelog date. The heading says 2027-01-01 and the candidate
    freezes it; change it in a reviewed update if the candidate is tagged on a
    later day.
-4. Record the v1.1.0 adopter decision on
+3. Record the v1.1.0 adopter decision on
    [release evidence issue #50](https://github.com/danushkastanley/KubeMemLens/issues/50).
    The v1.0.6 decision does not carry over automatically.
-5. With the maintainer's approval naming the exact tag, create the annotated
+4. With the maintainer's approval naming the exact tag, create the annotated
    `v1.1.0-rc.1` tag on the merged commit and dispatch the candidate workflow
    from it. The stable tag must not exist yet.
-6. Check the generated candidate prerelease notes. Obtain independent
+5. Check the generated candidate prerelease notes. Obtain independent
    protected-environment approvals and verify the candidate archives, image,
    chart, reproducibility, signatures, SBOMs, provenance, clean-consumer
    lifecycle and full draft inventory before publication. Confirm each archive
    carries its `schemas/` directory and that the shipped README files name no
    candidate.
-7. Decide how long the candidate is left published before promotion. This
+6. Decide how long the candidate is left published before promotion. This
    release is much larger than any 1.0.x patch, and a period of use on the
    candidate is the only check that real clusters can add.
-8. Obtain exact stable-tag and publication approval and promote the same
+7. Obtain exact stable-tag and publication approval and promote the same
    candidate bytes through the existing workflow. Verify the stable draft and
    immutable publication before describing v1.1.0 as released.
-9. After publication, confirm each channel:
+8. After publication, confirm each channel:
    - the [Krew index update](release-process.md#krew-index-update) workflow
      succeeded and its pull request appeared on krew-index;
    - the [Homebrew tap](release-process.md#homebrew-tap) and the
