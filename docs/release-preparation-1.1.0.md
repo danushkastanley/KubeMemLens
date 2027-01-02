@@ -169,8 +169,9 @@ day that only the newest published stable `1.x` receives security fixes.
 ## Verification
 
 The following preparation checks completed on 2 January 2027. They ran on a
-clean checkout whose tree (`e089e8d`) is this branch merged with `main` after
-#603 and with the OpenTelemetry update (#598), and on no other tree. The
+clean checkout whose tree (`e089e8d`) is this branch as it stood before this
+section was written, merged with `main` after #603 and with the OpenTelemetry
+update (#598). This section is the only change since. The
 machine was kept awake and did not sleep during the run; an earlier run that
 it slept through is discarded.
 
