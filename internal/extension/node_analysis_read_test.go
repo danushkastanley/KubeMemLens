@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -161,7 +162,9 @@ func TestNodeAnalysisIsServedFromTheAgentsPressureWithoutNodeContext(t *testing.
 	}
 	read := func() nodeanalysis.Analysis {
 		t.Helper()
-		response := serveNodeRead(t, handler, "/nodecontexts/node-a/analysis", "3")
+		// Pressure is served from snapshot schema 13; an older reader is
+		// given the analysis without it.
+		response := serveNodeRead(t, handler, "/nodecontexts/node-a/analysis", strconv.Itoa(api.ReaderSnapshotSchemaVersion))
 		var body api.NodeMemoryAnalysis
 		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &body) != nil {
 			t.Fatalf("analysis: status %d, body %s", response.Code, response.Body.String())

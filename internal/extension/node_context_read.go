@@ -14,7 +14,7 @@ func (h *ReadHandler) serveNodeContexts(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if info.Subresource == "analysis" {
-		h.serveNodeAnalysis(w, r, info)
+		h.serveNodeAnalysis(w, r, info, schema)
 		return
 	}
 	if info.Subresource == "topology" {
