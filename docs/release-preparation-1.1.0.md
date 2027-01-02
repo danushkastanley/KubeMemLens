@@ -21,7 +21,8 @@ not publish a release.
 The release adds commands, an MCP server, five snapshot schemas and three
 diagnoses, and removes nothing. Every command, flag and chart value of
 `v1.0.6` still works, no command drops a field from the document of a Pod it
-could already read, and a `v1.0.6` agent, collector or CLI keeps working
+could already read (that document can gain optional fields, such as
+`cpuThrottling`, and a different diagnosis), and a `v1.0.6` agent, collector or CLI keeps working
 beside a `v1.1.0` one.
 
 The maintainer decided on 31 December 2026 to release `main` as `v1.1.0` before
