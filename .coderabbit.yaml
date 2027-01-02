@@ -32,6 +32,10 @@ reviews:
 
   auto_review:
     enabled: true
+    # The plan includes one review an hour, so do not spend it on every push. Ask
+    # for a review with the comment `@coderabbitai review` after a later push, or
+    # when a pull request was skipped because the hourly review was already used.
+    auto_incremental_review: false
     drafts: false
     ignore_usernames:
       - "dependabot[bot]"
