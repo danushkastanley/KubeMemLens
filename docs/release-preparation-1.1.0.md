@@ -245,9 +245,9 @@ Not covered by these checks:
 1. Review and merge this preparation update through the normal protected PR
    path. Complete required CI on the exact final `main` commit; that commit is
    the candidate source.
-2. Confirm the changelog date. The heading says 2027-01-01 and the candidate
-   freezes it; change it in a reviewed update if the candidate is tagged on a
-   later day.
+2. The changelog date is 2027-01-02, as the maintainer decided on 2 January
+   2027. The candidate freezes it; change it in a reviewed update if the
+   candidate is tagged on a later day.
 3. Record the v1.1.0 adopter decision on
    [release evidence issue #50](https://github.com/danushkastanley/KubeMemLens/issues/50).
    The v1.0.6 decision does not carry over automatically.
