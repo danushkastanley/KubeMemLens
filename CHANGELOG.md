@@ -37,6 +37,7 @@ read is different, and the default install gains one ClusterRole.
 - `top --sort-by rss` and `replay -o` (or `--output`) still work and now print a deprecation warning on stderr. Use `--sort-by anon` and `replay --export-file`. Both old forms are removed in 2.0.0; see [deprecated interfaces](docs/compatibility.md#deprecated-interfaces).
 - The `investigate-oom-evidence` check of `recommend` keeps its ID and names only evidence the Pod has: for a container that is not running, the termination reason, exit code, logs and configured limit.
 - Agents, collectors and CLIs negotiate the snapshot schema, now up to 13, so a 1.0.6 component keeps working beside a 1.1.0 one and reads what it read before.
+- The collector's own `/api/v1/nodes` and `/api/v1/debug/store` now honour the `X-KubeMemLens-Snapshot-Schema` header as its other reads do. A request without the header is given the schema 1 document, which has no `nodeContext`; the CLI always sends it. See [what an older CLI is given](docs/compatibility.md#what-an-older-cli-is-given).
 
 ### Added
 
