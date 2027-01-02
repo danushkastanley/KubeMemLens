@@ -173,12 +173,16 @@ day that only the newest published stable `1.x` receives security fixes.
 The following preparation checks completed on 2 January 2027. They ran on a
 clean checkout whose tree (`e089e8d`) is this branch as it stood before this
 section was written, merged with `main` after #603 and with the OpenTelemetry
-update (#598). Two things have changed since: this section, and #599, which
+update (#598). Three things have changed since: this section; #599, which
 adds the review bot's configuration (`.coderabbit.yaml`) and one line of
-`CLAUDE.md`. Neither file is compiled, packaged in a release archive, copied
-into the runtime image or rendered by the chart, so the checks were not
-repeated for them. The machine was kept awake and did not sleep during the
-run; an earlier run that it slept through is discarded.
+`CLAUDE.md`; and wording corrected after review in the changelog, the support
+contract, `SUPPORT.md`, the security model, the candidate evidence page and
+this record. None of these files is compiled, packaged in a release archive,
+copied into the runtime image or rendered by the chart, so the checks were not
+repeated for them; the link check and the release, support, community, scale,
+terminal and provider contract checks were run again on the final text. The
+machine was kept awake and did not sleep during the run; an earlier run that
+it slept through is discarded.
 
 - `make -k check` ran every target. All passed except `check-trace-worker`,
   described below. Total statement coverage was 76.8%, against 76.0% for
