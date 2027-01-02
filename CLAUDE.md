@@ -32,6 +32,7 @@ Write a test only when it can fail for a reason a user would care about. The ful
 - Use one reviewer, `/code-review`, after the change has been verified and before the PR is opened. If reviews miss things, tune [REVIEW.md](REVIEW.md); do not add a second reviewer.
 - Each later round builds on the earlier ones: pass the previous findings, what changed since, and any check that failed, rather than reviewing from scratch.
 - Findings are tagged **Important**, **Nit** or **Pre-existing**. Fix Important findings before the PR. Report Pre-existing ones and do not fix them in the same change.
+- Before you merge a pull request, read every review and comment on it, including CodeRabbit's, even when `legolas296` has approved it. Check each finding: fix it if it is right, or say why it is wrong, then resolve its thread. Do not merge while a finding is unanswered or a review is still running.
 
 ## When a check fails
 
