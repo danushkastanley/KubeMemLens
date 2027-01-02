@@ -1,0 +1,898 @@
+{
+ "api.AgentSnapshot": [
+  "capturedAt",
+  "containers",
+  "environment",
+  "nodeContext",
+  "nodeName",
+  "schemaVersion",
+  "topology",
+  "volumeBatch"
+ ],
+ "api.ClusterStatus": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "store"
+ ],
+ "api.CollectorReliability": [
+  "completeness",
+  "expectedNodes",
+  "firstSnapshotAt",
+  "freshNodes",
+  "generation",
+  "history",
+  "inventoryUpdatedAt",
+  "lastReceivedAt",
+  "lastSnapshotAt",
+  "missingNodes",
+  "snapshotTTLSeconds",
+  "staleNodes",
+  "startedAt",
+  "state",
+  "transitionedAt"
+ ],
+ "api.ContainerContext": [
+  "labels",
+  "lastTerminationExitCode",
+  "lastTerminationFinishedAt",
+  "lastTerminationKnown",
+  "lastTerminationReason",
+  "memoryEmptyDirCount",
+  "memoryEmptyDirLimitBytes",
+  "memoryEmptyDirLimited",
+  "memoryLimitBytes",
+  "memoryLimitKnown",
+  "memoryRequestBytes",
+  "memoryRequestKnown",
+  "nodeMemoryAllocatable",
+  "nodeMemoryAllocatableKnown",
+  "nodeMemoryPressure",
+  "ownerKind",
+  "ownerName",
+  "podCreatedAt",
+  "podPhase",
+  "qosClass",
+  "resources",
+  "restartCount",
+  "runtimeClassName",
+  "workloadKind",
+  "workloadName"
+ ],
+ "api.ContainerMemory": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "snapshot"
+ ],
+ "api.ContainerMemoryList": [
+  "apiVersion",
+  "items",
+  "kind",
+  "metadata"
+ ],
+ "api.ContainerSnapshot": [
+  "capturedAt",
+  "cgroupPath",
+  "completeness",
+  "containerID",
+  "containerName",
+  "context",
+  "deltaStartedAt",
+  "deltaWindowKnown",
+  "freshness",
+  "memory",
+  "namespace",
+  "nodeName",
+  "podCgroup",
+  "podName",
+  "podUID"
+ ],
+ "api.DebugStore": [
+  "historyPoints",
+  "historySeries",
+  "maxContainers",
+  "maxNodes",
+  "maxResponseBytes",
+  "namespaces",
+  "nodeContext",
+  "nodeRecords",
+  "pods",
+  "reliability",
+  "staleContainers",
+  "totalContainers"
+ ],
+ "api.HistoryReliability": [
+  "availableFrom",
+  "completeness",
+  "droppedSeries",
+  "evictedPoints",
+  "lastLossAt",
+  "resetAt"
+ ],
+ "api.IngestionEpoch": [
+  "apiVersion",
+  "epoch",
+  "kind",
+  "lastSequence",
+  "metadata",
+  "schemaVersion"
+ ],
+ "api.MemoryHistoryPoint": [
+  "anonBytes",
+  "anonTHPBytes",
+  "capturedAt",
+  "fileCacheBytes",
+  "fileMappedBytes",
+  "fileTHPBytes",
+  "highEventsDelta",
+  "kernelBytes",
+  "majorFaultsDelta",
+  "maxEventsDelta",
+  "oomEventsDelta",
+  "oomKillEventsDelta",
+  "pageScanDelta",
+  "pageStealDelta",
+  "pageTableBytes",
+  "peakBytes",
+  "psiFullAvg10",
+  "psiSomeAvg10",
+  "reclaimDeltasKnown",
+  "refaultAnonDelta",
+  "refaultFileDelta",
+  "residualBytes",
+  "shmemBytes",
+  "shmemTHPBytes",
+  "slabReclaimableBytes",
+  "slabUnreclaimableBytes",
+  "socketBytes",
+  "swapBytes",
+  "totalBytes"
+ ],
+ "api.Metrics": [
+  "apiVersion",
+  "content",
+  "contentType",
+  "kind",
+  "metadata"
+ ],
+ "api.NodeContextDebug": [
+  "coverageLost",
+  "failedRecords",
+  "freshRecords",
+  "historyBytes",
+  "historyPoints",
+  "historySeries",
+  "maxHistoryBytes",
+  "maxHistoryPoints",
+  "maxHistorySeries",
+  "maxRecords",
+  "records",
+  "sharedNodeRecords",
+  "staleRecords"
+ ],
+ "api.NodeContextHistory": [
+  "apiVersion",
+  "completeness",
+  "coverageLost",
+  "generation",
+  "kind",
+  "metadata",
+  "nodeName",
+  "resetAt",
+  "series",
+  "windowSeconds"
+ ],
+ "api.NodeContextHistoryPoint": [
+  "observation",
+  "receivedAt"
+ ],
+ "api.NodeContextHistorySeries": [
+  "nodeUID",
+  "points"
+ ],
+ "api.NodeContextList": [
+  "apiVersion",
+  "items",
+  "kind",
+  "metadata"
+ ],
+ "api.NodeContextRecord": [
+  "freshness",
+  "lastGood",
+  "nodeName",
+  "nodeUID",
+  "receivedAt",
+  "report"
+ ],
+ "api.NodeContextResource": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "record"
+ ],
+ "api.NodeEnvironment": [
+  "cgroupDriver",
+  "cgroupReadErrors",
+  "cgroupVersion",
+  "containerRuntimes",
+  "memoryAllocatableBytes",
+  "memoryAllocatableKnown",
+  "memoryPressureSince",
+  "memoryPressureStatus",
+  "nodeContextAvailable",
+  "workloadContextAvailable",
+  "workloadContextErrors"
+ ],
+ "api.NodeMemory": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "snapshot"
+ ],
+ "api.NodeMemoryAnalysis": [
+  "analysis",
+  "apiVersion",
+  "kind",
+  "metadata"
+ ],
+ "api.NodeMemoryList": [
+  "apiVersion",
+  "items",
+  "kind",
+  "metadata"
+ ],
+ "api.NodeMemoryTopology": [
+  "apiVersion",
+  "current",
+  "kind",
+  "lastGood",
+  "metadata"
+ ],
+ "api.NodeSnapshotRequest": [
+  "apiVersion",
+  "epoch",
+  "kind",
+  "metadata",
+  "nodeUID",
+  "sequence",
+  "snapshot"
+ ],
+ "api.NodeSnapshotResponse": [
+  "accepted",
+  "apiVersion",
+  "containers",
+  "duplicate",
+  "kind"
+ ],
+ "api.NodeSnapshotStatus": [
+  "capturedAt",
+  "completeness",
+  "containerCount",
+  "environment",
+  "freshness",
+  "nodeName",
+  "stale"
+ ],
+ "api.PodContext": [
+  "createdAt",
+  "labels",
+  "lastTerminationExitCode",
+  "lastTerminationFinishedAt",
+  "lastTerminationKnown",
+  "lastTerminationReason",
+  "memoryEmptyDirCount",
+  "memoryEmptyDirLimitBytes",
+  "memoryEmptyDirLimited",
+  "memoryLimitBytes",
+  "memoryLimitContainers",
+  "memoryRequestBytes",
+  "memoryRequestContainers",
+  "nodeMemoryAllocatable",
+  "nodeMemoryAllocatableKnown",
+  "nodeMemoryPressure",
+  "ownerKind",
+  "ownerName",
+  "phase",
+  "qosClass",
+  "resources",
+  "restartCount",
+  "runtimeClassName",
+  "workloadKind",
+  "workloadName"
+ ],
+ "api.PodHistory": [
+  "namespace",
+  "nodeName",
+  "podName",
+  "podUID",
+  "points"
+ ],
+ "api.PodMemory": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "snapshot"
+ ],
+ "api.PodMemoryHistory": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "reliability",
+  "series"
+ ],
+ "api.PodMemoryList": [
+  "apiVersion",
+  "items",
+  "kind",
+  "metadata"
+ ],
+ "api.PodSnapshot": [
+  "capturedAt",
+  "completeness",
+  "containers",
+  "context",
+  "freshness",
+  "memory",
+  "namespace",
+  "nodeName",
+  "podCgroup",
+  "podName",
+  "podUID"
+ ],
+ "api.PodVolumeContext": [
+  "apiVersion",
+  "context",
+  "kind",
+  "metadata"
+ ],
+ "api.WorkloadMemory": [
+  "apiVersion",
+  "kind",
+  "metadata",
+  "snapshot"
+ ],
+ "api.WorkloadMemoryList": [
+  "apiVersion",
+  "items",
+  "kind",
+  "metadata"
+ ],
+ "api.WorkloadSnapshot": [
+  "capturedAt",
+  "completeness",
+  "freshness",
+  "kind",
+  "largestPodBytes",
+  "largestPodName",
+  "memory",
+  "name",
+  "namespace",
+  "podCount",
+  "pods"
+ ],
+ "api.WorkloadUnscheduledPod": [
+  "metadata",
+  "reason"
+ ],
+ "api.WorkloadVolumeContext": [
+  "apiVersion",
+  "filesystems",
+  "kind",
+  "metadata",
+  "observedAt",
+  "podVolumes",
+  "unscheduledPods",
+  "workload"
+ ],
+ "capability.Envelope": [
+  "apiVersion",
+  "capability",
+  "capturedAt",
+  "caveats",
+  "completeness",
+  "freshness",
+  "receivedAt",
+  "scope",
+  "source",
+  "windowNanoseconds"
+ ],
+ "memorytopology.Distribution": [
+  "estimatedExcessBytes",
+  "fractionSpread",
+  "leastOccupiedID",
+  "mostOccupiedID",
+  "nodes",
+  "state"
+ ],
+ "memorytopology.DomainBytes": [
+  "bytes",
+  "id"
+ ],
+ "memorytopology.HugeCgroup": [
+  "currentBytes",
+  "limit",
+  "limitFailures",
+  "numa",
+  "numaTotalBytes",
+  "pageSizeBytes",
+  "reservationBytes",
+  "reservationLimit"
+ ],
+ "memorytopology.HugePool": [
+  "freePages",
+  "pageSizeBytes",
+  "reservedPages",
+  "surplusPages",
+  "totalPages"
+ ],
+ "memorytopology.Limit": [
+  "bytes",
+  "unlimited"
+ ],
+ "memorytopology.NUMANode": [
+  "freeBytes",
+  "id",
+  "placement",
+  "pools",
+  "totalBytes"
+ ],
+ "memorytopology.NUMAUse": [
+  "id",
+  "nonFreeBytes",
+  "nonFreeFraction",
+  "state"
+ ],
+ "memorytopology.Observation": [
+  "cgroup",
+  "nodeName",
+  "nodeUID",
+  "numa",
+  "pools",
+  "reportedAt",
+  "schemaVersion"
+ ],
+ "memorytopology.Placement": [
+  "foreignPages",
+  "hitPages",
+  "interleavePages",
+  "localPages",
+  "missPages",
+  "otherPages"
+ ],
+ "memorytopology.PoolUse": [
+  "freeUnreservedBytes",
+  "inUseBytes",
+  "pageSizeBytes",
+  "poolBytes",
+  "reservedBytes",
+  "state"
+ ],
+ "memorytopology.Report": [
+  "caveats",
+  "cgroupState",
+  "numa",
+  "observation",
+  "observedAt",
+  "policyVersion",
+  "poolState",
+  "pools",
+  "schemaVersion"
+ ],
+ "memorytopology.Section[github.com/danushkastanley/kube-memlens/internal/memorytopology.HugeCgroup]": [
+  "availability",
+  "capturedAt",
+  "completeness",
+  "items",
+  "reason",
+  "source"
+ ],
+ "memorytopology.Section[github.com/danushkastanley/kube-memlens/internal/memorytopology.HugePool]": [
+  "availability",
+  "capturedAt",
+  "completeness",
+  "items",
+  "reason",
+  "source"
+ ],
+ "memorytopology.Section[github.com/danushkastanley/kube-memlens/internal/memorytopology.NUMANode]": [
+  "availability",
+  "capturedAt",
+  "completeness",
+  "items",
+  "reason",
+  "source"
+ ],
+ "model.ContainerMemoryResources": [
+  "allocatedRequest",
+  "applied",
+  "pod"
+ ],
+ "model.IOPressure": [
+  "counterReset",
+  "deltaKnown",
+  "full",
+  "fullDeltaMicros",
+  "some",
+  "someDeltaMicros",
+  "state"
+ ],
+ "model.MemoryBreakdown": [
+  "ActiveFileBytes",
+  "AnonBytes",
+  "AnonTHPBytes",
+  "DirtyBytes",
+  "EventDeltasKnown",
+  "FileBytes",
+  "FileMappedBytes",
+  "FileTHPBytes",
+  "HighBytes",
+  "HighEvents",
+  "HighEventsDelta",
+  "HighKnown",
+  "HighUnlimited",
+  "InactiveFileBytes",
+  "KernelBytes",
+  "LocalEventDeltasKnown",
+  "LocalEventsKnown",
+  "LocalHighEvents",
+  "LocalHighEventsDelta",
+  "LocalMaxEvents",
+  "LocalMaxEventsDelta",
+  "LocalOOMEvents",
+  "LocalOOMEventsDelta",
+  "LocalOOMKillEvents",
+  "LocalOOMKillEventsDelta",
+  "LowBytes",
+  "LowKnown",
+  "LowUnlimited",
+  "MajorPageFaults",
+  "MajorPageFaultsDelta",
+  "MaxBytes",
+  "MaxEvents",
+  "MaxEventsDelta",
+  "MaxKnown",
+  "MaxUnlimited",
+  "MinBytes",
+  "MinKnown",
+  "MinUnlimited",
+  "Name",
+  "OOMEvents",
+  "OOMEventsDelta",
+  "OOMKillEvents",
+  "OOMKillEventsDelta",
+  "PSIFullAvg10",
+  "PSIFullAvg300",
+  "PSIFullAvg60",
+  "PSIFullTotalMicros",
+  "PSISomeAvg10",
+  "PSISomeAvg300",
+  "PSISomeAvg60",
+  "PSISomeTotalMicros",
+  "PageScan",
+  "PageScanDelta",
+  "PageSteal",
+  "PageStealDelta",
+  "PageTableBytes",
+  "PeakBytes",
+  "PeakKnown",
+  "PressureKnown",
+  "ReclaimCountersKnown",
+  "ReclaimDeltasKnown",
+  "RefaultAnonDelta",
+  "RefaultFileDelta",
+  "ShmemBytes",
+  "ShmemTHPBytes",
+  "SlabBytes",
+  "SlabReclaimableBytes",
+  "SlabUnreclaimableBytes",
+  "SocketBytes",
+  "SwapCurrentBytes",
+  "SwapCurrentKnown",
+  "SwapEventDeltasKnown",
+  "SwapEventsKnown",
+  "SwapFailEvents",
+  "SwapFailEventsDelta",
+  "SwapHighEvents",
+  "SwapHighEventsDelta",
+  "SwapMaxBytes",
+  "SwapMaxEvents",
+  "SwapMaxEventsDelta",
+  "SwapMaxKnown",
+  "SwapMaxUnlimited",
+  "SwapPeakBytes",
+  "SwapPeakKnown",
+  "TotalBytes",
+  "WorkingsetRefaultAnon",
+  "WorkingsetRefaultFile",
+  "WritebackBytes",
+  "ioPressure",
+  "oomGroupKill",
+  "zswap"
+ ],
+ "model.MemoryResourceBudget": [
+  "limit",
+  "request"
+ ],
+ "model.OOMGroupKill": [
+  "deltasKnown",
+  "events",
+  "eventsDelta",
+  "known",
+  "localDeltasKnown",
+  "localEvents",
+  "localEventsDelta",
+  "localKnown"
+ ],
+ "model.PSIWindow": [
+  "avg10",
+  "avg300",
+  "avg60",
+  "totalMicros"
+ ],
+ "model.PodCgroupMemory": [
+  "currentBytes",
+  "currentKnown",
+  "localEventDeltasKnown",
+  "localEventsKnown",
+  "localMaxEvents",
+  "localMaxEventsDelta",
+  "localOOMEvents",
+  "localOOMEventsDelta",
+  "localOOMKillEvents",
+  "localOOMKillEventsDelta",
+  "maxBytes",
+  "maxKnown",
+  "maxUnlimited"
+ ],
+ "model.PodMemoryResources": [
+  "allocatedRequest",
+  "applied",
+  "applying",
+  "configured",
+  "generation",
+  "observedGeneration",
+  "pending"
+ ],
+ "model.ResizeObservation": [
+  "observedGeneration",
+  "source",
+  "state",
+  "transitionAt"
+ ],
+ "model.ResourceValue": [
+  "bytes",
+  "known"
+ ],
+ "model.Zswap": [
+  "known",
+  "poolBytes",
+  "swappedBytes"
+ ],
+ "nodeanalysis.Analysis": [
+  "caveats",
+  "confidence",
+  "contributorAccess",
+  "coverage",
+  "evaluatedAt",
+  "facts",
+  "nodeName",
+  "nodeUID",
+  "observedPodChargeBytes",
+  "outsideObservedPods",
+  "rankings",
+  "schemaVersion",
+  "severity",
+  "signals",
+  "unaccounted"
+ ],
+ "nodeanalysis.Charges": [
+  "anonBytes",
+  "cacheBytes",
+  "residualBytes",
+  "shmemBytes",
+  "totalBytes"
+ ],
+ "nodeanalysis.Contributor": [
+  "charge",
+  "kind",
+  "name",
+  "namespace",
+  "oomKills",
+  "psiFullAvg10",
+  "uid"
+ ],
+ "nodeanalysis.ContributorCoverage": [
+  "capturedAt",
+  "mappedContainers",
+  "observedChargeFormula",
+  "pods",
+  "source",
+  "state",
+  "unmappedContainers"
+ ],
+ "nodeanalysis.Estimate": [
+  "bytes",
+  "capturedAt",
+  "caveats",
+  "comparedAt",
+  "formula",
+  "qualification",
+  "source",
+  "state"
+ ],
+ "nodeanalysis.Facts": [
+  "availability",
+  "context",
+  "contextSource",
+  "faultWindowStartedAt",
+  "growingSwapBytes",
+  "majorFaultFormula",
+  "majorFaultsPerSecond",
+  "memory",
+  "source",
+  "swap",
+  "swapGrowthFormula",
+  "swapWindowStartedAt",
+  "systemContainers"
+ ],
+ "nodeanalysis.Rankings": [
+  "formula",
+  "limit",
+  "metric",
+  "pods",
+  "source",
+  "truncated",
+  "workloads"
+ ],
+ "nodeanalysis.Signal": [
+  "capturedAt",
+  "code",
+  "count",
+  "severity",
+  "source",
+  "unit",
+  "value"
+ ],
+ "nodecontext.Hugepage": [
+  "allocatableBytes",
+  "capacityBytes",
+  "resource"
+ ],
+ "nodecontext.KubernetesContext": [
+  "allocatableBytes",
+  "capacityBytes",
+  "capturedAt",
+  "hugepages",
+  "memoryPressure"
+ ],
+ "nodecontext.Memory": [
+  "availableBytes",
+  "capturedAt",
+  "majorPageFaults",
+  "pageFaults",
+  "psi",
+  "rssBytes",
+  "usageBytes",
+  "workingSetBytes"
+ ],
+ "nodecontext.Observation": [
+  "availability",
+  "context",
+  "evidence",
+  "nodeName",
+  "nodeUID",
+  "reason",
+  "reportedAt",
+  "stats"
+ ],
+ "nodecontext.PSI": [
+  "full",
+  "some"
+ ],
+ "nodecontext.PSIData": [
+  "avg10",
+  "avg300",
+  "avg60",
+  "totalNanoseconds"
+ ],
+ "nodecontext.Stats": [
+  "memory",
+  "provenance",
+  "startedAt",
+  "swap",
+  "systemContainers"
+ ],
+ "nodecontext.Swap": [
+  "availableBytes",
+  "capturedAt",
+  "usageBytes"
+ ],
+ "nodecontext.SystemContainer": [
+  "category",
+  "memory",
+  "startedAt",
+  "swap"
+ ],
+ "volumecontext.Condition": [
+  "accessMode",
+  "reason",
+  "status",
+  "transitionAt",
+  "volumeMode"
+ ],
+ "volumecontext.Configuration": [
+  "kind",
+  "memoryBacked",
+  "mountCount",
+  "readOnlyMountCount",
+  "sizeLimitBytes"
+ ],
+ "volumecontext.Filesystem": [
+  "availableBytes",
+  "capacityBytes",
+  "capturedAt",
+  "inodes",
+  "inodesFree",
+  "inodesUsed",
+  "usedBytes"
+ ],
+ "volumecontext.FilesystemGroup": [
+  "members",
+  "observationsDiffer",
+  "selected"
+ ],
+ "volumecontext.Health": [
+  "conditions",
+  "lastGood",
+  "observation",
+  "transitionAt"
+ ],
+ "volumecontext.HealthReport": [
+  "conditions",
+  "observation",
+  "transitionAt"
+ ],
+ "volumecontext.NamedVolume": [
+  "configuration",
+  "driver",
+  "evidenceID",
+  "filesystemID",
+  "health",
+  "pvcName",
+  "usage",
+  "volumeName"
+ ],
+ "volumecontext.Usage": [
+  "availability",
+  "completeness",
+  "filesystem",
+  "freshness",
+  "lastGood",
+  "reason",
+  "source"
+ ],
+ "volumecontext.View": [
+  "namespace",
+  "podName",
+  "schemaVersion",
+  "volumes"
+ ],
+ "volumecontext.VolumeMember": [
+  "pod",
+  "volume"
+ ],
+ "volumehealth.Observation": [
+  "adverse",
+  "availability",
+  "observationFreshness",
+  "observedAt",
+  "probeFreshness",
+  "reason",
+  "scope",
+  "source",
+  "state",
+  "textTruncated",
+  "unknownStatus"
+ ]
+}

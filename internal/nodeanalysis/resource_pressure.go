@@ -1,6 +1,7 @@
 package nodeanalysis
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -283,4 +284,24 @@ func valueOrZero(value *float64) float64 {
 		return 0
 	}
 	return *value
+}
+
+// WithoutResourcePressure returns the analysis as a reader from before
+// snapshot schema 13 knows it: no pressure section, and no CPU or I/O column
+// on a contributor (ADR 0042). The receiver is not modified.
+func (a Analysis) WithoutResourcePressure() Analysis {
+	a.Pressure = nil
+	if a.Rankings == nil {
+		return a
+	}
+	rankings := *a.Rankings
+	rankings.Pods, rankings.Workloads = slices.Clone(rankings.Pods), slices.Clone(rankings.Workloads)
+	for _, contributors := range [][]Contributor{rankings.Pods, rankings.Workloads} {
+		for index := range contributors {
+			contributor := &contributors[index]
+			contributor.CPUUsageMicros, contributor.CPUSomeAvg10, contributor.IOSomeAvg10, contributor.IOFullAvg10 = nil, nil, nil, nil
+		}
+	}
+	a.Rankings = &rankings
+	return a
 }
